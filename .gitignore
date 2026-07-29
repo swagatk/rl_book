@@ -31,3 +31,4 @@ wandb/
 .vscode/
 .venv/
 *.h5
+**checkpoints/

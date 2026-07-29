@@ -1,3 +1,4 @@
+import json
 import os
 import random
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ class Config:
     seed: int = 42
 
     # Hardware
-    gpu_memory_limit_mb: int | None = None
+    gpu_memory_limit_mb: int = 9216 # 9 GB 
 
     # Expert data
     expert_episodes: int = 200
@@ -45,8 +46,8 @@ class Config:
     final_gif_frame_skip: int = 1
     final_gif_max_frames_per_episode: int = 1000
     wandb_preview_episodes: int = 1
-    wandb_preview_frame_skip: int = 12
-    wandb_preview_max_frames_per_episode: int = 120
+    wandb_preview_frame_skip: int = 6
+    wandb_preview_max_frames_per_episode: int = 200
     final_gif_name: str = "act_lunarlander_final_eval.gif"
     wandb_preview_name: str = "act_lunarlander_preview.mp4"
     final_gif_fps: int = 30
@@ -55,6 +56,10 @@ class Config:
     wandb_project: str = "act-lunarlander"
     wandb_run_name: str = "act-training-run"
     wandb_log_final_preview: bool = True
+
+    # Checkpointing
+    checkpoint_dir: str = "act_ll_checkpoints"
+    resume_if_exists: bool = True
 
 
 def set_seed(seed: int) -> None:
@@ -529,6 +534,31 @@ def main():
     )
     optimizer = tf.keras.optimizers.Adam(learning_rate=cfg.learning_rate)
 
+    # --- Checkpoint setup ---
+    checkpoint_dir = os.path.join(os.path.dirname(__file__), cfg.checkpoint_dir)
+    os.makedirs(checkpoint_dir, exist_ok=True)
+    meta_path = os.path.join(checkpoint_dir, "run_meta.json")
+    weights_path = os.path.join(checkpoint_dir, "weights_latest.weights.h5")
+
+    start_epoch = 1
+    wandb_run_id = None
+
+    if cfg.resume_if_exists and os.path.exists(meta_path):
+        with open(meta_path) as f:
+            meta = json.load(f)
+        last_epoch = meta.get("last_epoch", 0)
+        wandb_run_id = meta.get("wandb_run_id")
+        if last_epoch > 0 and os.path.exists(weights_path):
+            # Build model with a dummy forward pass before loading weights
+            dummy_state = tf.zeros((1, state_dim))
+            dummy_chunk = tf.zeros((1, chunk_size, action_dim))
+            model((dummy_state, dummy_chunk), training=False)
+            model.load_weights(weights_path)
+            start_epoch = last_epoch + 1
+            print(f"Resuming from epoch {start_epoch} (checkpoint at epoch {last_epoch})")
+        else:
+            wandb_run_id = None  # checkpoint missing, start fresh
+
     # 4. Train using standard TF Custom Training Loop (combining Reconstruction & KL penalties)
     epochs = cfg.epochs
     batch_size = cfg.batch_size
@@ -538,6 +568,8 @@ def main():
     wandb.init(
         project=cfg.wandb_project,
         name=cfg.wandb_run_name,
+        id=wandb_run_id,
+        resume="allow" if wandb_run_id else None,
         config={
             "env": env_name,
             "seed": cfg.seed,
@@ -560,6 +592,11 @@ def main():
         }
     )
 
+    # Persist the wandb run ID so we can resume it on restart
+    run_meta = {"last_epoch": start_epoch - 1, "wandb_run_id": wandb.run.id}
+    with open(meta_path, "w") as f:
+        json.dump(run_meta, f)
+
     dataset = (
         tf.data.Dataset.from_tensor_slices((train_states, train_chunks))
         .shuffle(10000)
@@ -568,9 +605,11 @@ def main():
     )
 
     print("\n--- Starting ACT Training Loop ---")
+    if start_epoch > 1:
+        print(f"Skipping epochs 1–{start_epoch - 1} (already trained).")
     historical_rewards = []
 
-    for epoch in range(1, epochs + 1):
+    for epoch in range(start_epoch, epochs + 1):
         epoch_recon_loss = 0.0
         epoch_kl_loss = 0.0
         steps = 0
@@ -615,6 +654,12 @@ def main():
         running_avg_reward = np.mean(historical_rewards[-10:])
         
         print(f"Epoch {epoch:02d}/{epochs} | Recon Loss: {avg_recon:.4f} | KL Loss: {avg_kl:.4f} | Eval Reward: {avg_episodic_reward:.2f}")
+
+        # Save checkpoint after every epoch
+        model.save_weights(weights_path)
+        run_meta["last_epoch"] = epoch
+        with open(meta_path, "w") as f:
+            json.dump(run_meta, f)
 
         # Log key performance parameters to wandb
         wandb.log({

@@ -31,7 +31,7 @@ class Config:
 	hidden_dim: int = 256
 	time_embed_dim: int = 64
 	learning_rate: float = 1e-4
-	epochs: int = 100
+	epochs: int = 200
 	batch_size: int = 256
 
 	# Evaluation settings
@@ -39,9 +39,9 @@ class Config:
 	eval_episodes: int = 3
 	final_eval_episodes: int = 5
 	final_gif_frame_skip: int = 1
-	final_gif_max_frames_per_episode: int = 120
+	final_gif_max_frames_per_episode: int = 200
 	wandb_preview_episodes: int = 1
-	wandb_preview_frame_skip: int = 12
+	wandb_preview_frame_skip: int = 4
 	wandb_preview_max_frames_per_episode: int = 60
 	final_gif_name: str = "diffusion_lunarlander_final.gif"
 	wandb_preview_name: str = "diffusion_lunarlander_preview.mp4"
@@ -191,7 +191,6 @@ class DiffusionSchedule:
 	"""
 	DDPM forward/backward schedule with linear beta noise schedule.
 	"""
-
 	def __init__(self, num_steps: int, beta_start: float, beta_end: float):
 		self.num_steps = num_steps
 
@@ -221,6 +220,9 @@ def q_sample(
 	noise: tf.Tensor,
 	schedule: DiffusionSchedule,
 ) -> tf.Tensor:
+	"""
+	Forward diffusion: adds noise to clean actions according to the diffusion schedule.
+	"""
 	sqrt_ab = _extract_by_t(schedule.sqrt_alpha_bars, timesteps)
 	sqrt_omb = _extract_by_t(schedule.sqrt_one_minus_alpha_bars, timesteps)
 	return sqrt_ab * clean_actions + sqrt_omb * noise
@@ -234,11 +236,16 @@ def train_step(
 	states: tf.Tensor,
 	actions: tf.Tensor,
 ) -> tf.Tensor:
+	"""
+	Single training step for the diffusion policy.
+	"""
 	batch_size = tf.shape(states)[0]
 	t = tf.random.uniform(tf.expand_dims(batch_size, axis=0), minval=0, maxval=schedule.num_steps, dtype=tf.int32)
+	# Sample noise and create noised actions for the current timestep.
 	noise = tf.random.normal(tf.shape(actions))
 	noisy_actions = q_sample(actions, t, noise, schedule)
 
+	# Compute loss and gradients, then apply optimizer step.
 	with tf.GradientTape() as tape:
 		pred_noise = model((states, noisy_actions, t), training=True)
 		loss = tf.reduce_mean(tf.square(noise - pred_noise))
