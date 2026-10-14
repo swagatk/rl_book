@@ -1,0 +1,283 @@
+\babel@toc {english}{}\relax 
+\contentsline {chapter}{Acronyms}{11}{}%
+\contentsline {chapter}{\nonumberline List of Figures}{13}{}%
+\contentsline {chapter}{\nonumberline List of Algorithms}{15}{}%
+\contentsline {chapter}{\nonumberline List of Tables}{17}{}%
+\contentsline {chapter}{\numberline {1}Introduction to Reinforcement Learning}{19}{}%
+\contentsline {section}{\numberline {1.1}What is Reinforcement Learning?}{19}{}%
+\contentsline {section}{\numberline {1.2}Reinforcement Learning Problem}{19}{}%
+\contentsline {subsection}{\numberline {1.2.1}The Components of a Reinforcement Learning System}{19}{}%
+\contentsline {subsection}{\numberline {1.2.2}Problem Formulation}{19}{}%
+\contentsline {section}{\numberline {1.3}Types of Reinforcement Learning}{21}{}%
+\contentsline {section}{\numberline {1.4}Types of RL Environment}{22}{}%
+\contentsline {section}{\numberline {1.5}Reinforcement Learning Algorithms}{22}{}%
+\contentsline {subsection}{\numberline {1.5.1}Applications of Reinforcement Learning}{22}{}%
+\contentsline {section}{\numberline {1.6}The history of Reinforcement Learning}{23}{}%
+\contentsline {chapter}{\numberline {2}Markov Decision Process and Dynamic Programming}{25}{}%
+\contentsline {section}{\numberline {2.1}Markov chain and Markov Decision process}{25}{}%
+\contentsline {subsection}{\numberline {2.1.1}Rewards and Returns}{25}{}%
+\contentsline {subsection}{\numberline {2.1.2}The policy function}{26}{}%
+\contentsline {subsection}{\numberline {2.1.3}State-Value function}{26}{}%
+\contentsline {subsection}{\numberline {2.1.4}State-action value function (Q-function)}{27}{}%
+\contentsline {subsection}{\numberline {2.1.5}Optimality}{27}{}%
+\contentsline {subsection}{\numberline {2.1.6}Bellman Equation}{27}{}%
+\contentsline {subsection}{\numberline {2.1.7}Deriving Bellman equation}{28}{}%
+\contentsline {section}{\numberline {2.2}Solving the Bellman Equation}{29}{}%
+\contentsline {subsection}{\numberline {2.2.1}Dynamic Programming}{29}{}%
+\contentsline {subsection}{\numberline {2.2.2}Value Iteration}{30}{}%
+\contentsline {subsection}{\numberline {2.2.3}Policy Iteration}{32}{}%
+\contentsline {subsection}{\numberline {2.2.4}Solving the Frozen Lake Problem}{36}{}%
+\contentsline {subsection}{\numberline {2.2.5}Solving the Taxi Problem}{37}{}%
+\contentsline {section}{\numberline {2.3}Summary}{39}{}%
+\contentsline {chapter}{\numberline {3}Monte Carlo Simulation for Reinforcement Learning}{41}{}%
+\contentsline {section}{\numberline {3.1}Introduction}{41}{}%
+\contentsline {section}{\numberline {3.2}What is Monte Carlo simulation?}{41}{}%
+\contentsline {subsection}{\numberline {3.2.1}Tossing a Coin}{41}{}%
+\contentsline {subsection}{\numberline {3.2.2}Estimating the value of pi using Monte Carlo}{41}{}%
+\contentsline {section}{\numberline {3.3}Monte Carlo Prediction}{43}{}%
+\contentsline {subsection}{\numberline {3.3.1}First-Visit Monte-Carlo Algorithm}{44}{}%
+\contentsline {subsection}{\numberline {3.3.2}Every-visit Monte-Carlo Algorithm}{44}{}%
+\contentsline {subsection}{\numberline {3.3.3}Playing Blackjack Game}{45}{}%
+\contentsline {section}{\numberline {3.4}Monte Carlo Control}{52}{}%
+\contentsline {subsection}{\numberline {3.4.1}On-Policy \& Off-Policy Monte Carlo Algorithms}{57}{}%
+\contentsline {section}{\numberline {3.5}challenges of Using Monte Carlo Simulation for Reinforcement Learning}{57}{}%
+\contentsline {section}{\numberline {3.6}Conclusion}{57}{}%
+\contentsline {chapter}{\numberline {4}Temporal Difference Learning}{59}{}%
+\contentsline {section}{\numberline {4.1}Introduction}{59}{}%
+\contentsline {section}{\numberline {4.2}TD Learning}{59}{}%
+\contentsline {section}{\numberline {4.3}TD Control Algorithms}{60}{}%
+\contentsline {section}{\numberline {4.4}Q Learning}{60}{}%
+\contentsline {section}{\numberline {4.5}SARSA Algorithm}{64}{}%
+\contentsline {section}{\numberline {4.6}Difference between Q-Learning and SARSA Algorithms}{68}{}%
+\contentsline {section}{\numberline {4.7}Conclusion}{69}{}%
+\contentsline {chapter}{\numberline {5}Deep Q Network}{71}{}%
+\contentsline {section}{\numberline {5.1}Introduction}{71}{}%
+\contentsline {section}{\numberline {5.2}DQN Algorithm}{71}{}%
+\contentsline {section}{\numberline {5.3}Double DQN Algorithm}{72}{}%
+\contentsline {section}{\numberline {5.4}Python implementation of DQN Algorithm}{73}{}%
+\contentsline {subsection}{\numberline {5.4.1}Replay Buffer}{73}{}%
+\contentsline {subsection}{\numberline {5.4.2}The DQN Class}{75}{}%
+\contentsline {subsection}{\numberline {5.4.3}Epsilon-Greedy Policy}{77}{}%
+\contentsline {subsection}{\numberline {5.4.4}Experience Replay}{77}{}%
+\contentsline {subsection}{\numberline {5.4.5}Training an agent for solving a Gym Problem}{79}{}%
+\contentsline {subsection}{\numberline {5.4.6}Solving the CartPole problem using DQN algorithm}{81}{}%
+\contentsline {section}{\numberline {5.5}Priority Experience Replay (PER)}{83}{}%
+\contentsline {subsection}{\numberline {5.5.1}Sum-Tree Data Structure for Priority Replay Buffer}{84}{}%
+\contentsline {subsubsection}{\nonumberline Adding experience to the replay buffer}{84}{}%
+\contentsline {subsubsection}{\nonumberline Retrieving samples from the buffer}{85}{}%
+\contentsline {subsection}{\numberline {5.5.2}Python Implementation of Sum-Tree class}{86}{}%
+\contentsline {subsection}{\numberline {5.5.3}Python implementation of Priority Replay Buffer using Sum-Tree}{88}{}%
+\contentsline {subsection}{\numberline {5.5.4}Python code for DQN Agent with PER}{89}{}%
+\contentsline {subsection}{\numberline {5.5.5}Solving MountainCar Problem using DQN with PER}{91}{}%
+\contentsline {subsubsection}{\nonumberline Training the agent}{91}{}%
+\contentsline {subsubsection}{\nonumberline Main Code for creating and training agent}{93}{}%
+\contentsline {section}{\numberline {5.6}Solving Atari Games using DQN}{96}{}%
+\contentsline {subsection}{\numberline {5.6.1}Image Stacking Wrapper}{97}{}%
+\contentsline {subsection}{\numberline {5.6.2}DQN Agent for Atari Environments}{99}{}%
+\contentsline {subsection}{\numberline {5.6.3}Training agent on Atari PacMan Environment}{101}{}%
+\contentsline {section}{\numberline {5.7}Summary}{103}{}%
+\contentsline {chapter}{\numberline {6}Policy Gradient Methods}{105}{}%
+\contentsline {section}{\numberline {6.1}Introduction}{105}{}%
+\contentsline {section}{\numberline {6.2}Policy Gradient}{105}{}%
+\contentsline {subsection}{\numberline {6.2.1}Computing $\nabla _\theta J(\theta )$}{106}{}%
+\contentsline {section}{\numberline {6.3}Monte-Carlo Policy Gradient Algorithm}{108}{}%
+\contentsline {subsection}{\numberline {6.3.1}Python Code for REINFORCE Algorithm}{109}{}%
+\contentsline {subsection}{\numberline {6.3.2}Solving CartPole Problem}{112}{}%
+\contentsline {subsection}{\numberline {6.3.3}Solving Lunar-Lander Problem}{113}{}%
+\contentsline {section}{\numberline {6.4}Actor-Critic Model}{115}{}%
+\contentsline {section}{\numberline {6.5}Deep Deterministic Policy Gradient}{115}{}%
+\contentsline {subsection}{\numberline {6.5.1}Python Implementation of DDPG algorithm}{117}{}%
+\contentsline {subsubsection}{\nonumberline Actor Model}{118}{}%
+\contentsline {subsubsection}{\nonumberline Critic Class}{120}{}%
+\contentsline {subsubsection}{\nonumberline DDPG Agent}{122}{}%
+\contentsline {subsection}{\numberline {6.5.2}Solving Pendulum Problem}{124}{}%
+\contentsline {subsubsection}{\nonumberline Training DDPG Agent}{125}{}%
+\contentsline {subsection}{\numberline {6.5.3}Main Code to generate output}{126}{}%
+\contentsline {section}{\numberline {6.6}Trust Region Policy Optimization}{128}{}%
+\contentsline {section}{\numberline {6.7}Proximal Policy Optimization (PPO) Algorithm}{131}{}%
+\contentsline {subsection}{\numberline {6.7.1}Clipped Surrogate Objective}{131}{}%
+\contentsline {subsection}{\numberline {6.7.2}Adaptive KL Penalty Coefficient}{133}{}%
+\contentsline {subsection}{\numberline {6.7.3}Generalized Advantage Estimator}{133}{}%
+\contentsline {subsection}{\numberline {6.7.4}Python implementation of PPO Algorithm}{134}{}%
+\contentsline {subsubsection}{\nonumberline PPO Actor Class}{134}{}%
+\contentsline {subsubsection}{\nonumberline PPO Critic Class}{136}{}%
+\contentsline {subsubsection}{\nonumberline PPO Agent Class}{138}{}%
+\contentsline {subsubsection}{\nonumberline Training a PPO agent}{141}{}%
+\contentsline {subsection}{\numberline {6.7.5}Solving Pendulum environment using PPO}{143}{}%
+\contentsline {subsection}{\numberline {6.7.6}Solving LunarLander-v2 Continuous with PPO}{144}{}%
+\contentsline {section}{\numberline {6.8}Summary}{146}{}%
+\contentsline {chapter}{\numberline {7}Actor-Critic Models}{149}{}%
+\contentsline {section}{\numberline {7.1}Naive Actor-Critic Model}{149}{}%
+\contentsline {subsection}{\numberline {7.1.1}Temporal Difference (TD) Error}{150}{}%
+\contentsline {subsection}{\numberline {7.1.2}Advantage Function}{150}{}%
+\contentsline {subsection}{\numberline {7.1.3}Advantages of Actor-Critic Algorithm}{151}{}%
+\contentsline {subsection}{\numberline {7.1.4}Limitations of Naive Actor-Critic Algorithm}{151}{}%
+\contentsline {subsection}{\numberline {7.1.5}Python Code for implementing Actor-Critic Algorithm}{152}{}%
+\contentsline {subsubsection}{\nonumberline Solving CartPole problem using Naive Actor-Critic Algorithm}{155}{}%
+\contentsline {subsubsection}{\nonumberline Solving Lunar Lander Problem using Naive Actor-Critic Algorithm}{157}{}%
+\contentsline {section}{\numberline {7.2}Advantage Actor-Critic (A2C) Algorithm}{158}{}%
+\contentsline {subsection}{\numberline {7.2.1}Python Implementation of A2C Algorithm}{159}{}%
+\contentsline {subsection}{\numberline {7.2.2}Solving \texttt {LunarLander-v3} with A2C algorithm}{164}{}%
+\contentsline {section}{\numberline {7.3}Asynchronous Advantage Actor-Critic (A3C) Model}{166}{}%
+\contentsline {subsection}{\numberline {7.3.1}Python Implementation of A3C Model}{167}{}%
+\contentsline {subsubsection}{\nonumberline The \texttt {worker} function}{167}{}%
+\contentsline {subsubsection}{\nonumberline Running multiple workers}{170}{}%
+\contentsline {subsubsection}{\nonumberline Updating \texttt {A2CAgent} to work with multiple workers}{174}{}%
+\contentsline {subsection}{\numberline {7.3.2}Solving \texttt {LunarLander-v3} using A3C model}{176}{}%
+\contentsline {section}{\numberline {7.4}Summary}{178}{}%
+\contentsline {chapter}{\numberline {8}Soft Actor-Critic: A Maximum Entropy Reinforcement Learning Algorithm}{179}{}%
+\contentsline {section}{\numberline {8.1}The Maximum Entropy Objective}{179}{}%
+\contentsline {section}{\numberline {8.2}Soft Value Functions: The Foundation of SAC}{180}{}%
+\contentsline {subsection}{\numberline {8.2.1}The Soft Q-Function}{180}{}%
+\contentsline {subsection}{\numberline {8.2.2}The Soft Value Function}{180}{}%
+\contentsline {section}{\numberline {8.3}Architecture and Training Dynamics}{180}{}%
+\contentsline {subsection}{\numberline {8.3.1}Key Components:}{180}{}%
+\contentsline {subsection}{\numberline {8.3.2}Training Objectives and Updates:}{181}{}%
+\contentsline {subsection}{\numberline {8.3.3}Soft Actor-Critic Pseudocode}{182}{}%
+\contentsline {section}{\numberline {8.4}Advantages of Soft Actor-Critic}{182}{}%
+\contentsline {section}{\numberline {8.5}Implementing SAC Algorithm using Python}{184}{}%
+\contentsline {subsection}{\numberline {8.5.1}Actor Network}{184}{}%
+\contentsline {subsection}{\numberline {8.5.2}Critic Network}{185}{}%
+\contentsline {subsection}{\numberline {8.5.3}SAC Agent}{186}{}%
+\contentsline {subsection}{\numberline {8.5.4}Replay Buffer}{190}{}%
+\contentsline {subsection}{\numberline {8.5.5}Value Network}{191}{}%
+\contentsline {subsection}{\numberline {8.5.6}SAC Agent with a separate value network}{192}{}%
+\contentsline {subsection}{\numberline {8.5.7}Training a SAC agent}{194}{}%
+\contentsline {subsection}{\numberline {8.5.8}Solving \texttt {Pendulum-v1} Problem using SAC}{195}{}%
+\contentsline {subsection}{\numberline {8.5.9}Solving \texttt {LunarLander-v3-Continuous} Problem using SAC}{197}{}%
+\contentsline {subsection}{\numberline {8.5.10}Solving \texttt {FetchReachDense-v3} problem with SAC}{198}{}%
+\contentsline {subsection}{\numberline {8.5.11}Comparing SAC vs SAC2}{201}{}%
+\contentsline {section}{\numberline {8.6}Conclusion}{202}{}%
+\contentsline {chapter}{\numberline {9}Model-Based Reinforcement Learning}{205}{}%
+\contentsline {section}{\numberline {9.1}Introduction}{205}{}%
+\contentsline {section}{\numberline {9.2}The Components of a World Model}{205}{}%
+\contentsline {section}{\numberline {9.3}The Foundation: Dyna-Q}{206}{}%
+\contentsline {subsection}{\numberline {9.3.1}The Dyna-Q Algorithm}{206}{}%
+\contentsline {section}{\numberline {9.4}The Challenge of Deep MBRL}{207}{}%
+\contentsline {section}{\numberline {9.5}World Models and the Latent Space}{207}{}%
+\contentsline {section}{\numberline {9.6}The Dreamer Series}{207}{}%
+\contentsline {subsection}{\numberline {9.6.1}The Backbone: Recurrent State Space Model (RSSM)}{207}{}%
+\contentsline {subsection}{\numberline {9.6.2}DreamerV1: Actor-Critic in Imagination (2019)}{208}{}%
+\contentsline {section}{\numberline {9.7}DreamerV2: Mastering Discrete Spaces (2020)}{208}{}%
+\contentsline {section}{\numberline {9.8}DreamerV3: Domain-Agnostic Scaling (2023)}{209}{}%
+\contentsline {section}{\numberline {9.9}Summary}{209}{}%
+\contentsline {section}{\numberline {9.10}Exercises}{209}{}%
+\contentsline {chapter}{\numberline {10}Imitation Learning and the Action-Chunking Transformer (ACT)}{211}{}%
+\contentsline {section}{\numberline {10.1}Introduction: The Limits of Single-Step Behavioral Cloning}{211}{}%
+\contentsline {section}{\numberline {10.2}Mathematical Foundations}{211}{}%
+\contentsline {subsection}{\numberline {10.2.1}The Transformer and Self-Attention}{211}{}%
+\contentsline {subsection}{\numberline {10.2.2}Variational Autoencoders (VAEs)}{212}{}%
+\contentsline {subsubsection}{\nonumberline The Reparameterization Trick}{212}{}%
+\contentsline {subsection}{\numberline {10.2.3}Conditional Variational Autoencoders (CVAEs)}{213}{}%
+\contentsline {section}{\numberline {10.3}The ACT Architecture}{213}{}%
+\contentsline {subsection}{\numberline {10.3.1}Action Chunking}{213}{}%
+\contentsline {subsection}{\numberline {10.3.2}CVAE in ACT: Modeling Multimodal Behaviors}{213}{}%
+\contentsline {subsection}{\numberline {10.3.3}The Transformer Encoder-Decoder Pipeline}{214}{}%
+\contentsline {subsection}{\numberline {10.3.4}Temporal Ensembling}{215}{}%
+\contentsline {section}{\numberline {10.4}Python implementation of ACT architecture}{216}{}%
+\contentsline {subsection}{\numberline {10.4.1}Encoder class}{216}{}%
+\contentsline {subsection}{\numberline {10.4.2}Decoder Class}{216}{}%
+\contentsline {subsection}{\numberline {10.4.3}Action-Chunking Transformer}{217}{}%
+\contentsline {subsection}{\numberline {10.4.4}Temporal ensembler}{219}{}%
+\contentsline {section}{\numberline {10.5}Loss Function Formulations}{220}{}%
+\contentsline {section}{\numberline {10.6}Implementation Pseudocode}{221}{}%
+\contentsline {subsection}{\numberline {10.6.1}Off-line training phase}{221}{}%
+\contentsline {subsection}{\numberline {10.6.2}Online Deployment Phase}{222}{}%
+\contentsline {section}{\numberline {10.7}Case Study: ALOHA and Bimanual Manipulation}{222}{}%
+\contentsline {section}{\numberline {10.8}Solving \texttt {LunarLander-V3-Continuous} environment using ACT}{223}{}%
+\contentsline {subsection}{\numberline {10.8.1}Step 1: Create a controller that generates expert actions}{223}{}%
+\contentsline {subsection}{\numberline {10.8.2}Step 2: Collect trajectory data using expert controller}{223}{}%
+\contentsline {subsection}{\numberline {10.8.3}Step 3: Apply chunking to creating training dataset}{224}{}%
+\contentsline {subsection}{\numberline {10.8.4}Step 4: Training and Validation}{225}{}%
+\contentsline {section}{\numberline {10.9}Solving LeRobot's \texttt {AlohaTransferCube-v0} Problem using ACT}{228}{}%
+\contentsline {subsection}{\numberline {10.9.1}LeRobot}{228}{}%
+\contentsline {subsection}{\numberline {10.9.2}The \texttt {AlohaTransferCube-v0} Simulation Environment}{228}{}%
+\contentsline {subsubsection}{\nonumberline Key Challenges}{228}{}%
+\contentsline {subsubsection}{\nonumberline Observation and Action Spaces}{228}{}%
+\contentsline {subsubsection}{\nonumberline Success Criteria}{228}{}%
+\contentsline {subsection}{\numberline {10.9.3}Installing LeRobot on Ubuntu 24.04 LTS}{229}{}%
+\contentsline {section}{\numberline {10.10}Summary}{230}{}%
+\contentsline {section}{\numberline {10.11}Exercises}{231}{}%
+\contentsline {chapter}{\numberline {11}Imitation Learning with Diffusion Policy}{233}{}%
+\contentsline {section}{\numberline {11.1}Introduction: From Explicit to Implicit Policies}{233}{}%
+\contentsline {section}{\numberline {11.2}Mathematical Foundations: Denoising Diffusion Probabilistic Models (DDPM)}{233}{}%
+\contentsline {subsection}{\numberline {11.2.1}The Forward Process (Noising)}{233}{}%
+\contentsline {subsection}{\numberline {11.2.2}The Reverse Process (Denoising)}{234}{}%
+\contentsline {subsection}{\numberline {11.2.3}Objective Function}{235}{}%
+\contentsline {subsection}{\numberline {11.2.4}Python Implementation of forward and backward pass}{235}{}%
+\contentsline {subsubsection}{\nonumberline Creating Variance Schedule for Diffusion}{235}{}%
+\contentsline {subsubsection}{\nonumberline Forward Pass}{236}{}%
+\contentsline {subsubsection}{\nonumberline Reverse Diffusion}{236}{}%
+\contentsline {section}{\numberline {11.3}Diffusion Policy Architectures}{237}{}%
+\contentsline {subsection}{\numberline {11.3.1}The CNN-based 1D U-Net Architecture}{237}{}%
+\contentsline {subsection}{\numberline {11.3.2}The Transformer-based Architecture}{238}{}%
+\contentsline {subsection}{\numberline {11.3.3}MLP-based Diffusion Policy}{239}{}%
+\contentsline {subsubsection}{\nonumberline Dimensional Collapse via Flattening}{239}{}%
+\contentsline {subsubsection}{\nonumberline The MLP Forward Pass}{239}{}%
+\contentsline {subsubsection}{\nonumberline Python Class for Implementing MLP-based Diffusion Policy}{240}{}%
+\contentsline {section}{\numberline {11.4}Receding Horizon Control (RHC)}{241}{}%
+\contentsline {section}{\numberline {11.5}Implementation Algorithmic Details}{241}{}%
+\contentsline {subsection}{\numberline {11.5.1}Offline Training}{241}{}%
+\contentsline {subsection}{\numberline {11.5.2}Online receded control deployment}{242}{}%
+\contentsline {section}{\numberline {11.6}Solving \texttt {LunarLanderV3-Continuous} using Diffusion Policy}{244}{}%
+\contentsline {subsection}{\numberline {11.6.1}Data Collection}{244}{}%
+\contentsline {subsection}{\numberline {11.6.2}Parameter Configuration}{246}{}%
+\contentsline {subsection}{\numberline {11.6.3}Main function for training and evaluation}{246}{}%
+\contentsline {section}{\numberline {11.7}Comparative Analysis: Diffusion Policy vs. Action-Chunking Transformer (ACT)}{248}{}%
+\contentsline {subsection}{\numberline {11.7.1}Representation of Multi-modality}{250}{}%
+\contentsline {subsection}{\numberline {11.7.2}Inference Latency and Control Frequency}{250}{}%
+\contentsline {subsection}{\numberline {11.7.3}Action Smoothness and Receding Control}{250}{}%
+\contentsline {subsection}{\numberline {11.7.4}Detailed Pros and Cons Matrix}{250}{}%
+\contentsline {section}{\numberline {11.8}Summary}{250}{}%
+\contentsline {section}{\numberline {11.9}Exercises}{251}{}%
+\contentsline {chapter}{\numberline {12}Reinforcement Learning from Human Feedback (RLHF)}{253}{}%
+\contentsline {section}{\numberline {12.1}Introduction: The Reward Engineering Bottleneck}{253}{}%
+\contentsline {section}{\numberline {12.2}Mathematical Foundations: Preference-Based Modeling}{253}{}%
+\contentsline {subsection}{\numberline {12.2.1}The Bradley-Terry Preference Model}{254}{}%
+\contentsline {section}{\numberline {12.3}The Classic Three-Stage RLHF Pipeline}{254}{}%
+\contentsline {subsection}{\numberline {12.3.1}Stage 1: Supervised Fine-Tuning (SFT)}{254}{}%
+\contentsline {subsection}{\numberline {12.3.2}Stage 2: Reward Model Training}{255}{}%
+\contentsline {subsection}{\numberline {12.3.3}Stage 3: Policy Optimization via PPO with KL Penalty}{256}{}%
+\contentsline {subsubsection}{\nonumberline The Over-optimization Problem and KL Divergence}{256}{}%
+\contentsline {section}{\numberline {12.4}Direct Preference Optimization (DPO): Bypassing the Reward Model}{257}{}%
+\contentsline {subsection}{\numberline {12.4.1}Mathematical Derivation of DPO}{257}{}%
+\contentsline {subsection}{\numberline {12.4.2}Reparameterizing the Reward Function}{258}{}%
+\contentsline {subsection}{\numberline {12.4.3}The DPO Loss Function}{258}{}%
+\contentsline {section}{\numberline {12.5}Implementation Algorithmic Details}{259}{}%
+\contentsline {subsection}{\numberline {12.5.1}Reward Model Training (Classical Approach)}{259}{}%
+\contentsline {subsection}{\numberline {12.5.2}Direct Preference Optimization (DPO) Training}{259}{}%
+\contentsline {section}{\numberline {12.6}Comparative Analysis: PPO-based RLHF vs. DPO vs. Standard RL}{260}{}%
+\contentsline {section}{\numberline {12.7}Implementing DPO Algorithm For Solving \texttt {CartPole-v1} Problem}{261}{}%
+\contentsline {subsection}{\numberline {12.7.1}Step 1: Create a Discrete Policy Network}{261}{}%
+\contentsline {subsection}{\numberline {12.7.2}Step 2: Generate Human Preference Dataset}{261}{}%
+\contentsline {subsection}{\numberline {12.7.3}Step 3: Create functions to compute DPO Loss}{262}{}%
+\contentsline {subsection}{\numberline {12.7.4}Step 4: Training and Evaluation Loop}{263}{}%
+\contentsline {section}{\numberline {12.8}Summary}{266}{}%
+\contentsline {section}{\numberline {12.9}Exercises}{267}{}%
+\contentsline {chapter}{\numberline {A}Basics of Probability \& Statistics}{269}{}%
+\contentsline {section}{\numberline {A.1}Theorems \& Definitions}{269}{}%
+\contentsline {section}{\numberline {A.2}Descriptions \& Explanations}{269}{}%
+\contentsline {subsection}{\numberline {A.2.1}State-Action Marginal Visitation Probability Distribution}{269}{}%
+\contentsline {chapter}{\numberline {B}Derivations related to DDPM}{271}{}%
+\contentsline {section}{\numberline {B.1}Derivation of True Posterior Mean $\tilde {\mu }_k$}{271}{}%
+\contentsline {subsection}{\numberline {B.1.1}Step 1: Isolating the Exponent of the Posterior}{271}{}%
+\contentsline {subsection}{\numberline {B.1.2}Step 2: Expanding and Grouping Terms}{272}{}%
+\contentsline {subsection}{\numberline {B.1.3}Step 3: Completing the Square}{272}{}%
+\contentsline {subsubsection}{\nonumberline 1. Finding the True Posterior Variance $\tilde {\beta }_k$}{272}{}%
+\contentsline {subsubsection}{\nonumberline 2. Finding the True Posterior Mean $\tilde {\boldsymbol {\mu }}_k$}{273}{}%
+\contentsline {section}{\numberline {B.2}Derivation of Parameterized Mean Updated $\boldsymbol {\mu }_\theta $}{274}{}%
+\contentsline {subsection}{\numberline {B.2.1}Step 1: The True Posterior Mean $\tilde {\boldsymbol {\mu }}_k$}{274}{}%
+\contentsline {subsection}{\numberline {B.2.2}Step 2: Substituting the Clean Action Estimate $\mathbf {\hat {A}}^0$}{274}{}%
+\contentsline {subsection}{\numberline {B.2.3}Step 3: Simplifying the Term Coefficients}{274}{}%
+\contentsline {subsection}{\numberline {B.2.4}Step 4: Factoring out $\frac {1}{\sqrt {\alpha _k}}$}{275}{}%
+\contentsline {subsection}{\numberline {B.2.5}Step 5: Final Equation Assembly}{275}{}%
+\contentsline {chapter}{\numberline {C}Understanding Kullback-Leibler (KL) Divergence}{277}{}%
+\contentsline {section}{\numberline {C.1}Introduction}{277}{}%
+\contentsline {section}{\numberline {C.2}Mathematical Definition}{277}{}%
+\contentsline {subsection}{\numberline {C.2.1}Discrete Distributions}{277}{}%
+\contentsline {subsection}{\numberline {C.2.2}Continuous Distributions}{278}{}%
+\contentsline {section}{\numberline {C.3}Key Properties}{278}{}%
+\contentsline {section}{\numberline {C.4}Common Applications}{279}{}%
+\contentsline {chapter}{\nonumberline Bibliography}{281}{}%
+\contentsline {chapter}{Alphabetical Index}{285}{}%
+\providecommand \tocbasic@end@toc@file {}\tocbasic@end@toc@file 

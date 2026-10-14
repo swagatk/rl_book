@@ -1,0 +1,246 @@
+\chapter{Model-Based Reinforcement Learning}\label{ch:mbrl}
+\index{Model-Based Reinforcement Learning (MBRL)}
+                                                    
+\section{Introduction}\label{sec:ch9_intro}
+
+Up to this point in the text, we have primarily focused on Model-Free Reinforcement Learning (MFRL),
+including algorithms like Q-Learning, DQN, and Proximal Policy Optimization (PPO). These methods are
+powerful because they learn policies or value functions directly from interactions with the
+environment. However, they suffer from a significant drawback: poor sample efficiency. Training a
+model-free agent often requires millions or even billions of environmental interactions, which is
+computationally expensive in simulation and often impossible in the real world (e.g., physical
+robotics or healthcare).
+
+Model-Based Reinforcement Learning (MBRL) offers an elegant alternative. Instead of exclusively
+learning what to do (the policy) or how good a state is (the value function), a model-based agent
+first learns how the world works. It constructs an internal predictive model of the environment's
+dynamics. Once this "world model" is learned, the agent can use it to "dream" or simulate future
+trajectories, allowing it to plan and learn policies without needing to interact with the real
+environment for every step.
+
+In this chapter, we will explore the foundations of MBRL, starting with Richard Sutton's pioneering
+Dyna architecture, and culminate in the study of modern latent-space world models, specifically the
+Dreamer family (V1, V2, and V3).
+
+\section{The Components of a World Model}
+
+Recall that a Markov Decision Process (MDP) is defined by the tuple $(S, A, P, R, \gamma)$. In a
+model-free setting, the transition dynamics $P$ and the reward function $R$ are unknown black boxes.
+The agent submits an action $a_t$ and receives the next state $s_{t+1}$ and reward $r_t$.
+
+In MBRL, the agent explicitly approximates these unknown functions using a parameterized model
+$M_\theta$, where $\theta$ represents the learned parameters (e.g., the weights of a neural
+network). A complete environment model consists of two primary components:
+
+\begin{itemize}
+  \item Transition Dynamics Model: $s_{t+1} \sim P_\theta(s_{t+1} | s_t, a_t)$
+
+  \item Reward Model: $r_t = R_\theta(s_t, a_t)$
+ \end{itemize}
+
+By learning $P_\theta$ and $R_\theta$ through standard supervised learning (minimizing the
+prediction error between the model's output and the actual observed transitions), the agent can
+generate synthetic experience.
+
+\section{The Foundation: Dyna-Q}
+
+Introduced by Richard Sutton in 1990, the Dyna architecture seamlessly integrates acting, model
+learning, and planning. It is the conceptual grandfather of almost all modern MBRL algorithms.
+
+The core intuition behind Dyna-Q is that real-world interaction is expensive, but computation
+(thinking/planning) is cheap. Therefore, for every real step the agent takes in the environment, it
+should take $N$ "imagined" steps in its internal model to update its Q-values.
+                                
+\subsection{The Dyna-Q Algorithm}
+
+Let $Q(s, a)$ be our action-value function and $Model(s, a)$ be a deterministic dictionary mapping a
+state-action pair to a predicted next state and reward: $(s', r)$.
+
+The Dyna-Q algorithm proceeds in a continuous loop:
+
+\begin{enumerate}
+  \item Direct Interaction: Observe state $S$. Choose action $A$ (e.g., using an $\epsilon$-greedy policy).
+
+  \item Observe: Take action $A$, observe reward $R$ and next state $S'$.
+
+  \item Direct RL Update: Update the Q-value using standard Q-learning:
+
+    \begin{equation}
+  Q(S, A) \leftarrow Q(S, A) + \alpha \left[ R + \gamma \max_{a} Q(S', a) - Q(S, A) \right]
+      \label{eq:dyna_q_update}
+    \end{equation}
+
+\item Model Learning: Store the transition in the model: $Model(S, A) \leftarrow (S', R)$.
+
+\item Planning (The ``Dreaming'' Phase): Loop $N$ times:
+
+  \begin{itemize}
+    \item Randomly select a previously observed state $S_k$.
+
+    \item Randomly select an action $A_k$ previously taken in $S_k$.
+
+    \item Query the model for the simulated outcome: $(S'_k, R_k) = Model(S_k, A_k)$.
+
+    \item Update the Q-value using this simulated experience:
+      \begin{equation}
+      Q(S_k, A_k) \leftarrow Q(S_k, A_k) + \alpha \left[ R_k + \gamma \max_{a} Q(S'_k, a) - Q(S_k, A_k) \right]
+        \label{eq:dynq_sim_update}
+      \end{equation}
+  \end{itemize}
+\end{enumerate}
+By adjusting $N$, we control how much the agent ``thinks'' between actual physical steps. While Dyna-Q
+was originally designed for tabular settings (discrete states and actions), its paradigm of
+interleaving real interaction with simulated planning underpins modern deep MBRL.
+
+\section{The Challenge of Deep MBRL}
+
+Transitioning from tabular Dyna-Q to Deep MBRL—where states are high-dimensional arrays like images
+(pixels) and models are Deep Neural Networks—introduces severe challenges:
+
+\begin{enumerate}
+  \item \textbf{The Curse of Dimensionality:} Predicting the exact pixel values of the next video frame
+    $s_{t+1}$ given $s_t$ and $a_t$ is highly complex. Much of the visual detail (e.g., clouds
+    moving in the background) is irrelevant to the agent's goal.
+
+  \item \textbf{Compounding Errors:} When a neural network model predicts $s_{t+1}$, there is a small error. If
+    we use this predicted $s_{t+1}$ to predict $s_{t+2}$, the error grows. Over a long simulated
+    trajectory, the model's predictions diverge completely from reality, a phenomenon known as
+    \emph{model
+    exploitation} or \emph{compounding covariate shift}.
+\end{enumerate}
+
+To solve these issues, researchers shifted from predicting raw states to predicting in a compressed latent space.
+
+\section{World Models and the Latent Space}
+
+Instead of predicting the future in pixel space, modern MBRL learns an encoder that maps
+high-dimensional observations $o_t$ into a compact, low-dimensional latent state $z_t$. Dynamics and
+planning occur entirely within this latent space.
+
+A standard latent world model comprises:
+
+\begin{enumerate}
+  \item \textbf{Encoder:} $z_t = q(o_t)$
+
+  \item \textbf{Dynamics (Transition) Model:} $z_{t+1} \sim p(z_{t+1} | z_t, a_t)$
+
+  \item \textbf{Reward Model:} $r_t \sim p(r_t | z_t)$
+
+  \item \textbf{Decoder (Optional, for reconstruction):} $o_t \sim p(o_t | z_t)$
+\end{enumerate}
+
+\section{The Dreamer Series}
+
+The Dreamer algorithms, introduced by Danijar Hafner et al. \cite{hafner2019dream,
+hafner2020mastering, hafner2023mastering}, represent a breakthrough in
+latent-space MBRL. They demonstrated that an agent could achieve state-of-the-art performance on
+visually complex tasks (like Atari and 3D continuous control) entirely by learning from trajectories
+``dreamed'' in a latent space.
+
+\subsection{The Backbone: Recurrent State Space Model (RSSM)}
+
+Before Dreamer, latent models struggled with partial observability. If the state $z_t$ only relies on the previous step $z_{t-1}$, it cannot capture long-term dependencies.
+                                                                                                                   
+The Dreamer series relies on the \textbf{Recurrent State Space Model (RSSM)}. A RSSM splits the latent state into two parts:
+\begin{enumerate}
+  \item A \textbf{deterministic} part $h_t$, managed by a Recurrent Neural Network (RNN/GRU), which carries
+    the historical context.
+  \item A \textbf{stochastic} part $z_t$, which captures the inherent uncertainty of the environment.
+\end{enumerate}
+
+The forward step in RSSM is defined as:
+\begin{eqnarray}
+  h_t &=& f(h_{t-1}, z_{t-1}, a_{t-1}) \label{eq:det_rssm} \\
+  z_t &\sim& p(z_t | h_t) \label{eq:stoch_rssm}
+\end{eqnarray}
+
+
+\subsection{DreamerV1: Actor-Critic in Imagination (2019)}     
+
+DreamerV1 \cite{hafner2019dream} combines the RSSM world model with a continuous actor-critic algorithm.  It involves the
+following three main steps:
+\begin{enumerate}
+  \item Learn the World Model: Train the encoder, decoder, RSSM, and reward model using sequences of
+    real interactions. The objective is to reconstruct the images and predict the rewards
+    accurately.
+
+  \item Dreaming: Freeze the world model. Starting from a batch of true historical latent states,
+    use the RSSM to simulate trajectories purely in the latent space up to horizon $H$.
+
+  \item Actor-Critic Learning: Train a Value Network $V_\psi(z_t)$ to predict the expected
+    discounted return from the imagined states.
+    \begin{itemize}
+      \item Train an Actor Network $\pi_\phi(a_t | z_t)$ to maximize the expected value. Because the
+        world model is a differentiable neural network, DreamerV1 can use analytic gradients,
+        backpropagating the reward gradients directly through the imagined dynamics into the actor
+        network.
+    \end{itemize}
+\end{enumerate}
+
+\section{DreamerV2: Mastering Discrete Spaces (2020)}
+
+While DreamerV1 excelled in continuous control, it struggled with discrete environments like Atari
+games. The issue lay in the Gaussian (continuous) distribution used for the stochastic latent
+variable $z_t$. Gaussian distributions struggle to model the sharp, multimodal transitions common in
+games (e.g., a character either dies or survives; there is no "average" state).
+
+DreamerV2's key innovation was replacing continuous Gaussian latents with discrete Categorical
+latents.  The stochastic state $z_t$ became a matrix of discrete one-hot vectors. To make discrete
+variables differentiable during backpropagation, DreamerV2 utilized straight-through gradients.
+
+By discretizing the latent space, DreamerV2 severely restricted the model's ability to compound
+small floating-point errors, making long-horizon dreaming much more stable. DreamerV2 became the
+first MBRL agent to achieve human-level performance on the Atari benchmark, matching the performance
+of model-free algorithms like Rainbow DQN but requiring only a fraction of the environmental
+interactions.
+
+\section{DreamerV3: Domain-Agnostic Scaling (2023)}
+
+A persistent issue in deep RL—both model-free and model-based—is the need for extensive
+hyperparameter tuning across different domains. An agent tuned for Atari (where rewards are
+typically $1$, $0$, or $-1$) will fail in Minecraft or continuous control without recalibration.
+
+DreamerV3 was designed to be a domain-agnostic algorithm capable of learning in any environment
+out-of-the-box without hyperparameter tuning. Its primary mathematical innovation was the use of the
+Symlog (symmetric logarithm) transformation for neural network targets.
+
+The Symlog function compresses both large positive and large negative numbers while maintaining linearity near zero:
+
+
+$$\text{symlog}(x) = \text{sign}(x) \ln(|x| + 1)$$
+
+By wrapping the inputs, rewards, and value targets in Symlog transformations, and using a novel
+two-hot encoding for regression targets, DreamerV3 dynamically scales its internal representations.
+It successfully solved Diamond mining in Minecraft, Atari games, and continuous control robotics
+tasks using the exact same architecture and hyperparameters.
+
+\section{Summary}
+
+Model-Based Reinforcement Learning addresses the sample inefficiency of model-free methods by
+explicitly learning the rules of the environment.
+\begin{itemize}
+  \item Dyna-Q established the paradigm of interleaving real interaction with simulated planning.
+
+  \item Deep Latent Models solved the curse of dimensionality by compressing visual inputs into compact representations.
+
+  \item The Dreamer Series demonstrated that state-of-the-art performance can be achieved by
+    training an actor-critic algorithm entirely on imagined trajectories generated by a Recurrent
+    State Space Model (RSSM). The progression from continuous latents (V1) to categorical latents
+    (V2) and symlog scaling (V3) showcases the evolution of stabilizing deep model-based planning.
+
+\end{itemize}
+
+\section{Exercises}
+
+\begin{enumerate}
+  \item Mathematical Proof: Show that if the learned transition model $P_\theta$ and reward model
+    $R_\theta$ are perfectly accurate (zero error), the optimal policy derived from the model is
+    identical to the optimal policy of the true MDP.
+
+  \item Implementation (Dyna-Q): Implement tabular Dyna-Q in a simple grid-world environment. Plot
+    the learning curve for $N=0$ (pure Q-learning), $N=5$, and $N=50$. Observe the effect on sample
+    efficiency.
+
+  \item Conceptual: Why do categorical (discrete) latent states in DreamerV2 help reduce compounding
+errors compared to the Gaussian (continuous) latent states used in DreamerV1?  
+\end{enumerate}

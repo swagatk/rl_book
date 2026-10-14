@@ -1,0 +1,33 @@
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {3.1}{\ignorespaces First-Visit Monte Carlo Algorithm (\emph {for state-action values})}}{47}{}%
+\contentsline {algorithm}{\numberline {3.2}{\ignorespaces First-Visit Constant-$\alpha $ GLIE MC Control Algorithm}}{53}{}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {5.1}{\ignorespaces DQN Algorithm}}{73}{}%
+\contentsline {algorithm}{\numberline {5.2}{\ignorespaces Double DQN (DDQN) Algorithm}}{74}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {6.1}{\ignorespaces DDPG Algorithm}}{117}{}%
+\contentsline {algorithm}{\numberline {6.2}{\ignorespaces \small \add@extra@listi {sml}PPO-Clip Algorithm}}{132}{}%
+\contentsline {algorithm}{\numberline {6.3}{\ignorespaces \small \add@extra@listi {sml}PPO with Adaptive KL Penalty}}{133}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {7.1}{\ignorespaces Actor-Critic Algorithm}}{151}{}%
+\contentsline {algorithm}{\numberline {7.2}{\ignorespaces Advantage Actor-Critic (A2C) Algorithm}}{159}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {8.1}{\ignorespaces Soft Actor-Critic (SAC)}}{183}{}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {10.1}{\ignorespaces ACT Offline parameter optimization}}{221}{}%
+\contentsline {algorithm}{\numberline {10.2}{\ignorespaces ACT Real-Time Policy Execution with Temporal Ensembling}}{222}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {11.1}{\ignorespaces Diffusion Policy Parameter Optimization}}{242}{}%
+\contentsline {algorithm}{\numberline {11.2}{\ignorespaces Online RHC execution with Diffusion Policy}}{243}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {12.1}{\ignorespaces Reward Model Training from Pairwise Preferences}}{259}{}%
+\contentsline {algorithm}{\numberline {12.2}{\ignorespaces Direct Preference Optimization (DPO) Parameter Update}}{260}{}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }

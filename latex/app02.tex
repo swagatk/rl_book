@@ -1,0 +1,185 @@
+\chapter{Derivations related to DDPM} \label{chap:ddpm_deriv}
+\section{Derivation of True Posterior Mean $\tilde{\mu}_k$}
+In Denoising Diffusion Probabilistic Models (DDPMs), we seek the true posterior distribution of the transition step $q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0)$ to construct our target training labels.
+
+By applying Bayes' rule, we can rewrite this posterior as:
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) = q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}, \mathbf{A}^0) \frac{q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0)}{q(\mathbf{A}^k \vert{} \mathbf{A}^0)}$$
+
+Because the forward process transitions are Markovian (meaning $\mathbf{A}^k$ only depends on its immediate predecessor $\mathbf{A}^{k-1}$), conditioning on the clean target $\mathbf{A}^0$ in the transition term is redundant: $q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}, \mathbf{A}^0) = q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1})$.
+
+Thus, we obtain the standard Bayes expansion:
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) = q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}) \frac{q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0)}{q(\mathbf{A}^k \vert{} \mathbf{A}^0)}$$
+
+\subsection{Step 1: Isolating the Exponent of the Posterior}
+
+Since we are interested in finding the distribution with respect to the variable $\mathbf{A}^{k-1}$, any term in the denominator or numerator that does not contain $\mathbf{A}^{k-1}$ acts merely as a normalizing constant. Thus, we can simplify our analysis by writing:
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) \propto q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}) \cdot q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0)$$
+
+We define the known Gaussian probability densities for these two terms:
+
+\begin{enumerate}
+  \item \textbf{The single-step transition:}
+
+$$q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}) = \mathcal{N}\left(\mathbf{A}^k; \sqrt{\alpha_k}\mathbf{A}^{k-1}, \beta_k \mathbf{I}\right)$$
+
+\item \textbf{The marginal distribution from the clean start:}
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0) = \mathcal{N}\left(\mathbf{A}^{k-1}; \sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^0, (1 - \bar{\alpha}_{k-1})\mathbf{I}\right)$$
+\end{enumerate}
+
+Recall that the probability density of a multi-dimensional Gaussian $\mathcal{N}(\mathbf{x}; \boldsymbol{\mu}, \sigma^2 \mathbf{I})$ is proportional to $\exp\left(-\frac{1}{2\sigma^2}\Vert{}\mathbf{x} - \boldsymbol{\mu}\Vert{}^2\right)$. Multiplying our two densities together translates to adding their exponents:
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) \propto \exp\left( -\frac{1}{2} \left[ \frac{\Vert{}\mathbf{A}^k - \sqrt{\alpha_k}\mathbf{A}^{k-1}\Vert{}^2}{\beta_k} + \frac{\Vert{}\mathbf{A}^{k-1} - \sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^0\Vert{}^2}{1 - \bar{\alpha}_{k-1}} \right] \right)$$
+
+\subsection{Step 2: Expanding and Grouping Terms}
+
+Let us focus purely on the terms inside the square brackets. We will expand the quadratic vector norms and group them by powers of $\mathbf{A}^{k-1}$ (quadratic, linear, and constant terms):
+
+$$\text{Exponent} = \frac{\Vert{}\mathbf{A}^k - \sqrt{\alpha_k}\mathbf{A}^{k-1}\Vert{}^2}{\beta_k} + \frac{\Vert{}\mathbf{A}^{k-1} - \sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^0\Vert{}^2}{1 - \bar{\alpha}_{k-1}}$$
+
+$$= \frac{(\mathbf{A}^k)^2 - 2\sqrt{\alpha_k}\mathbf{A}^k \mathbf{A}^{k-1} + \alpha_k (\mathbf{A}^{k-1})^2}{\beta_k} + \frac{(\mathbf{A}^{k-1})^2 - 2\sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^{k-1}\mathbf{A}^0 + \bar{\alpha}_{k-1}(\mathbf{A}^0)^2}{1 - \bar{\alpha}_{k-1}}$$
+
+Now, we group the coefficients of $(\mathbf{A}^{k-1})^2$ and $\mathbf{A}^{k-1}$:
+
+$$= \left[ \frac{\alpha_k}{\beta_k} + \frac{1}{1 - \bar{\alpha}_{k-1}} \right] (\mathbf{A}^{k-1})^2 - 2 \left[ \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 \right] \mathbf{A}^{k-1} + C$$
+
+where $C$ is a constant term containing only $(\mathbf{A}^k)^2$ and $(\mathbf{A}^0)^2$, which does not depend on $\mathbf{A}^{k-1}$.
+
+\subsection{Step 3: Completing the Square}
+
+For any Gaussian distribution $q(x) \propto \exp\left(-\frac{1}{2\sigma^2}(x - \mu)^2\right)$, expanding the exponent yields:
+
+$$-\frac{1}{2} \left[ \frac{1}{\sigma^2} x^2 - \frac{2\mu}{\sigma^2} x + \frac{\mu^2}{\sigma^2} \right]$$
+
+By matching coefficients between our grouped expression and the standard Gaussian template, we can solve for our posterior variance $\tilde{\beta}_k$ and posterior mean $\tilde{\boldsymbol{\mu}}_k$:
+
+\subsubsection{ 1. Finding the True Posterior Variance $\tilde{\beta}_k$}
+
+Matching the quadratic coefficients of $(\mathbf{A}^{k-1})^2$:
+
+$$\frac{1}{\tilde{\beta}_k} = \frac{\alpha_k}{\beta_k} + \frac{1}{1 - \bar{\alpha}_{k-1}}$$
+
+We find a common denominator to combine these fractions:
+
+$$\frac{1}{\tilde{\beta}_k} = \frac{\alpha_k(1 - \bar{\alpha}_{k-1}) + \beta_k}{\beta_k(1 - \bar{\alpha}_{k-1})}$$
+
+Using the fundamental schedule identities $\beta_k = 1 - \alpha_k$ and $\bar{\alpha}_k = \alpha_k \bar{\alpha}_{k-1}$, we simplify the numerator:
+
+$$\alpha_k(1 - \bar{\alpha}_{k-1}) + \beta_k = \alpha_k - \alpha_k\bar{\alpha}_{k-1} + 1 - \alpha_k = 1 - \bar{\alpha}_k$$
+
+Substituting this back:
+
+$$\frac{1}{\tilde{\beta}_k} = \frac{1 - \bar{\alpha}_k}{\beta_k(1 - \bar{\alpha}_{k-1})} \implies \tilde{\beta}_k = \frac{1 - \bar{\alpha}_{k-1}}{1 - \bar{\alpha}_k}\beta_k$$
+
+This successfully derives the analytical posterior variance.
+
+\subsubsection{2. Finding the True Posterior Mean $\tilde{\boldsymbol{\mu}}_k$}
+
+Next, we match the linear coefficients of $\mathbf{A}^{k-1}$:
+
+$$\frac{\tilde{\boldsymbol{\mu}}_k}{\tilde{\beta}_k} = \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0$$
+
+To isolate $\tilde{\boldsymbol{\mu}}_k$, we multiply both sides by our derived expression for $\tilde{\beta}_k$:
+
+$$\tilde{\boldsymbol{\mu}}_k = \tilde{\beta}_k \left[ \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 \right]$$
+
+$$\tilde{\boldsymbol{\mu}}_k = \left( \frac{\beta_k(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k} \right) \left[ \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 \right]$$
+
+Now, we distribute the term outside the brackets over both parts:
+
+\begin{itemize}
+  \item \textbf{First Term (Coefficients of $\mathbf{A}^k$):}
+
+
+$$\frac{\beta_k(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k} \cdot \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k$$
+
+\item \textbf{Second Term (Coefficients of $\mathbf{A}^0$):}
+
+$$\frac{\beta_k(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k} \cdot \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 = \frac{\sqrt{\bar{\alpha}_{k-1}}\beta_k}{1 - \bar{\alpha}_k}\mathbf{A}^0$$
+\end{itemize}
+
+Combining these two distributed expressions yields our final analytical mean formula:
+
+\begin{equation}
+\tilde{\boldsymbol{\mu}}_k(\mathbf{A}^k, \mathbf{A}^0) = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}\beta_k}{1 - \bar{\alpha}_k}\mathbf{A}^0
+\label{eq:post_mean}
+\end{equation}
+
+This completes the proof.
+
+\section{Derivation of Parameterized Mean Updated $\boldsymbol{\mu}_\theta$}
+
+In Denoising Diffusion Probabilistic Models (DDPMs), the goal of the reverse process is to
+approximate the intractable transition step $p_\theta(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k)$. We do
+this by conditioning the step on the clean target $\mathbf{A}^0$, which yields a tractable,
+closed-form Gaussian true posterior:
+
+$$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) = \mathcal{N}\left(\mathbf{A}^{k-1}; \tilde{\boldsymbol{\mu}}_k(\mathbf{A}^k, \mathbf{A}^0), \tilde{\beta}_k \mathbf{I}\right)$$
+
+\subsection{Step 1: The True Posterior Mean $\tilde{\boldsymbol{\mu}}_k$}
+
+By applying Bayes' rule to expand the posterior $q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) = q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}) \frac{q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0)}{q(\mathbf{A}^k \vert{} \mathbf{A}^0)}$ and completing the square for the Gaussian exponents, the analytical mean $\tilde{\boldsymbol{\mu}}_k$ of this posterior can be written as (see \eqref{eq:post_mean}):
+
+$$\tilde{\boldsymbol{\mu}}_k(\mathbf{A}^k, \mathbf{A}^0) = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}\beta_k}{1 - \bar{\alpha}_k}\mathbf{A}^0$$
+
+\subsection{Step 2: Substituting the Clean Action Estimate $\mathbf{\hat{A}}^0$}
+
+During inference, we do not have access to the true clean trajectory $\mathbf{A}^0$. However, we can use our noise predictor network $\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)$ to estimate it using the forward process relation:
+
+$$\mathbf{\hat{A}}^0 = \frac{1}{\sqrt{\bar{\alpha}_k}}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right)$$
+
+We now plug this parameterization of $\mathbf{\hat{A}}^0$ directly into the expression for the analytical mean $\tilde{\boldsymbol{\mu}}_k$ to find our parameterized network update $\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)$:
+
+$$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}\beta_k}{1 - \bar{\alpha}_k} \left[ \frac{1}{\sqrt{\bar{\alpha}_k}}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right) \right]$$
+
+\subsection{Step 3: Simplifying the Term Coefficients}
+
+To simplify this expression, we exploit the fundamental recursive properties of the variance schedule parameters:
+
+\begin{enumerate}
+  \item $\bar{\alpha}_k = \alpha_k \bar{\alpha}_{k-1}$
+
+  \item $\beta_k = 1 - \alpha_k$
+\end{enumerate}
+
+Let's simplify the coefficient of the second term:
+
+$$\frac{\sqrt{\bar{\alpha}_{k-1}}}{\sqrt{\bar{\alpha}_k}} = \frac{\sqrt{\bar{\alpha}_{k-1}}}{\sqrt{\alpha_k \bar{\alpha}_{k-1}}} = \frac{1}{\sqrt{\alpha_k}}$$
+
+Substituting this back into our expression:
+
+$$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\beta_k}{(1 - \bar{\alpha}_k)\sqrt{\alpha_k}}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right)$$
+
+\subsection{Step 4: Factoring out $\frac{1}{\sqrt{\alpha_k}}$}
+
+To group our terms, let's pull out a common factor of $\frac{1}{\sqrt{\alpha_k}}$ from the entire expression. Note that to do this, we must multiply the first term by $\sqrt{\alpha_k}$ in the numerator (which turns its $\sqrt{\alpha_k}$ factor into $\alpha_k$):
+
+$$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{1}{\sqrt{\alpha_k}} \left[ \frac{\alpha_k(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\beta_k}{1 - \bar{\alpha}_k}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right) \right]$$
+
+Now, let's isolate the coefficients multiplying the action sequence $\mathbf{A}^k$ inside the bracket:
+
+$$\text{Coeff}(\mathbf{A}^k) = \frac{\alpha_k(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k} + \frac{\beta_k}{1 - \bar{\alpha}_k}$$
+
+$$\text{Coeff}(\mathbf{A}^k) = \frac{\alpha_k - \alpha_k\bar{\alpha}_{k-1} + \beta_k}{1 - \bar{\alpha}_k}$$
+
+Using the identities $\alpha_k \bar{\alpha}_{k-1} = \bar{\alpha}_k$ and $\beta_k = 1 - \alpha_k$:
+
+$$\text{Coeff}(\mathbf{A}^k) = \frac{\alpha_k - \bar{\alpha}_k + (1 - \alpha_k)}{1 - \bar{\alpha}_k} = \frac{1 - \bar{\alpha}_k}{1 - \bar{\alpha}_k} = 1$$
+
+\subsection{Step 5: Final Equation Assembly}
+
+Because the grouped coefficient for $\mathbf{A}^k$ simplifies beautifully to $1$, the terms inside the brackets collapse to:
+
+$$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{1}{\sqrt{\alpha_k}} \left[ \mathbf{A}^k - \frac{\beta_k\sqrt{1 - \bar{\alpha}_k}}{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) \right]$$
+
+Since $\frac{\sqrt{1 - \bar{\alpha}_k}}{1 - \bar{\alpha}_k} = \frac{1}{\sqrt{1 - \bar{\alpha}_k}}$, we arrive at our final parameterized mean equation:
+
+\begin{equation}
+\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{1}{\sqrt{\alpha_k}}\left(\mathbf{A}^k - \frac{\beta_k}{\sqrt{1 - \bar{\alpha}_k}}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right)
+\label{eq:param_mean}
+\end{equation}
+
+This completes the proof.

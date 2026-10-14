@@ -1,0 +1,721 @@
+\chapter{Reinforcement Learning from Human Feedback (RLHF)}\label{chap:rlhf}
+\index{Reinforcement Learning from Human Feedback (RLHF)}
+
+\section{Introduction: The Reward Engineering Bottleneck}
+
+In standard Reinforcement Learning (RL), the agent's objective is defined by a scalar reward
+function $R(s, a)$. Throughout Chapters 5–9, we assumed that this reward function was known,
+tractable, and perfectly aligned with the designer's true intentions.
+
+In practice, designing an effective reward function—a process known as reward engineering—is
+notoriously difficult. Handcrafted reward functions frequently suffer from severe specification
+errors, leading to reward hacking or perverse instantiation. For example:
+
+In a simulated boat racing game, an agent trained to maximize score by collecting targets learned to
+drive in continuous circles hitting the same re-spawning targets, perpetually catching fire and
+crashing rather than completing the race.
+
+In robotic manipulation, defining a dense scalar reward for ``cleaning a room'' or ``grasping a
+delicate glass object'' requires hand-tuning dozens of distance penalties, force thresholds, and
+orientation metrics. A slightly miscalibrated coefficient often causes the robot to slam into
+surfaces or freeze.
+
+When scaling RL to high-dimensional spaces, complex reasoning, and natural language processing,
+explicitly writing a mathematical reward function becomes impossible. How do you formulate a
+closed-form scalar equation for whether an answer is ``helpful, honest, and harmless'' or whether a
+robot folded a towel ``neatly''?
+
+Reinforcement Learning from Human Feedback (RLHF) resolves this bottleneck by substituting
+handcrafted reward functions with a learned reward model trained directly on human preferences.
+Introduced in foundational works by Christiano et al. (2017) \cite{christiano2017deep} and
+popularized in large language model alignment by Stiennon et al. (2020) \cite{stiennon2020learning}
+and Ouyang et al. (2022) \cite{ouyang2022training}, RLHF allows agents to learn complex, subjective
+tasks directly from human judgment.
+
+
+\section{Mathematical Foundations: Preference-Based Modeling}
+Instead of asking human annotators to assign absolute numerical reward values $r \in \mathbb{R}$ to
+individual states or trajectories—which is cognitively demanding and highly noisy across different
+evaluators—RLHF relies on pairwise preference comparisons.
+\subsection{The Bradley-Terry Preference Model}
+Let $\sigma = \left( (s_{0}, a_{0}), (s_{1}, a_{1}), \dots, (s_{T-1}, a_{T-1}) \right)$ represent a
+trajectory segment of physical or temporal length $T$. In context generation tasks (such as natural
+language processing), $s_{0} = x$ represents a prompt, and the trajectory consists of generating a
+sequence of tokens $y = a_{0:T-1}$.
+Suppose a human evaluator is presented with a prompt $x$ (or initial state) and two candidate
+trajectories/responses: $\sigma_{1}$ and $\sigma_{2}$. The annotator expresses a preference, denoted
+as:
+$$\sigma_{1} \succ \sigma_{2} \quad (\text{Trajectory } \sigma_{1} \text{ is preferred over } \sigma_{2})$$
+
+We assume the human evaluator's choices are governed by an unobserved, latent reward function
+$r^{*}(s, a)$. The total latent reward of a trajectory segment is the sum of its step-wise rewards:
+$$R^{*}(\sigma) = \sum_{t=0}^{T-1} r^{*}(s_{t}, a_{t})$$
+
+Under the classical \textbf{Bradley-Terry (BT)} model \cite{firth2005bradley} for pairwise comparisons, the probability that a human
+prefers trajectory $\sigma_{1}$ over trajectory $\sigma_{2}$ is proportional to the exponential of
+their latent rewards:
+\begin{equation}
+P\left(\sigma_{1} \succ \sigma_{2} \mid \sigma_{1}, \sigma_{2}\right) = \frac{\exp\left(R^{*}(\sigma_{1})\right)}{\exp\left(R^{*}(\sigma_{1})\right) + \exp\left(R^{*}(\sigma_{2})\right)}
+\label{eq:btmodel}
+\end{equation}
+
+By dividing the numerator and denominator by $\exp\left(R^{*}(\sigma_{1})\right)$, we can rewrite
+this expression using the standard logistic sigmoid function $\sigma(z) = \frac{1}{1 + e^{-z}}$:
+\begin{equation}
+P\left(\sigma_{1} \succ \sigma_{2} \mid \sigma_{1}, \sigma_{2}\right) = \frac{1}{1 + \exp\left( -\left( R^{*}(\sigma_{1}) - R^{*}(\sigma_{2}) \right) \right)} = \sigma\left( R^{*}(\sigma_{1}) - R^{*}(\sigma_{2}) \right)
+\label{eq:bt_model}
+\end{equation}
+This mathematical formulation forms the core optimization backbone for learning reward models from human feedback.
+
+\section{The Classic Three-Stage RLHF Pipeline}
+The standard RLHF architecture operates through a structured three-stage pipeline:(1) Supervised
+Fine-Tuning, (2) Reward Modeling, and (3) Reinforcement Learning Policy Optimization as shown in Figure
+\ref{fig:rlhf_pipeline}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[scale=0.15]{./figures/chap12/rlhf_pipeline.png}
+  \caption{Three Stages of RLHF Pipeline}
+  \label{fig:rlhf_pipeline}
+\end{figure}
+
+\subsection{Stage 1: Supervised Fine-Tuning (SFT)}
+Before learning from preferences, the agent must possess basic domain competence. Executing RL on an
+untrained, randomly initialized policy over human feedback is extraordinarily inefficient because
+the agent rarely produces viable trajectories worth evaluating.
+\begin{itemize}
+  \item In Language Models: A base foundation model is trained on high-quality demonstration datasets
+(prompts paired with expert reference answers) using standard maximum likelihood estimation
+(cross-entropy loss).
+\item In Robotics: The policy $\pi_{0}$ is initialized via Behavioral Cloning (BC) or
+  Action-Chunking Transformers (ACT) using expert demonstrations.
+\end{itemize}
+The resulting policy is designated as the SFT baseline policy $\pi^{\text{SFT}}$ (or reference policy $\pi_{\text{ref}}$).
+
+\subsection{Stage 2: Reward Model Training}
+Next, a parameterized reward model $r_{\psi}(s, a)$ (or $r_{\psi}(x, y)$ in language tasks) is
+trained to approximate human preferences.
+\begin{enumerate}
+  \item \textbf{Dataset Collection:} The system samples prompts/initial states $x \sim
+    \mathcal{D}_{\text{prompts}}$. For each $x$, the current policy generates two distinct
+    completions or trajectories $(y_{w}, y_{l})$.
+
+  \item \textbf{Human Labeling:} Human annotators evaluate the pair and designate $y_{w}$ as the
+    preferred (winning) trajectory and $y_{l}$ as the non-preferred (losing) trajectory, forming a
+    preference dataset:
+    \begin{equation}
+   \mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}
+   \label{eq:pref_ds}
+ \end{equation}
+
+ \item \textbf{Loss Function:} Parameterizing $r_{\psi}$ as a deep neural network, we optimize
+   $\psi$ by minimizing the negative log-likelihood of the human preference data under the
+   Bradley-Terry model:
+   \begin{equation}
+   \mathcal{L}_{\text{RM}}(\psi) = -\mathbb{E}_{(x, y_{w}, y_{l}) \sim \mathcal{D}} \left[ \log \sigma\left( r_{\psi}(x, y_{w}) - r_{\psi}(x, y_{l}) \right) \right]
+   \label{eq:pref_loss}
+ \end{equation}
+\end{enumerate}
+When $r_{\psi}(x, y_{w}) \gg r_{\psi}(x, y_{l})$, the term inside the logarithm approaches $1$,
+making the loss approach $0$. Conversely, if the reward model assigns a higher score to the losing
+trajectory $y_{l}$, the loss penalizes the network heavily.
+
+\subsection{Stage 3: Policy Optimization via PPO with KL Penalty}
+Once the reward model $r_{\psi}$ is trained, its parameters are frozen. We then optimize the policy
+$\pi_{\theta}$ (initialized from $\pi^{\text{SFT}}$) using policy gradient methods, most commonly
+Proximal Policy Optimization (PPO).
+
+\subsubsection{The Over-optimization Problem and KL Divergence}
+If we simply optimize $\pi_{\theta}$ to maximize $r_{\psi}(x, y)$ without constraints, the policy
+will rapidly discover exploit paths in $r_{\psi}$—producing out-of-distribution, repetitive, or
+nonsensical outputs that trick the neural reward model into assigning artificially high scores. This
+is a direct manifestation of Goodhart's Law \cite{chrystal2003goodhart}: \emph{``When a measure becomes a target, it ceases to
+be a good measure.''}
+
+To prevent the policy from diverging too far from the valid data manifold, we introduce an explicit
+\textbf{Kullback-Leibler (KL) divergence penalty} relative to the initial reference policy $\pi_{\text{ref}}
+= \pi^{\text{SFT}}$. The modified per-step objective function for a generated sequence $y$ given prompt $x$ is defined
+as:
+\begin{equation}
+R_{\text{total}}(x, y) = r_{\psi}(x, y) - \beta D_{\text{KL}}\left(\pi_{\theta}(y \mid x) \parallel
+\pi_{\text{ref}}(y \mid x)\right)
+\label{eq:obj_xy}
+\end{equation}
+where $\beta > 0$ is a hyperparameter scaling the strength of the KL penalty.
+
+At the token/step level, the KL penalty term is computed analytically as:
+\begin{eqnarray}
+D_{\text{KL}}\left(\pi_{\theta}(y \mid x) \parallel \pi_{\text{ref}}(y \mid x)\right) &=& \log
+\frac{\pi_{\theta}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} \nonumber \\
+&=& \sum_{t=1}^{T} \left( \log \pi_{\theta}(y_{t} \mid x, y_{<t}) - \log \pi_{\text{ref}}(y_{t} \mid x, y_{<t}) \right)
+\end{eqnarray}
+
+The full constrained RL objective maximized by PPO is therefore:
+\begin{equation}
+  J(\theta^*) = \max_{\theta} \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi_{\theta}(\cdot \mid x)} \left[
+r_{\psi}(x, y) - \beta \log \frac{\pi_{\theta}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} \right]
+\label{eq:ppo_obj}
+\end{equation}
+
+\section{Direct Preference Optimization (DPO): Bypassing the Reward Model}
+\index{Reinforcement Learning from Human Feedback (RLHF)!DPO}
+\index{Direct Preference Optimization (DPO)}
+
+While the three-stage RLHF pipeline with PPO is effective, it is notoriously unstable and complex to
+implement. It requires maintaining four separate large deep neural networks in GPU memory
+simultaneously during Stage 3:
+\begin{enumerate}
+  \item The Policy Network $\pi_{\theta}$ (being optimized)
+
+  \item The Reference Policy $\pi_{\text{ref}}$ (frozen, for KL penalty)
+
+  \item The Reward Model $r_{\psi}$ (frozen, providing scalar rewards)
+
+  \item The Value Network $V_{\phi}$ (trained via PPO for baseline variance reduction)
+\end{enumerate}
+
+In 2023, Rafael Rafailov et al. introduced Direct Preference Optimization (DPO)
+\cite{rafailov2023direct}, proving
+mathematically that the reward modeling and PPO stages can be collapsed into a single, closed-form
+optimization step directly over the preference dataset $\mathcal{D}$.
+
+\subsection{Mathematical Derivation of DPO}
+
+Consider the general KL-constrained reward maximization objective:
+\begin{equation}
+J^* = \max_{\pi} \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi(\cdot \mid x)} \left[ r(x, y) \right]
+- \beta D_{\text{KL}}\left(\pi(y \mid x) \parallel \pi_{\text{ref}}(y \mid x)\right)
+\label{eq:dpo_objf}
+\end{equation}
+We expand the expectation and KL divergence definitions (see Appendix \ref{chap:kld}) explicitly:
+\begin{eqnarray}
+   J^*&=& \max_{\pi} \sum_{y} \pi(y \mid x) r(x, y) - \beta \sum_{y} \pi(y \mid x) \log \frac{\pi(y \mid
+   x)}{\pi_{\text{ref}}(y \mid x)} \nonumber \\
+&=& \max_{\pi} \beta \sum_{y} \pi(y \mid x) \left[ \frac{r(x, y)}{\beta} - \log \frac{\pi(y \mid
+x)}{\pi_{\text{ref}}(y \mid x)} \right] \nonumber \\ 
+&=& \min_{\pi} \beta \sum_{y} \pi(y \mid x) \left[ \log \frac{\pi(y \mid x)}{\pi_{\text{ref}}(y \mid
+x)} - \log \exp\left(\frac{r(x, y)}{\beta}\right) \right] \nonumber \\
+&=& \min_{\pi} \beta \sum_{y} \pi(y \mid x) \log \left( \frac{\pi(y \mid x)}{\pi_{\text{ref}}(y \mid
+x) \exp\left(\frac{1}{\beta} r(x, y)\right)} \right)
+\end{eqnarray}
+
+To turn the denominator into a valid probability distribution, we define the partition function
+$Z(x) = \sum_{y} \pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)$. Substituting
+$Z(x)$ inside the logarithm yields:
+$$J^*= \min_{\pi} \beta \sum_{y} \pi(y \mid x) \log \left( \frac{\pi(y \mid x)}{\frac{1}{Z(x)}
+\pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)} \right) - \beta \log Z(x)$$
+
+Notice that the sum over $y$ is now exactly a KL divergence between $\pi(y \mid x)$ and an
+unnormalized target distribution $p^{*}(y \mid x) = \frac{1}{Z(x)} \pi_{\text{ref}}(y \mid x)
+\exp\left(\frac{1}{\beta} r(x, y)\right)$:
+$$J^*= \min_{\pi} \beta D_{\text{KL}}\left( \pi(y \mid x) \parallel \frac{1}{Z(x)} \pi_{\text{ref}}(y
+\mid x) \exp\left(\frac{1}{\beta} r(x, y)\right) \right) - \beta \log Z(x)$$
+
+Since the KL divergence achieves its absolute minimum of $0$ if and only if both distributions are
+identical, the optimal policy $\pi^{*}$ under the ground-truth reward $r(x, y)$ has the analytical
+form:
+$$\pi^{*}(y \mid x) = \frac{1}{Z(x)} \pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)$$
+
+\subsection{Reparameterizing the Reward Function}
+
+Now, we perform the key breakthrough step: we rearrange the optimal policy equation to express the
+implicit reward function $r(x, y)$ purely in terms of the optimal policy $\pi^{*}$ and reference
+policy $\pi_{\text{ref}}$:
+
+$$\frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} = \frac{1}{Z(x)} \exp\left(\frac{1}{\beta}
+r(x, y)\right)$$
+
+Taking the natural logarithm of both sides:
+\begin{eqnarray}
+\log \frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} &=& \frac{1}{\beta} r(x, y) - \log Z(x)
+\nonumber \\
+r(x, y) &=& \beta \log \frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} + \beta \log Z(x)
+\label{eq:dpo_rewd_func}
+\end{eqnarray}
+
+\subsection{The DPO Loss Function}
+We now substitute this implicit reparameterized reward expression into the original Bradley-Terry
+preference loss $\mathcal{L}_{\text{RM}}(\psi)$ from equation \eqref{eq:pref_loss} to compute the
+DPO loss function as shown below:
+
+From equation \eqref{eq:bt_model}, the probability of selecting the winning response is given by
+\begin{equation}
+P(y_{w} \succ y_{l} \mid x) = \sigma\left( r(x, y_{w}) - r(x, y_{l}) \right)
+\label{eq:prob_yw}
+\end{equation}
+
+Substituting $r(x, y_{w})$ and $r(x, y_{l})$ using equation \eqref{eq:dpo_rewd_func}:
+$$r(x, y_{w}) - r(x, y_{l}) = \left( \beta \log \frac{\pi_{\theta}(y_{w} \mid
+x)}{\pi_{\text{ref}}(y_{w} \mid x)} + \beta \log Z(x) \right) - \left( \beta \log
+\frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)} + \beta \log Z(x) \right)$$
+
+Notice that the normalization constant $\beta \log Z(x)$ cancels out completely:
+
+$$r(x, y_{w}) - r(x, y_{l}) = \beta \log \frac{\pi_{\theta}(y_{w} \mid x)}{\pi_{\text{ref}}(y_{w}
+\mid x)} - \beta \log \frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)}$$
+
+Plugging this difference into the cross-entropy preference objective \eqref{eq:pref_loss} gives the Direct Preference
+Optimization (DPO) Loss:
+\begin{equation}
+\mathcal{L}_{\text{DPO}}(\theta) = -\mathbb{E}_{(x, y_{w}, y_{l}) \sim \mathcal{D}} \left[ \log
+\sigma \left( \beta \log \frac{\pi_{\theta}(y_{w} \mid x)}{\pi_{\text{ref}}(y_{w} \mid x)} - \beta
+\log \frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)} \right) \right]
+\label{eq:dpo_loss}
+\end{equation}
+
+DPO requires no separate reward model, no value function, no PPO sampling loops, and no
+hyperparameter tuning for actor-critic steps. The policy network $\pi_{\theta}$ is trained directly
+on the preference dataset using standard supervised gradient backpropagation.
+
+\section{Implementation Algorithmic Details}
+
+\subsection{Reward Model Training (Classical Approach)}
+Reward model training is needed for classical approach. The process involves creating a human
+preference dataset containing tuples of states, winning and loosing actions. This dataset is then
+used to train a reward model $r_\psi$ by minimising log-sigmoid cross entropy loss. The pseudocode
+for this algorithm is provided in the Algorithm Table \ref{alg:reward_model}. 
+
+\begin{algorithm}[!h]
+  \caption{Reward Model Training from Pairwise Preferences}
+  \label{alg:reward_model}
+  \begin{algorithmic}[1]
+\State Initialize: Base network parameters $\psi$, learning rate $\alpha$, batch size $B$, scaling constant $\beta$.
+\State Input: Human preference dataset $\mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}$.
+\While{not converged}
+   \State Sample batch $\mathcal{B} = \{ (x_i, y_{w, i}, y_{l, i}) \}_{i=1}^B \sim \mathcal{D}$
+   \For{each sample $i \in \mathcal{B}$}:
+      \State Forward pass winning completion: $r_w \leftarrow r_\psi(x_i, y_{w, i})$
+      \State Forward pass losing completion: $r_l \leftarrow r_\psi(x_i, y_{l, i})$
+      \State Compute log-sigmoid cross-entropy loss: $\ell_i \leftarrow -\log \sigma(r_w - r_l)$
+   \EndFor
+   \State Compute total batch loss: $\mathcal{L}_{\text{RM}}(\psi) \leftarrow \frac{1}{B} \sum_{i=1}^B \ell_i$
+   \State Update parameters $\psi$ via gradient descent: $\psi \leftarrow \psi - \alpha \nabla_\psi \mathcal{L}_{\text{RM}}(\psi)$
+\EndWhile
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Direct Preference Optimization (DPO) Training}
+In contrast to the classical approach, DPO does not require learning reward model separately. It
+only needs a policy network and a frozen reference policy weights. The policy network $\pi_\theta$
+is trained directly on the human preference dataset by minimising the DPO loss function given by the
+equation \eqref{eq:dpo_loss}. The pseudocode for the DPO algorithm is provided in the Algorithm
+table \ref{alg:dpo}. 
+
+\begin{algorithm}[!h]
+  \caption{Direct Preference Optimization (DPO) Parameter Update}
+  \label{alg:dpo}
+  \begin{algorithmic}[1]
+\State Initialize: Policy network parameters $\theta$ (initialized from SFT weights), frozen
+reference policy weights $\pi_{\text{ref}}$, learning rate $\alpha$, KL coefficient $\beta$.
+\State Input: Human preference dataset $\mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}$.
+\While{not converged}:
+   \State Sample batch $\mathcal{B} = \{ (x_i, y_{w, i}, y_{l, i}) \}_{i=1}^B \sim \mathcal{D}$
+   \For{each sample $i \in \mathcal{B}$}:
+    \State Evaluate current policy log probabilities:
+         $\log \pi_\theta(y_{w, i} \mid x_i)$ and $\log \pi_\theta(y_{l, i} \mid x_i)$
+    \State Evaluate frozen reference policy log probabilities:
+    $\log \pi_{\text{ref}}(y_{w, i} \mid x_i)$ and $\log \pi_{\text{ref}}(y_{l, i} \mid x_i)$
+    \State Compute implicit log ratios:
+    \begin{eqnarray*}
+      u_w &\leftarrow& \log \pi_\theta(y_{w, i} \mid x_i) - \log \pi_{\text{ref}}(y_{w, i} \mid
+      x_i)\\
+      u_l &\leftarrow& \log \pi_\theta(y_{l, i} \mid x_i) - \log \pi_{\text{ref}}(y_{l, i} \mid x_i)
+    \end{eqnarray*}
+    \State Compute DPO loss:
+         $$\ell_i \leftarrow -\log \sigma \left( \beta (u_w - u_l) \right)$$
+   \EndFor
+   \State Compute mini-batch loss: $\mathcal{L}_{\text{DPO}}(\theta) \leftarrow \frac{1}{B}
+   \sum_{i=1}^B \ell_i$
+   \State Update policy parameters $\theta$ via gradient descent:
+   $$\theta \leftarrow \theta - \alpha \nabla_\theta \mathcal{L}_{\text{DPO}}(\theta)$$
+\EndWhile
+  \end{algorithmic}
+\end{algorithm}  
+
+
+
+\section{Comparative Analysis: PPO-based RLHF vs. DPO vs. Standard RL}
+
+\begin{table}[!h]
+  \centering
+  \caption{Comparison between different RL approaches}
+  \label{tab:rl_comp}
+  \begin{scriptsize}
+  \begin{tabular}{p{0.15\textwidth}p{0.2\textwidth}p{0.2\textwidth}p{0.2\textwidth}}    \hline
+Dimension & Standard Continuous RL (PPO/SAC) & Classical RLHF (PPO Pipeline) & Direct Preference
+Optimization (DPO) \\   \hline
+Reward Signal Source & Explicit scalar function $R(s, a)$ & Learned Reward Model $r_{\psi}(x, y)$ & 
+Implicit within preference ratios.  \\
+Data Requirement & Environment interaction steps & Pairwise human comparison pairs & 
+Static preference comparison pairs \\
+Active Networks in GPU Memory & $2$ (Actor, Critic) & $4$ (Actor, Critic, Ref Policy, Reward Model)
+& $2$ (Policy $\pi_{\theta}$, Ref Policy $\pi_{\text{ref}}$)\\
+Sampling Mechanism & Online environment exploration & Online model generation during PPO & 
+Offline supervised mini-batches. \\
+Stability \& Tuning & Sensitive to hyperparameter choice & High instability; vulnerable to reward
+hacking &  Highly stable; convex cross-entropy training. \\
+Primary Failure Mode & Local optima / exploration failure & Reward exploitation / KL collapse & 
+Overfitting to static preference dataset. \\ \hline
+  \end{tabular}
+\end{scriptsize}
+\end{table}
+
+\section{Solving \texttt{CartPole-v1} Problem using DPO Algorithm}
+In order to understand the basics, we will implement DPO algorithm to solve the Gymnasium's
+\texttt{CartPole-v1} environment which has a continuous observation space and a discrete
+action space. The main stops of solving this problem are discussed next.
+
+\subsection{Step 1: Create a Discrete Policy Network}
+First, we use a deep network to generate discrete policy for a given observation input. The Python
+code for implementing a discrete policy network is provided in the Code Listing
+\ref{lst:dpo_disc_policy}. 
+\begin{listing}
+  \begin{scriptsize}
+    \begin{pygments}[frame=single, indent=L]{python}
+class DiscretePolicy(tf.keras.Model):
+    """
+    A simple MLP policy for discrete action spaces that outputs action logits.
+    """
+
+    def __init__(self, num_actions: int, hidden_dim: int = 64):
+        super().__init__()
+        self.net = tf.keras.Sequential(
+            [
+                tf.keras.layers.Dense(hidden_dim, activation="relu"),
+                tf.keras.layers.Dense(hidden_dim, activation="relu"),
+                tf.keras.layers.Dense(num_actions),
+            ]
+        )
+
+    def call(self, state: tf.Tensor) -> tf.Tensor:
+        return self.net(state)
+
+    def get_action(self, state: tf.Tensor) -> int:
+        """Sample an action from the categorical distribution over logits."""
+        logits = self(state)
+        action = tf.random.categorical(logits, num_samples=1)
+        return int(action[0, 0])
+
+    \end{pygments}
+    \caption{Python class for creating a discrete policy network needed for implementing DPO
+    Algorithm.}
+    \label{lst:dpo_disc_policy}
+  \end{scriptsize}
+\end{listing}
+
+\subsection{Step 2: Generate Human Preference Dataset}
+The second step is to generate a human preference dataset $\mathcal{D}$ consisting a set of
+observations and the corresponding preferred (winning) and non-preferred (losing) policies as
+described in equation \eqref{eq:pref_ds}. For Cart-Pole problem, we would create a synthetic
+preference dataset by using a heuristic that tries to move in the direction of the fall momentum.
+The corresponding code is provide in the code Listing \ref{lst:cp_dpo_hpref_data}.
+
+\begin{listing}
+  \begin{scriptsize}
+    \begin{pygments}[frame=single, indent=L]{python}
+def generate_cartpole_preferences(num_samples: int = 2000):
+    """
+    Simulate a synthetic preference dataset for CartPole.
+    CartPole state: [cart_position, cart_velocity, pole_angle, pole_velocity]
+    Actions: 0 (left), 1 (right)
+    """
+    print("Generating synthetic 'Human Preference' data for CartPole...")
+
+    positions = np.random.uniform(-2.4, 2.4, num_samples)
+    velocities = np.random.uniform(-1.0, 1.0, num_samples)
+    angles = np.random.uniform(-0.2, 0.2, num_samples)
+    angular_vels = np.random.uniform(-1.0, 1.0, num_samples)
+
+    states = np.stack([positions, velocities, \
+              angles, angular_vels], axis=1).astype(np.float32)
+    a_win = []
+    a_lose = []
+    for state in states:
+        angle = state[2]
+        angular_vel = state[3]
+
+        # Heuristic preference: move in the direction of current fall momentum.
+        if angle + 0.1 * angular_vel > 0:
+            preferred_action = 1
+            rejected_action = 0
+        else:
+            preferred_action = 0
+            rejected_action = 1
+
+        a_win.append(preferred_action)
+        a_lose.append(rejected_action)
+
+    return (
+        tf.constant(states),
+        tf.constant(a_win, dtype=tf.int32),
+        tf.constant(a_lose, dtype=tf.int32),
+    )
+    \end{pygments}
+    \caption{Python function for generating human preference dataset for \texttt{CartPole-v1}
+      environment.}
+    \label{lst:cp_dpo_hpref_data}
+  \end{scriptsize}
+\end{listing}
+\subsection{Step 3: Create functions to compute DPO Loss}
+The Python function for computing DPO loss is provided in the code Listing \ref{lst:cp_dpo_loss}.
+It uses the preference dataset created in step 2 and the policy functions created in Step 1 to
+compute the DPO loss using the equation \eqref{eq:dpo_loss}. 
+
+\begin{listing}
+  \begin{scriptsize}
+    \begin{pygments}[frame=single, indent=L]{python}
+def get_action_log_probs(logits: tf.Tensor, actions: tf.Tensor) -> tf.Tensor:
+    """Return log-probabilities corresponding to the provided discrete actions."""
+    log_probs_all = tf.nn.log_softmax(logits, axis=-1)
+
+    batch_size = tf.shape(actions)[0]
+    indices = tf.stack([tf.range(batch_size), actions], axis=1)
+    return tf.gather_nd(log_probs_all, indices)
+
+def compute_discrete_dpo_loss(
+    pi_theta: Any,
+    pi_ref: Any,
+    states: tf.Tensor,
+    a_win: tf.Tensor,
+    a_lose: tf.Tensor,
+    beta: float = 0.1,
+):
+    """Compute DPO loss for discrete actions."""
+    logits_ref = pi_ref(states)
+    log_prob_ref_w = get_action_log_probs(logits_ref, a_win)
+    log_prob_ref_l = get_action_log_probs(logits_ref, a_lose)
+
+    logits_theta = pi_theta(states)
+    log_prob_w = get_action_log_probs(logits_theta, a_win)
+    log_prob_l = get_action_log_probs(logits_theta, a_lose)
+
+    implicit_reward_win = beta * (log_prob_w - log_prob_ref_w)
+    implicit_reward_lose = beta * (log_prob_l - log_prob_ref_l)
+
+    logits = implicit_reward_win - implicit_reward_lose
+    # Numerically stable equivalent of -log(sigmoid(logits)).
+    loss = tf.reduce_mean(tf.nn.softplus(-logits))
+
+    reward_margin = tf.reduce_mean(implicit_reward_win - implicit_reward_lose)
+    return loss, reward_margin
+    \end{pygments}
+    \caption{Python functions for computing direct preference optimization loss}
+    \label{lst:cp_dpo_loss}
+  \end{scriptsize}
+\end{listing}
+
+\subsection{Step 4: Training and Evaluation Loop}
+
+The function for evaluating a policy is provided in the code Listing \ref{lst:cp_dpo_eval}. The main
+function for running the training and evaluation loop is provided in the code Listing
+\ref{lst:cp_dpo_main}. The main function performs the following four steps in sequence: (1)
+instantiates the problem environment, (2) generates a preference dataset (3) Initializes an active
+and reference policy function and finally, (4) runs the training and validation loop. It is to be
+noted that the active and reference policy networks share same weights in the beginning. During each
+training epoch, dpo loss is computed by sampling a batch from the preference dataset which is then
+used to update the policy parameters. It should be noted the reference policy parameters are not
+updated during the training. In other words, the reference policy remains fixed. Only the active
+policy parameters are updated.  The resulting performance curves are shown in Figure
+\ref{fig:cp_dpo_perf}. It can be seen that the DPO algorithm successfully solves the
+\texttt{CartPole-v1} problem in about 30 epochs which takes a few minutes on a commercial GPU
+laptop. 
+
+\begin{listing}
+  \begin{small}
+    \begin{pygments}[frame=single, indent=L]{python}
+def evaluate_policy(env, model: Any, episodes: int = 3) -> float:
+    """Run the policy in the environment and return mean episode length."""
+    total_rewards = []
+    for _ in range(episodes):
+        state, _ = env.reset()
+        done = False
+        episode_return = 0.0
+        while not done:
+            state_tensor = tf.convert_to_tensor([state], dtype=tf.float32)
+            action = model.get_action(state_tensor)
+            state, reward, terminated, truncated, _ = env.step(action)
+            done = terminated or truncated
+            episode_return += float(reward)
+        total_rewards.append(episode_return)
+    return float(np.mean(total_rewards))
+    \end{pygments}
+    \caption{Python functions for evaluating a DPO policy}
+    \label{lst:cp_dpo_eval}
+  \end{small}
+\end{listing}
+
+
+\begin{listing}
+  \begin{scriptsize}
+    \begin{pygments}[frame=single, indent=L]{python}
+import os
+from typing import Any
+import gymnasium as gym
+import numpy as np
+import tensorflow as tf
+
+def main():
+    # step 1: instantiate the CartPole environment and check action space
+    env = gym.make("CartPole-v1")
+    if not isinstance(env.action_space, gym.spaces.Discrete):
+        raise TypeError("CartPole-v1 is expected to have a discrete action space")
+    num_actions = int(env.action_space.n)
+
+    batch_size = 64
+    epochs = 30
+    beta = 0.5
+    eval_episodes = 10
+
+    # step 2: generate synthetic preference dataset and create a TensorFlow dataset
+    states, a_win, a_lose = generate_cartpole_preferences(num_samples=2500)
+    dataset = tf.data.Dataset.from_tensor_slices((states, a_win, a_lose))
+    dataset = dataset.shuffle(2500).batch(batch_size)
+
+    # step 3: initialize the reference and active policies, and the optimizer
+    print("\nInitializing Policies...")
+    pi_ref = DiscretePolicy(num_actions=num_actions)
+    pi_theta = DiscretePolicy(num_actions=num_actions)
+
+    dummy_state = tf.zeros((1, 4), dtype=tf.float32)
+    pi_ref(dummy_state)
+    pi_theta(dummy_state)
+    pi_theta.set_weights(pi_ref.get_weights())
+
+    optimizer = tf.keras.optimizers.Adam(learning_rate=1e-3)
+
+    print("\nEvaluating Reference Policy (Before DPO)...")
+    pre_train_reward = evaluate_policy(env, pi_ref, episodes=eval_episodes)
+    print(f"Average Survival Steps (Pre-Training): {pre_train_reward:.1f} steps")
+
+    # step 4: training loop for Direct Preference Optimization (DPO)
+    print("\nBeginning Direct Preference Optimization (DPO)...")
+    for epoch in range(1, epochs + 1):
+        epoch_loss = 0.0
+        epoch_margin = 0.0
+        steps = 0
+
+        for batch_states, batch_win, batch_lose in dataset:
+            with tf.GradientTape() as tape:
+                loss, margin = compute_discrete_dpo_loss(
+                    pi_theta,
+                    pi_ref,
+                    batch_states,
+                    batch_win,
+                    batch_lose,
+                    beta=beta,
+                )
+
+            grads = tape.gradient(loss, pi_theta.trainable_variables)
+            optimizer.apply_gradients(zip(grads, pi_theta.trainable_variables))
+
+            epoch_loss += float(loss.numpy())
+            epoch_margin += float(margin.numpy())
+            steps += 1
+
+        avg_loss = epoch_loss / steps
+        avg_margin = epoch_margin / steps
+
+        if epoch % 3 == 0 or epoch == 1:
+            print(
+                f"Epoch {epoch:02d}/{epochs} | "
+                f"DPO Loss: {avg_loss:.4f} | "
+                f"Implicit Reward Margin (Win - Lose): {avg_margin:.4f}"
+            )
+
+    print("\nEvaluating Active Policy (After DPO)...")
+    post_train_reward = evaluate_policy(env, pi_theta, episodes=eval_episodes)
+    print(f"Average Survival Steps (Post-Training): {post_train_reward:.1f} steps")
+    env.close()
+
+if __name__ == "__main__":
+    main()    
+  \end{pygments}
+\end{scriptsize}
+  \begin{framed}
+    \begin{scriptsize}
+    \begin{verbatim}
+Generating synthetic 'Human Preference' data for CartPole...
+
+Initializing Policies...
+
+Evaluating Reference Policy (Before DPO)...
+Average Survival Steps (Pre-Training): 18.1 steps
+
+Beginning Direct Preference Optimization (DPO)...
+Epoch 01/30 | DPO Loss: 0.6696 | Implicit Reward Margin (Win - Lose): 0.0582
+Epoch 03/30 | DPO Loss: 0.5557 | Implicit Reward Margin (Win - Lose): 0.4030
+Epoch 06/30 | DPO Loss: 0.2114 | Implicit Reward Margin (Win - Lose): 2.0534
+Epoch 09/30 | DPO Loss: 0.1003 | Implicit Reward Margin (Win - Lose): 4.1497
+Epoch 12/30 | DPO Loss: 0.0679 | Implicit Reward Margin (Win - Lose): 5.7554
+Epoch 15/30 | DPO Loss: 0.0544 | Implicit Reward Margin (Win - Lose): 7.0089
+Epoch 18/30 | DPO Loss: 0.0472 | Implicit Reward Margin (Win - Lose): 8.2377
+Epoch 21/30 | DPO Loss: 0.0460 | Implicit Reward Margin (Win - Lose): 9.2793
+Epoch 24/30 | DPO Loss: 0.0335 | Implicit Reward Margin (Win - Lose): 10.2136
+Epoch 27/30 | DPO Loss: 0.0293 | Implicit Reward Margin (Win - Lose): 11.1462
+Epoch 30/30 | DPO Loss: 0.0323 | Implicit Reward Margin (Win - Lose): 11.8259
+
+Evaluating Active Policy (After DPO)...
+Average Survival Steps (Post-Training): 500.0 steps
+    \end{verbatim}
+  \end{scriptsize}
+  \end{framed}
+  \caption{Main function to run the training and evaluation loop}
+    \label{lst:cp_dpo_main}
+\end{listing}     
+
+\begin{figure}[!t]
+  \centering
+  \begin{tabular}{cc}
+    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_train_loss.png} & 
+    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_train_reward_margin.png} \\ 
+    {\scriptsize (a)} & {\scriptsize (b)} \\
+    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_eval_pre_train_reward.png} & 
+    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_eval_post_train_reward.png} \\
+ {\scriptsize (c)} & {\scriptsize (d)} 
+\end{tabular}
+\caption{Performance of DPO algorithm in solving \texttt{CartPole-v1} Problem}
+  \label{fig:cp_dpo_perf}
+\end{figure}
+
+\section{Summary}
+
+\begin{itemize}
+  \item Reward Specification Bottleneck: Handcrafting scalar reward functions for complex,
+    open-ended tasks often fails due to reward hacking and specification ambiguity.
+
+  \item Bradley-Terry Model: RLHF formats human judgment into binary preference comparisons between
+    trajectories $(y_{w} \succ y_{l})$, modeling preference probabilities via logistic sigmoid
+    differences of latent rewards.
+
+  \item Classical Three-Stage Pipeline: Consists of (1) Supervised Fine-Tuning (SFT), (2) Training a neural
+    Reward Model $r_{\psi}$ on human preferences, and (3) Optimizing the policy using PPO with a
+    explicit KL divergence penalty to prevent distribution drift.
+
+  \item Direct Preference Optimization (DPO): Mechanically reparameterizes the reward function as the
+    log-ratio between the active policy $\pi_{\theta}$ and reference policy $\pi_{\text{ref}}$. This
+    derives an exact, closed-form preference loss that eliminates the need for a separate reward model
+    or online PPO actor-critic sampling.
+\end{itemize}
+
+  \section{Exercises}
+
+  \begin{enumerate}
+    \item Bradley-Terry Symmetry: Prove that under the Bradley-Terry preference formulation $P(y_{1}
+      \succ y_{2}) = \sigma(r(x, y_{1}) - r(x, y_{2}))$, the preference probabilities satisfy
+      anti-symmetry: $P(y_{1} \succ y_{2}) + P(y_{2} \succ y_{1}) = 1$.
+
+    \item Gradient Analysis of DPO: Calculate the analytical gradient $\nabla_{\theta}
+      \mathcal{L}_{\text{DPO}}(\theta)$ of the DPO loss function with respect to the policy
+      parameters $\theta$. Show how the gradient weight dynamically scales based on how incorrectly
+      the current policy ranks the winning and losing completions.
+
+    \item KL Divergence Multiplier Sensitivity: In Stage 3 of classic RLHF, analyze what occurs when
+      the KL divergence penalty parameter $\beta$ is set to $\beta \rightarrow 0$ versus when $\beta
+      \rightarrow \infty$. Relate your answer to policy collapse and mode preservation.
+
+    \item Offline Preference Shift: Suppose a preference dataset $\mathcal{D}$ for DPO was gathered
+      using responses generated by an old baseline policy $\pi_{\text{old}}$ rather than the
+      reference policy $\pi_{\text{ref}}$. Explain the potential distribution shift issues that
+      arise during optimization and suggest a mathematical modification.
+  \end{enumerate}
+
