@@ -1,5 +1,7 @@
 # Deep Reinforcement Learning with Tensorflow 2.x
 
+> **Status of this edition.** This free edition is no longer being revised. Some code listings contain errors or use older Gymnasium/Keras APIs, and several reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). A revised, tested edition is in preparation.
+
 ## Dependencies
 - Tensorflow 2.x
 - Tensorflow Probability
@@ -51,7 +53,7 @@
     - `./chap05/wrappers.py`
 
 * Problems
-    - `./chap05/cp_dqn.py` (CartPole Environment)
+    - `./chap05/dqn_cp.py` (CartPole Environment)
     - `./chap05/mc_dqn.py` (MountainCar Environment)
     - `./chap05/atari_dqn.py` (Atari Environments)
 
