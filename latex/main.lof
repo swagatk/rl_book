@@ -1,37 +1,38 @@
 \babel@toc {english}{}\relax 
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {1.1}{\ignorespaces Components of a Reinforcement Learning System. $\mathbb {E}_{\pi } (R)$ is the expected future reward under a given policy $\pi $.}}{21}{}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {2.1}{\ignorespaces Visualization of the Frozen Lake Environment}}{36}{}%
-\contentsline {figure}{\numberline {2.2}{\ignorespaces Visualization of The Taxi-v3 environment}}{38}{}%
+\contentsline {figure}{\numberline {1.1}{\ignorespaces Components of a Reinforcement Learning System. $\mathbb {E}_{\pi } (R)$ is the expected future reward under a given policy $\pi $.}}{23}{}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {3.1}{\ignorespaces Estimating $\pi $ through Monte-Carlo Simulation. (a) A quadrant of circle inside a square. (b) Estimate of $\pi $ improves with increasing number of samples}}{42}{}%
-\contentsline {figure}{\numberline {3.2}{\ignorespaces Visualization of a state of Blackjack environment. The second image shows a state with an usable ace.}}{46}{}%
-\contentsline {figure}{\numberline {3.3}{\ignorespaces Estimated Value function with and without usable ace}}{52}{}%
-\contentsline {figure}{\numberline {3.4}{\ignorespaces Estimated Value and Policy for Blackjack Environment obtained with Monte-Carlo Control algorithm.}}{56}{}%
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Visualization of the Frozen Lake Environment}}{38}{}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Visualization of The Taxi-v3 environment}}{40}{}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {4.1}{\ignorespaces Comparing the training performance of SARSA and Q learning algorithm for \texttt {Taxi-v3} environment.}}{68}{}%
+\contentsline {figure}{\numberline {3.1}{\ignorespaces Estimating $\pi $ through Monte-Carlo Simulation. (a) A quadrant of circle inside a square. (b) Estimate of $\pi $ improves with increasing number of samples}}{44}{}%
+\contentsline {figure}{\numberline {3.2}{\ignorespaces Visualization of a state of Blackjack environment. The second image shows a state with an usable ace.}}{48}{}%
+\contentsline {figure}{\numberline {3.3}{\ignorespaces Estimated Value function with and without usable ace}}{54}{}%
+\contentsline {figure}{\numberline {3.4}{\ignorespaces Estimated Value and Policy for Blackjack Environment obtained with Monte-Carlo Control algorithm.}}{58}{}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {5.1}{\ignorespaces Schematic of DQN Learning Algorithm}}{72}{}%
-\contentsline {figure}{\numberline {5.2}{\ignorespaces Visualization of CartPole environment. The task is to balance the pole in the vertical position by controlling the motion of the cart.}}{82}{}%
-\contentsline {figure}{\numberline {5.3}{\ignorespaces Performance of DDQN algorithm in solving the CartPole problem}}{83}{}%
-\contentsline {figure}{\numberline {5.4}{\ignorespaces Adding samples with priority to a sum-tree replay buffer}}{84}{}%
-\contentsline {figure}{\numberline {5.5}{\ignorespaces Retrieving samples with priority from a sum-tree replay buffer}}{85}{}%
-\contentsline {figure}{\numberline {5.6}{\ignorespaces Gym's Mountain Car Problem. The goal is to reach the top of the hill as soon as possible.}}{91}{}%
-\contentsline {figure}{\numberline {5.7}{\ignorespaces Training performance of the DQN PER Agent used for solving the Mountain Car Problem. The problem is considered solved if the car position reaches 0.5, episodic reward reaches 200 in less than 200 steps.}}{95}{}%
-\contentsline {figure}{\numberline {5.8}{\ignorespaces A PacMan Atari Environment Observation}}{97}{}%
-\contentsline {figure}{\numberline {5.9}{\ignorespaces Training performance of DQN and DQN+PER algorithm for PacMan Environment}}{103}{}%
+\contentsline {figure}{\numberline {4.1}{\ignorespaces Comparing the training performance of SARSA and Q learning algorithm for \texttt {Taxi-v3} environment.}}{70}{}%
 \addvspace {10\p@ }
-\contentsline {figure}{\numberline {6.1}{\ignorespaces Performance of REINFORCE algorithm on \texttt {Cartpole-v0} environment. It shows average episodic score and average score of last 100 episodes as training progresses.}}{113}{}%
-\contentsline {figure}{\numberline {6.2}{\ignorespaces A few snapshots of Lunar-Lander environment. }}{113}{}%
-\contentsline {figure}{\numberline {6.3}{\ignorespaces Performance of REINFORCE algorithm on \texttt {LunarLander-v2} problem. The problem is considered solved if episodic score exceeds 200.}}{114}{}%
-\contentsline {figure}{\numberline {6.4}{\ignorespaces Actor-Critic Architecture}}{116}{}%
-\contentsline {figure}{\numberline {6.5}{\ignorespaces A few snapshots of \texttt {Pendulum-v1} environment states. (d) shows the final successful state of the environment.}}{125}{}%
-\contentsline {figure}{\numberline {6.6}{\ignorespaces Training performance of DDPG algorithm in solving \texttt {Pendulum-v1} problem}}{127}{}%
-\contentsline {figure}{\numberline {6.7}{\ignorespaces Single time step of surrogate function $J^{\text {CLIP}}$ as a function of probability ratio $r$ for positive (left) and negative (right) advantages. The red circle shows the starting point of policy optimization}}{132}{}%
-\contentsline {figure}{\numberline {6.8}{\ignorespaces PPO training performance for \texttt {Pendulum-v1} environment}}{144}{}%
-\contentsline {figure}{\numberline {6.9}{\ignorespaces PPO training performance for \texttt {LunarLander-v2-Continuous} environment}}{146}{}%
+\contentsline {figure}{\numberline {5.1}{\ignorespaces Schematic of DQN Learning Algorithm}}{74}{}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces Visualization of CartPole environment. The task is to balance the pole in the vertical position by controlling the motion of the cart.}}{84}{}%
+\contentsline {figure}{\numberline {5.3}{\ignorespaces Performance of DDQN algorithm in solving the CartPole problem}}{85}{}%
+\contentsline {figure}{\numberline {5.4}{\ignorespaces Adding samples with priority to a sum-tree replay buffer}}{86}{}%
+\contentsline {figure}{\numberline {5.5}{\ignorespaces Retrieving samples with priority from a sum-tree replay buffer}}{87}{}%
+\contentsline {figure}{\numberline {5.6}{\ignorespaces Gym's Mountain Car Problem. The goal is to reach the top of the hill as soon as possible.}}{93}{}%
+\contentsline {figure}{\numberline {5.7}{\ignorespaces Training performance of the DQN PER Agent used for solving the Mountain Car Problem. The problem is considered solved if the car position reaches 0.5, episodic reward reaches 200 in less than 200 steps.}}{97}{}%
+\contentsline {figure}{\numberline {5.8}{\ignorespaces A PacMan Atari Environment Observation}}{99}{}%
+\contentsline {figure}{\numberline {5.9}{\ignorespaces Training performance of DQN and DQN+PER algorithm for PacMan Environment}}{105}{}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {6.1}{\ignorespaces Performance of REINFORCE algorithm on \texttt {Cartpole-v0} environment. It shows average episodic score and average score of last 100 episodes as training progresses.}}{115}{}%
+\contentsline {figure}{\numberline {6.2}{\ignorespaces A few snapshots of Lunar-Lander environment. }}{115}{}%
+\contentsline {figure}{\numberline {6.3}{\ignorespaces Performance of REINFORCE algorithm on \texttt {LunarLander-v2} problem. The problem is considered solved if episodic score exceeds 200.}}{116}{}%
+\contentsline {figure}{\numberline {6.4}{\ignorespaces Actor-Critic Architecture}}{118}{}%
+\contentsline {figure}{\numberline {6.5}{\ignorespaces A few snapshots of \texttt {Pendulum-v1} environment states. (d) shows the final successful state of the environment.}}{127}{}%
+\contentsline {figure}{\numberline {6.6}{\ignorespaces Training performance of DDPG algorithm in solving \texttt {Pendulum-v1} problem}}{129}{}%
+\contentsline {figure}{\numberline {6.7}{\ignorespaces Single time step of surrogate function $J^{\text {CLIP}}$ as a function of probability ratio $r$ for positive (left) and negative (right) advantages. The red circle shows the starting point of policy optimization}}{134}{}%
+\contentsline {figure}{\numberline {6.8}{\ignorespaces PPO training performance for \texttt {Pendulum-v1} environment}}{146}{}%
+\contentsline {figure}{\numberline {6.9}{\ignorespaces PPO training performance for \texttt {LunarLander-v2-Continuous} environment}}{148}{}%
 \addvspace {10\p@ }
 \contentsline {figure}{\numberline {7.1}{\ignorespaces Performance of Naive Actor Critic Algorithm in solving \texttt {CartPole-v1} problem.}}{157}{}%
 \contentsline {figure}{\numberline {7.2}{\ignorespaces Training performance of A2C algorithm for \texttt {Lunarlander-v3} environment}}{166}{}%

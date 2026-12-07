@@ -1,111 +1,112 @@
 \babel@toc {english}{}\relax 
-\contentsline {chapter}{Acronyms}{11}{}%
-\contentsline {chapter}{\nonumberline List of Figures}{13}{}%
-\contentsline {chapter}{\nonumberline List of Algorithms}{15}{}%
-\contentsline {chapter}{\nonumberline List of Tables}{17}{}%
-\contentsline {chapter}{\numberline {1}Introduction to Reinforcement Learning}{19}{}%
-\contentsline {section}{\numberline {1.1}What is Reinforcement Learning?}{19}{}%
-\contentsline {section}{\numberline {1.2}Reinforcement Learning Problem}{19}{}%
-\contentsline {subsection}{\numberline {1.2.1}The Components of a Reinforcement Learning System}{19}{}%
-\contentsline {subsection}{\numberline {1.2.2}Problem Formulation}{19}{}%
-\contentsline {section}{\numberline {1.3}Types of Reinforcement Learning}{21}{}%
-\contentsline {section}{\numberline {1.4}Types of RL Environment}{22}{}%
-\contentsline {section}{\numberline {1.5}Reinforcement Learning Algorithms}{22}{}%
-\contentsline {subsection}{\numberline {1.5.1}Applications of Reinforcement Learning}{22}{}%
-\contentsline {section}{\numberline {1.6}The history of Reinforcement Learning}{23}{}%
-\contentsline {chapter}{\numberline {2}Markov Decision Process and Dynamic Programming}{25}{}%
-\contentsline {section}{\numberline {2.1}Markov chain and Markov Decision process}{25}{}%
-\contentsline {subsection}{\numberline {2.1.1}Rewards and Returns}{25}{}%
-\contentsline {subsection}{\numberline {2.1.2}The policy function}{26}{}%
-\contentsline {subsection}{\numberline {2.1.3}State-Value function}{26}{}%
-\contentsline {subsection}{\numberline {2.1.4}State-action value function (Q-function)}{27}{}%
-\contentsline {subsection}{\numberline {2.1.5}Optimality}{27}{}%
-\contentsline {subsection}{\numberline {2.1.6}Bellman Equation}{27}{}%
-\contentsline {subsection}{\numberline {2.1.7}Deriving Bellman equation}{28}{}%
-\contentsline {section}{\numberline {2.2}Solving the Bellman Equation}{29}{}%
-\contentsline {subsection}{\numberline {2.2.1}Dynamic Programming}{29}{}%
-\contentsline {subsection}{\numberline {2.2.2}Value Iteration}{30}{}%
-\contentsline {subsection}{\numberline {2.2.3}Policy Iteration}{32}{}%
-\contentsline {subsection}{\numberline {2.2.4}Solving the Frozen Lake Problem}{36}{}%
-\contentsline {subsection}{\numberline {2.2.5}Solving the Taxi Problem}{37}{}%
-\contentsline {section}{\numberline {2.3}Summary}{39}{}%
-\contentsline {chapter}{\numberline {3}Monte Carlo Simulation for Reinforcement Learning}{41}{}%
-\contentsline {section}{\numberline {3.1}Introduction}{41}{}%
-\contentsline {section}{\numberline {3.2}What is Monte Carlo simulation?}{41}{}%
-\contentsline {subsection}{\numberline {3.2.1}Tossing a Coin}{41}{}%
-\contentsline {subsection}{\numberline {3.2.2}Estimating the value of pi using Monte Carlo}{41}{}%
-\contentsline {section}{\numberline {3.3}Monte Carlo Prediction}{43}{}%
-\contentsline {subsection}{\numberline {3.3.1}First-Visit Monte-Carlo Algorithm}{44}{}%
-\contentsline {subsection}{\numberline {3.3.2}Every-visit Monte-Carlo Algorithm}{44}{}%
-\contentsline {subsection}{\numberline {3.3.3}Playing Blackjack Game}{45}{}%
-\contentsline {section}{\numberline {3.4}Monte Carlo Control}{52}{}%
-\contentsline {subsection}{\numberline {3.4.1}On-Policy \& Off-Policy Monte Carlo Algorithms}{57}{}%
-\contentsline {section}{\numberline {3.5}challenges of Using Monte Carlo Simulation for Reinforcement Learning}{57}{}%
-\contentsline {section}{\numberline {3.6}Conclusion}{57}{}%
-\contentsline {chapter}{\numberline {4}Temporal Difference Learning}{59}{}%
-\contentsline {section}{\numberline {4.1}Introduction}{59}{}%
-\contentsline {section}{\numberline {4.2}TD Learning}{59}{}%
-\contentsline {section}{\numberline {4.3}TD Control Algorithms}{60}{}%
-\contentsline {section}{\numberline {4.4}Q Learning}{60}{}%
-\contentsline {section}{\numberline {4.5}SARSA Algorithm}{64}{}%
-\contentsline {section}{\numberline {4.6}Difference between Q-Learning and SARSA Algorithms}{68}{}%
-\contentsline {section}{\numberline {4.7}Conclusion}{69}{}%
-\contentsline {chapter}{\numberline {5}Deep Q Network}{71}{}%
-\contentsline {section}{\numberline {5.1}Introduction}{71}{}%
-\contentsline {section}{\numberline {5.2}DQN Algorithm}{71}{}%
-\contentsline {section}{\numberline {5.3}Double DQN Algorithm}{72}{}%
-\contentsline {section}{\numberline {5.4}Python implementation of DQN Algorithm}{73}{}%
-\contentsline {subsection}{\numberline {5.4.1}Replay Buffer}{73}{}%
-\contentsline {subsection}{\numberline {5.4.2}The DQN Class}{75}{}%
-\contentsline {subsection}{\numberline {5.4.3}Epsilon-Greedy Policy}{77}{}%
-\contentsline {subsection}{\numberline {5.4.4}Experience Replay}{77}{}%
-\contentsline {subsection}{\numberline {5.4.5}Training an agent for solving a Gym Problem}{79}{}%
-\contentsline {subsection}{\numberline {5.4.6}Solving the CartPole problem using DQN algorithm}{81}{}%
-\contentsline {section}{\numberline {5.5}Priority Experience Replay (PER)}{83}{}%
-\contentsline {subsection}{\numberline {5.5.1}Sum-Tree Data Structure for Priority Replay Buffer}{84}{}%
-\contentsline {subsubsection}{\nonumberline Adding experience to the replay buffer}{84}{}%
-\contentsline {subsubsection}{\nonumberline Retrieving samples from the buffer}{85}{}%
-\contentsline {subsection}{\numberline {5.5.2}Python Implementation of Sum-Tree class}{86}{}%
-\contentsline {subsection}{\numberline {5.5.3}Python implementation of Priority Replay Buffer using Sum-Tree}{88}{}%
-\contentsline {subsection}{\numberline {5.5.4}Python code for DQN Agent with PER}{89}{}%
-\contentsline {subsection}{\numberline {5.5.5}Solving MountainCar Problem using DQN with PER}{91}{}%
-\contentsline {subsubsection}{\nonumberline Training the agent}{91}{}%
-\contentsline {subsubsection}{\nonumberline Main Code for creating and training agent}{93}{}%
-\contentsline {section}{\numberline {5.6}Solving Atari Games using DQN}{96}{}%
-\contentsline {subsection}{\numberline {5.6.1}Image Stacking Wrapper}{97}{}%
-\contentsline {subsection}{\numberline {5.6.2}DQN Agent for Atari Environments}{99}{}%
-\contentsline {subsection}{\numberline {5.6.3}Training agent on Atari PacMan Environment}{101}{}%
-\contentsline {section}{\numberline {5.7}Summary}{103}{}%
-\contentsline {chapter}{\numberline {6}Policy Gradient Methods}{105}{}%
-\contentsline {section}{\numberline {6.1}Introduction}{105}{}%
-\contentsline {section}{\numberline {6.2}Policy Gradient}{105}{}%
-\contentsline {subsection}{\numberline {6.2.1}Computing $\nabla _\theta J(\theta )$}{106}{}%
-\contentsline {section}{\numberline {6.3}Monte-Carlo Policy Gradient Algorithm}{108}{}%
-\contentsline {subsection}{\numberline {6.3.1}Python Code for REINFORCE Algorithm}{109}{}%
-\contentsline {subsection}{\numberline {6.3.2}Solving CartPole Problem}{112}{}%
-\contentsline {subsection}{\numberline {6.3.3}Solving Lunar-Lander Problem}{113}{}%
-\contentsline {section}{\numberline {6.4}Actor-Critic Model}{115}{}%
-\contentsline {section}{\numberline {6.5}Deep Deterministic Policy Gradient}{115}{}%
-\contentsline {subsection}{\numberline {6.5.1}Python Implementation of DDPG algorithm}{117}{}%
-\contentsline {subsubsection}{\nonumberline Actor Model}{118}{}%
-\contentsline {subsubsection}{\nonumberline Critic Class}{120}{}%
-\contentsline {subsubsection}{\nonumberline DDPG Agent}{122}{}%
-\contentsline {subsection}{\numberline {6.5.2}Solving Pendulum Problem}{124}{}%
-\contentsline {subsubsection}{\nonumberline Training DDPG Agent}{125}{}%
-\contentsline {subsection}{\numberline {6.5.3}Main Code to generate output}{126}{}%
-\contentsline {section}{\numberline {6.6}Trust Region Policy Optimization}{128}{}%
-\contentsline {section}{\numberline {6.7}Proximal Policy Optimization (PPO) Algorithm}{131}{}%
-\contentsline {subsection}{\numberline {6.7.1}Clipped Surrogate Objective}{131}{}%
-\contentsline {subsection}{\numberline {6.7.2}Adaptive KL Penalty Coefficient}{133}{}%
-\contentsline {subsection}{\numberline {6.7.3}Generalized Advantage Estimator}{133}{}%
-\contentsline {subsection}{\numberline {6.7.4}Python implementation of PPO Algorithm}{134}{}%
-\contentsline {subsubsection}{\nonumberline PPO Actor Class}{134}{}%
-\contentsline {subsubsection}{\nonumberline PPO Critic Class}{136}{}%
-\contentsline {subsubsection}{\nonumberline PPO Agent Class}{138}{}%
-\contentsline {subsubsection}{\nonumberline Training a PPO agent}{141}{}%
-\contentsline {subsection}{\numberline {6.7.5}Solving Pendulum environment using PPO}{143}{}%
-\contentsline {subsection}{\numberline {6.7.6}Solving LunarLander-v2 Continuous with PPO}{144}{}%
-\contentsline {section}{\numberline {6.8}Summary}{146}{}%
+\contentsline {chapter}{\nonumberline Status of this Edition}{3}{}%
+\contentsline {chapter}{Acronyms}{13}{}%
+\contentsline {chapter}{\nonumberline List of Figures}{15}{}%
+\contentsline {chapter}{\nonumberline List of Algorithms}{17}{}%
+\contentsline {chapter}{\nonumberline List of Tables}{19}{}%
+\contentsline {chapter}{\numberline {1}Introduction to Reinforcement Learning}{21}{}%
+\contentsline {section}{\numberline {1.1}What is Reinforcement Learning?}{21}{}%
+\contentsline {section}{\numberline {1.2}Reinforcement Learning Problem}{21}{}%
+\contentsline {subsection}{\numberline {1.2.1}The Components of a Reinforcement Learning System}{21}{}%
+\contentsline {subsection}{\numberline {1.2.2}Problem Formulation}{21}{}%
+\contentsline {section}{\numberline {1.3}Types of Reinforcement Learning}{23}{}%
+\contentsline {section}{\numberline {1.4}Types of RL Environment}{24}{}%
+\contentsline {section}{\numberline {1.5}Reinforcement Learning Algorithms}{24}{}%
+\contentsline {subsection}{\numberline {1.5.1}Applications of Reinforcement Learning}{24}{}%
+\contentsline {section}{\numberline {1.6}The history of Reinforcement Learning}{25}{}%
+\contentsline {chapter}{\numberline {2}Markov Decision Process and Dynamic Programming}{27}{}%
+\contentsline {section}{\numberline {2.1}Markov chain and Markov Decision process}{27}{}%
+\contentsline {subsection}{\numberline {2.1.1}Rewards and Returns}{27}{}%
+\contentsline {subsection}{\numberline {2.1.2}The policy function}{28}{}%
+\contentsline {subsection}{\numberline {2.1.3}State-Value function}{28}{}%
+\contentsline {subsection}{\numberline {2.1.4}State-action value function (Q-function)}{29}{}%
+\contentsline {subsection}{\numberline {2.1.5}Optimality}{29}{}%
+\contentsline {subsection}{\numberline {2.1.6}Bellman Equation}{29}{}%
+\contentsline {subsection}{\numberline {2.1.7}Deriving Bellman equation}{30}{}%
+\contentsline {section}{\numberline {2.2}Solving the Bellman Equation}{31}{}%
+\contentsline {subsection}{\numberline {2.2.1}Dynamic Programming}{31}{}%
+\contentsline {subsection}{\numberline {2.2.2}Value Iteration}{32}{}%
+\contentsline {subsection}{\numberline {2.2.3}Policy Iteration}{34}{}%
+\contentsline {subsection}{\numberline {2.2.4}Solving the Frozen Lake Problem}{38}{}%
+\contentsline {subsection}{\numberline {2.2.5}Solving the Taxi Problem}{39}{}%
+\contentsline {section}{\numberline {2.3}Summary}{41}{}%
+\contentsline {chapter}{\numberline {3}Monte Carlo Simulation for Reinforcement Learning}{43}{}%
+\contentsline {section}{\numberline {3.1}Introduction}{43}{}%
+\contentsline {section}{\numberline {3.2}What is Monte Carlo simulation?}{43}{}%
+\contentsline {subsection}{\numberline {3.2.1}Tossing a Coin}{43}{}%
+\contentsline {subsection}{\numberline {3.2.2}Estimating the value of pi using Monte Carlo}{43}{}%
+\contentsline {section}{\numberline {3.3}Monte Carlo Prediction}{45}{}%
+\contentsline {subsection}{\numberline {3.3.1}First-Visit Monte-Carlo Algorithm}{46}{}%
+\contentsline {subsection}{\numberline {3.3.2}Every-visit Monte-Carlo Algorithm}{46}{}%
+\contentsline {subsection}{\numberline {3.3.3}Playing Blackjack Game}{47}{}%
+\contentsline {section}{\numberline {3.4}Monte Carlo Control}{54}{}%
+\contentsline {subsection}{\numberline {3.4.1}On-Policy \& Off-Policy Monte Carlo Algorithms}{59}{}%
+\contentsline {section}{\numberline {3.5}challenges of Using Monte Carlo Simulation for Reinforcement Learning}{59}{}%
+\contentsline {section}{\numberline {3.6}Conclusion}{59}{}%
+\contentsline {chapter}{\numberline {4}Temporal Difference Learning}{61}{}%
+\contentsline {section}{\numberline {4.1}Introduction}{61}{}%
+\contentsline {section}{\numberline {4.2}TD Learning}{61}{}%
+\contentsline {section}{\numberline {4.3}TD Control Algorithms}{62}{}%
+\contentsline {section}{\numberline {4.4}Q Learning}{62}{}%
+\contentsline {section}{\numberline {4.5}SARSA Algorithm}{66}{}%
+\contentsline {section}{\numberline {4.6}Difference between Q-Learning and SARSA Algorithms}{70}{}%
+\contentsline {section}{\numberline {4.7}Conclusion}{71}{}%
+\contentsline {chapter}{\numberline {5}Deep Q Network}{73}{}%
+\contentsline {section}{\numberline {5.1}Introduction}{73}{}%
+\contentsline {section}{\numberline {5.2}DQN Algorithm}{73}{}%
+\contentsline {section}{\numberline {5.3}Double DQN Algorithm}{74}{}%
+\contentsline {section}{\numberline {5.4}Python implementation of DQN Algorithm}{75}{}%
+\contentsline {subsection}{\numberline {5.4.1}Replay Buffer}{75}{}%
+\contentsline {subsection}{\numberline {5.4.2}The DQN Class}{77}{}%
+\contentsline {subsection}{\numberline {5.4.3}Epsilon-Greedy Policy}{79}{}%
+\contentsline {subsection}{\numberline {5.4.4}Experience Replay}{79}{}%
+\contentsline {subsection}{\numberline {5.4.5}Training an agent for solving a Gym Problem}{81}{}%
+\contentsline {subsection}{\numberline {5.4.6}Solving the CartPole problem using DQN algorithm}{83}{}%
+\contentsline {section}{\numberline {5.5}Priority Experience Replay (PER)}{85}{}%
+\contentsline {subsection}{\numberline {5.5.1}Sum-Tree Data Structure for Priority Replay Buffer}{86}{}%
+\contentsline {subsubsection}{\nonumberline Adding experience to the replay buffer}{86}{}%
+\contentsline {subsubsection}{\nonumberline Retrieving samples from the buffer}{87}{}%
+\contentsline {subsection}{\numberline {5.5.2}Python Implementation of Sum-Tree class}{88}{}%
+\contentsline {subsection}{\numberline {5.5.3}Python implementation of Priority Replay Buffer using Sum-Tree}{90}{}%
+\contentsline {subsection}{\numberline {5.5.4}Python code for DQN Agent with PER}{91}{}%
+\contentsline {subsection}{\numberline {5.5.5}Solving MountainCar Problem using DQN with PER}{93}{}%
+\contentsline {subsubsection}{\nonumberline Training the agent}{93}{}%
+\contentsline {subsubsection}{\nonumberline Main Code for creating and training agent}{95}{}%
+\contentsline {section}{\numberline {5.6}Solving Atari Games using DQN}{98}{}%
+\contentsline {subsection}{\numberline {5.6.1}Image Stacking Wrapper}{99}{}%
+\contentsline {subsection}{\numberline {5.6.2}DQN Agent for Atari Environments}{101}{}%
+\contentsline {subsection}{\numberline {5.6.3}Training agent on Atari PacMan Environment}{103}{}%
+\contentsline {section}{\numberline {5.7}Summary}{105}{}%
+\contentsline {chapter}{\numberline {6}Policy Gradient Methods}{107}{}%
+\contentsline {section}{\numberline {6.1}Introduction}{107}{}%
+\contentsline {section}{\numberline {6.2}Policy Gradient}{107}{}%
+\contentsline {subsection}{\numberline {6.2.1}Computing $\nabla _\theta J(\theta )$}{108}{}%
+\contentsline {section}{\numberline {6.3}Monte-Carlo Policy Gradient Algorithm}{110}{}%
+\contentsline {subsection}{\numberline {6.3.1}Python Code for REINFORCE Algorithm}{111}{}%
+\contentsline {subsection}{\numberline {6.3.2}Solving CartPole Problem}{114}{}%
+\contentsline {subsection}{\numberline {6.3.3}Solving Lunar-Lander Problem}{115}{}%
+\contentsline {section}{\numberline {6.4}Actor-Critic Model}{117}{}%
+\contentsline {section}{\numberline {6.5}Deep Deterministic Policy Gradient}{117}{}%
+\contentsline {subsection}{\numberline {6.5.1}Python Implementation of DDPG algorithm}{119}{}%
+\contentsline {subsubsection}{\nonumberline Actor Model}{120}{}%
+\contentsline {subsubsection}{\nonumberline Critic Class}{122}{}%
+\contentsline {subsubsection}{\nonumberline DDPG Agent}{124}{}%
+\contentsline {subsection}{\numberline {6.5.2}Solving Pendulum Problem}{126}{}%
+\contentsline {subsubsection}{\nonumberline Training DDPG Agent}{127}{}%
+\contentsline {subsection}{\numberline {6.5.3}Main Code to generate output}{128}{}%
+\contentsline {section}{\numberline {6.6}Trust Region Policy Optimization}{130}{}%
+\contentsline {section}{\numberline {6.7}Proximal Policy Optimization (PPO) Algorithm}{133}{}%
+\contentsline {subsection}{\numberline {6.7.1}Clipped Surrogate Objective}{133}{}%
+\contentsline {subsection}{\numberline {6.7.2}Adaptive KL Penalty Coefficient}{135}{}%
+\contentsline {subsection}{\numberline {6.7.3}Generalized Advantage Estimator}{135}{}%
+\contentsline {subsection}{\numberline {6.7.4}Python implementation of PPO Algorithm}{136}{}%
+\contentsline {subsubsection}{\nonumberline PPO Actor Class}{136}{}%
+\contentsline {subsubsection}{\nonumberline PPO Critic Class}{138}{}%
+\contentsline {subsubsection}{\nonumberline PPO Agent Class}{140}{}%
+\contentsline {subsubsection}{\nonumberline Training a PPO agent}{143}{}%
+\contentsline {subsection}{\numberline {6.7.5}Solving Pendulum environment using PPO}{145}{}%
+\contentsline {subsection}{\numberline {6.7.6}Solving LunarLander-v2 Continuous with PPO}{146}{}%
+\contentsline {section}{\numberline {6.8}Summary}{148}{}%
 \contentsline {chapter}{\numberline {7}Actor-Critic Models}{149}{}%
 \contentsline {section}{\numberline {7.1}Naive Actor-Critic Model}{149}{}%
 \contentsline {subsection}{\numberline {7.1.1}Temporal Difference (TD) Error}{150}{}%
@@ -116,11 +117,11 @@
 \contentsline {subsubsection}{\nonumberline Solving CartPole problem using Naive Actor-Critic Algorithm}{155}{}%
 \contentsline {subsubsection}{\nonumberline Solving Lunar Lander Problem using Naive Actor-Critic Algorithm}{157}{}%
 \contentsline {section}{\numberline {7.2}Advantage Actor-Critic (A2C) Algorithm}{158}{}%
-\contentsline {subsection}{\numberline {7.2.1}Python Implementation of A2C Algorithm}{159}{}%
+\contentsline {subsection}{\numberline {7.2.1}Python Implementation of A2C Algorithm}{158}{}%
 \contentsline {subsection}{\numberline {7.2.2}Solving \texttt {LunarLander-v3} with A2C algorithm}{164}{}%
 \contentsline {section}{\numberline {7.3}Asynchronous Advantage Actor-Critic (A3C) Model}{166}{}%
-\contentsline {subsection}{\numberline {7.3.1}Python Implementation of A3C Model}{167}{}%
-\contentsline {subsubsection}{\nonumberline The \texttt {worker} function}{167}{}%
+\contentsline {subsection}{\numberline {7.3.1}Python Implementation of A3C Model}{166}{}%
+\contentsline {subsubsection}{\nonumberline The \texttt {worker} function}{166}{}%
 \contentsline {subsubsection}{\nonumberline Running multiple workers}{170}{}%
 \contentsline {subsubsection}{\nonumberline Updating \texttt {A2CAgent} to work with multiple workers}{174}{}%
 \contentsline {subsection}{\numberline {7.3.2}Solving \texttt {LunarLander-v3} using A3C model}{176}{}%
@@ -247,7 +248,7 @@
 \contentsline {subsection}{\numberline {12.5.1}Reward Model Training (Classical Approach)}{259}{}%
 \contentsline {subsection}{\numberline {12.5.2}Direct Preference Optimization (DPO) Training}{259}{}%
 \contentsline {section}{\numberline {12.6}Comparative Analysis: PPO-based RLHF vs. DPO vs. Standard RL}{260}{}%
-\contentsline {section}{\numberline {12.7}Implementing DPO Algorithm For Solving \texttt {CartPole-v1} Problem}{261}{}%
+\contentsline {section}{\numberline {12.7}Solving \texttt {CartPole-v1} Problem using DPO Algorithm}{261}{}%
 \contentsline {subsection}{\numberline {12.7.1}Step 1: Create a Discrete Policy Network}{261}{}%
 \contentsline {subsection}{\numberline {12.7.2}Step 2: Generate Human Preference Dataset}{261}{}%
 \contentsline {subsection}{\numberline {12.7.3}Step 3: Create functions to compute DPO Loss}{262}{}%

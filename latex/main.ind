@@ -5,34 +5,35 @@
     \subitem Asynchronous Advantage Actor-Critic (A3C), 166
     \subitem Naive, 149
     \subitem SAC, 179
-  \item Actor-Critic Architecture, 115
+  \item Actor-Critic Architecture, 117
 
   \indexspace
 
-  \item Deep Deterministic Policy Gradient (DDPG), 115
+  \item Deep Deterministic Policy Gradient (DDPG), 117
+  \item Direct Preference Optimization (DPO), 257
   \item DQN
-    \subitem Deep Q Network, 71
-    \subitem Double DQN (DDQN), 72
-    \subitem Priority Experience Replay (PER), 83
-    \subitem Replay Buffer, 73
-  \item Dynamic Programming, 29
-    \subitem Policy Iteration, 32
-    \subitem Value Iteration, 30
+    \subitem Deep Q Network, 73
+    \subitem Double DQN (DDQN), 74
+    \subitem Priority Experience Replay (PER), 85
+    \subitem Replay Buffer, 75
+  \item Dynamic Programming, 31
+    \subitem Policy Iteration, 34
+    \subitem Value Iteration, 32
 
   \indexspace
 
   \item Environment
     \subitem Gym
       \subsubitem AlohaTransferCube-v0, 228
-      \subsubitem Atari, 96
-      \subsubitem Blackjack Game, 45
-      \subsubitem CartPole, 81
+      \subsubitem Atari, 98
+      \subsubitem Blackjack Game, 47
+      \subsubitem CartPole, 83
       \subsubitem Fetch Reach, 198
-      \subsubitem Frozen Lake Problem, 36
-      \subsubitem LunarLander, 113
+      \subsubitem Frozen Lake Problem, 38
+      \subsubitem LunarLander, 115
       \subsubitem LunarLander-Continuous-v3, 197
-      \subsubitem Pendulum-v1, 124
-      \subsubitem Taxi-v3 problem, 37
+      \subsubitem Pendulum-v1, 126
+      \subsubitem Taxi-v3 problem, 39
 
   \indexspace
 
@@ -43,49 +44,50 @@
     \subitem Diffusion Policy, 233
       \subsubitem Denoising Diffusion Probabilistic Models (DDPM), 233
       \subsubitem Receding Horizon Control (RHC), 241
-  \item Importance Sampling, 84
+  \item Importance Sampling, 86
 
   \indexspace
 
   \item Markov Decision Process (MDP)
-    \subitem Bellman Equation, 27
-    \subitem Markov Chain, 25
-    \subitem Markov Process, 25
-    \subitem Policy function, 26
-    \subitem Q-function, 27
-    \subitem Value function, 26
+    \subitem Bellman Equation, 29
+    \subitem Markov Chain, 27
+    \subitem Markov Process, 27
+    \subitem Policy function, 28
+    \subitem Q-function, 29
+    \subitem Value function, 28
   \item Model-Based Reinforcement Learning (MBRL), 205
   \item Monte Carlo Methods
-    \subitem Control, 52
-    \subitem Prediction, 43
-      \subsubitem Every-visit, 44
-      \subsubitem First-Visit, 44
-  \item Monte-Carlo Policy Gradient, 108
+    \subitem Control, 54
+    \subitem Prediction, 45
+      \subsubitem Every-visit, 46
+      \subsubitem First-Visit, 46
+  \item Monte-Carlo Policy Gradient, 110
 
   \indexspace
 
-  \item Policy Gradient Methods, 105
-    \subitem REINFORCE, 108
-  \item Proximal Policy Optimization (PPO), 131
+  \item Policy Gradient Methods, 107
+    \subitem REINFORCE, 110
+  \item Proximal Policy Optimization (PPO), 133
 
   \indexspace
 
   \item Reinforcement Learning from Human Feedback (RLHF), 253
-  \item Replay Buffer, 73
+    \subitem DPO, 257
+  \item Replay Buffer, 75
 
   \indexspace
 
   \item Soft Actor-Critic (SAC), 179
   \item State-Action Marginal Visitation Probability Distribution, 269
-  \item Sum-Tree, 84
+  \item Sum-Tree, 86
 
   \indexspace
 
-  \item Temporal Difference (TD) Learning, 59
-    \subitem TD Control, 60
-      \subsubitem Q-learning, 60
-    \subitem TD Prediction, 59
+  \item Temporal Difference (TD) Learning, 61
+    \subitem TD Control, 62
+      \subsubitem Q-learning, 62
+    \subitem TD Prediction, 61
   \item Transformer, 211
-  \item Trust Region Policy Optimization (TRPO), 128
+  \item Trust Region Policy Optimization (TRPO), 130
 
 \end{theindex}
