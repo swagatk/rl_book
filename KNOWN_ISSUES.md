@@ -1,6 +1,6 @@
 # Known issues in `rl_book` (free edition)
 
-This free edition is no longer being revised. This file lists the problems found in a review on 2026-12-07 of commit `3b0fda7`, so that readers know which listings and results to treat with caution. Items marked **(fixed)** were corrected when the edition was frozen; everything else is still present.
+This free edition is being revised one chapter at a time. This file lists the problems found in a review on 2026-12-07 of commit `3b0fda7`, so that readers know which listings and results to treat with caution. Items marked **(fixed)** have been corrected; everything else is still present. When a whole chapter has been revised, its section here says so.
 
 ## How the review was done
 

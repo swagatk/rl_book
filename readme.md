@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with Tensorflow 2.x
 
-> **Status of this edition.** This free edition is no longer being revised. Some code listings contain errors or use older Gymnasium/Keras APIs, and several reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md). A revised, tested edition is in preparation.
+> **Status of this edition.** This free edition is being revised one chapter at a time. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Dependencies
 - Tensorflow 2.x
