@@ -2415,7 +2415,7 @@ def collect_trajectories(env, agent, tmax=1000, max_steps=200):
                avg_ep_reward: {np.mean(season_scores):.2f},\
                best_score: {best_score:.2f}')
 
-=>PYTHONTEX#PYGpython#default#defaultverb#48#verbatim###frame=single, indent=L#chap06.tex#2042#
+=>PYTHONTEX#PYGpython#default#defaultverb#48#verbatim###frame=single, indent=L#chap06.tex#2044#
 import gymnasium as gym
 env = gym.make('Pendulum-v1')
 obs_shape = env.observation_space.shape
@@ -2443,7 +2443,7 @@ ppo_agent = PPOAgent(obs_shape, action_size,
 # train the agent
 ppo_train(env, ppo_agent, max_buffer_len=10000,
       max_seasons=100, epochs=20, max_steps=200, stop_score=200)
-=>PYTHONTEX#PYGpython#default#defaultverb#49#verbatim###frame=single, indent=L#chap06.tex#2110#
+=>PYTHONTEX#PYGpython#default#defaultverb#49#verbatim###frame=single, indent=L#chap06.tex#2089#
 import gymnasium as gym
 env = gym.make('LunarLander-v2', continuous=True)
 obs_shape = env.observation_space.shape
@@ -2717,7 +2717,7 @@ if __name__ == '__main__':
     # train the RL agent on
     train(env, agent, max_episodes=1500, min_score=-500, log_freq=100,
              stop_score=200)
-=>PYTHONTEX#PYGpython#default#defaultverb#56#verbatim###frame=single, indent=L#chap07.tex#538#
+=>PYTHONTEX#PYGpython#default#defaultverb#56#verbatim###frame=single, indent=L#chap07.tex#531#
 import tensorflow_probability as tfp
 class A2CAgent:
     def __init__(self, obs_shape, action_size,
@@ -2799,7 +2799,7 @@ class A2CAgent:
         self.critic.optimizer.apply_gradients(
             zip(critic_grads, self.critic.model.trainable_variables))
         return actor_loss.numpy(), critic_loss.numpy()
-=>PYTHONTEX#PYGpython#default#defaultverb#57#verbatim###frame=single, indent=L#chap07.tex#627#
+=>PYTHONTEX#PYGpython#default#defaultverb#57#verbatim###frame=single, indent=L#chap07.tex#620#
 class A2CAgent():
     def init(self):
         pass
@@ -2854,7 +2854,7 @@ class A2CAgent():
                   zip(critic_grads, self.critic.model.trainable_variables))
         return actor_loss.numpy(), critic_loss.numpy()
 
-=>PYTHONTEX#PYGpython#default#defaultverb#58#verbatim###frame=single, indent=L#chap07.tex#688#
+=>PYTHONTEX#PYGpython#default#defaultverb#58#verbatim###frame=single, indent=L#chap07.tex#681#
 def a2c_train(env, agent, max_episodes=10000, log_freq=50,
                max_score=None, min_score=None,
                stop_score=500):
@@ -2906,7 +2906,7 @@ def a2c_train(env, agent, max_episodes=10000, log_freq=50,
             print(f'Best Score: {ep_score}, episode: {e}. Model saved.')
 
     # for loop ends here
-=>PYTHONTEX#PYGpython#default#defaultverb#59#verbatim###frame=single, indent=L#chap07.tex#755#
+=>PYTHONTEX#PYGpython#default#defaultverb#59#verbatim###frame=single, indent=L#chap07.tex#748#
 import gymnasium as gym
 # create actor & Critic models
 def create_actor_model(obs_shape, n_actions):
@@ -2947,7 +2947,7 @@ if __name__ == '__main__':
     # train the RL agent on
     a2c_train(env, agent, max_episodes=1500, log_freq=100,
          stop_score=200, max_score=500, min_score=-300)
-=>PYTHONTEX#PYGpython#default#defaultverb#60#verbatim###frame=single, indent=L#chap07.tex#888#
+=>PYTHONTEX#PYGpython#default#defaultverb#60#verbatim###frame=single, indent=L#chap07.tex#881#
 import gymnasium as gym
 import numpy as np
 import multiprocessing
@@ -3077,7 +3077,7 @@ def worker(worker_id, global_weights_queue,
         gc.collect()  # Collect garbage to free memory
     # end of for-loop
     env.close()
-=>PYTHONTEX#PYGpython#default#defaultverb#61#verbatim###frame=single, indent=L#chap07.tex#1039#
+=>PYTHONTEX#PYGpython#default#defaultverb#61#verbatim###frame=single, indent=L#chap07.tex#1032#
 def run_workers(env_name, max_num_workers=5, max_episodes=1500,
          wandb_log=True, max_score=500, min_score=-200,
          max_steps=1000,
@@ -3236,7 +3236,7 @@ def run_workers(env_name, max_num_workers=5, max_episodes=1500,
         for p in processes:
             p.join()
             print(f'Worker {p.name} has finished.')
-=>PYTHONTEX#PYGpython#default#defaultverb#62#verbatim###frame=single, indent=L#chap07.tex#1217#
+=>PYTHONTEX#PYGpython#default#defaultverb#62#verbatim###frame=single, indent=L#chap07.tex#1210#
 class A2CAgent:
     def compute_gradients(self, states, actions, rewards):
         states, actions, discnt_rewards = \
@@ -3291,7 +3291,7 @@ class A2CAgent:
     def set_weights(self, actor_weights, critic_weights):
         self.actor.model.set_weights(actor_weights)
         self.critic.model.set_weights(critic_weights)
-=>PYTHONTEX#PYGpython#default#defaultverb#63#verbatim###frame=single, indent=L#chap07.tex#1291#
+=>PYTHONTEX#PYGpython#default#defaultverb#63#verbatim###frame=single, indent=L#chap07.tex#1284#
 from a3c import run_workers
 import multiprocessing
 import tensorflow as tf
@@ -4720,7 +4720,7 @@ def main() -> None:
 	env.close()
 if __name__ == "__main__":
 	main()
-=>PYTHONTEX#PYGpython#default#defaultverb#92#verbatim###frame=single, indent=L#chap12.tex#372#
+=>PYTHONTEX#PYGpython#default#defaultverb#92#verbatim###frame=single, indent=L#chap12.tex#374#
 class DiscretePolicy(tf.keras.Model):
     """
     A simple MLP policy for discrete action spaces that outputs action logits.
@@ -4745,7 +4745,7 @@ class DiscretePolicy(tf.keras.Model):
         action = tf.random.categorical(logits, num_samples=1)
         return int(action[0, 0])
 
-=>PYTHONTEX#PYGpython#default#defaultverb#93#verbatim###frame=single, indent=L#chap12.tex#413#
+=>PYTHONTEX#PYGpython#default#defaultverb#93#verbatim###frame=single, indent=L#chap12.tex#415#
 def generate_cartpole_preferences(num_samples: int = 2000):
     """
     Simulate a synthetic preference dataset for CartPole.
@@ -4783,7 +4783,7 @@ def generate_cartpole_preferences(num_samples: int = 2000):
         tf.constant(a_win, dtype=tf.int32),
         tf.constant(a_lose, dtype=tf.int32),
     )
-=>PYTHONTEX#PYGpython#default#defaultverb#94#verbatim###frame=single, indent=L#chap12.tex#464#
+=>PYTHONTEX#PYGpython#default#defaultverb#94#verbatim###frame=single, indent=L#chap12.tex#466#
 def get_action_log_probs(logits: tf.Tensor, actions: tf.Tensor) -> tf.Tensor:
     """Return log-probabilities corresponding to the provided discrete actions."""
     log_probs_all = tf.nn.log_softmax(logits, axis=-1)
@@ -4818,7 +4818,7 @@ def compute_discrete_dpo_loss(
 
     reward_margin = tf.reduce_mean(implicit_reward_win - implicit_reward_lose)
     return loss, reward_margin
-=>PYTHONTEX#PYGpython#default#defaultverb#95#verbatim###frame=single, indent=L#chap12.tex#523#
+=>PYTHONTEX#PYGpython#default#defaultverb#95#verbatim###frame=single, indent=L#chap12.tex#525#
 def evaluate_policy(env, model: Any, episodes: int = 3) -> float:
     """Run the policy in the environment and return mean episode length."""
     total_rewards = []
@@ -4834,7 +4834,7 @@ def evaluate_policy(env, model: Any, episodes: int = 3) -> float:
             episode_return += float(reward)
         total_rewards.append(episode_return)
     return float(np.mean(total_rewards))
-=>PYTHONTEX#PYGpython#default#defaultverb#96#verbatim###frame=single, indent=L#chap12.tex#548#
+=>PYTHONTEX#PYGpython#default#defaultverb#96#verbatim###frame=single, indent=L#chap12.tex#550#
 import os
 from typing import Any
 import gymnasium as gym

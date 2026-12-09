@@ -1,42 +1,42 @@
-\indexentry{Markov Decision Process (MDP)!Markov Chain}{25}
-\indexentry{Markov Decision Process (MDP)!Markov Process}{25}
-\indexentry{Markov Decision Process (MDP)!Policy function}{26}
-\indexentry{Markov Decision Process (MDP)!Value function}{26}
-\indexentry{Markov Decision Process (MDP)!Q-function}{27}
-\indexentry{Markov Decision Process (MDP)!Bellman Equation}{27}
-\indexentry{Dynamic Programming}{29}
-\indexentry{Dynamic Programming!Value Iteration}{30}
-\indexentry{Dynamic Programming!Policy Iteration}{32}
-\indexentry{Environment!Gym!Frozen Lake Problem}{36}
-\indexentry{Environment!Gym!Taxi-v3 problem}{37}
-\indexentry{Monte Carlo Methods!Prediction}{43}
-\indexentry{Monte Carlo Methods!Prediction!First-Visit}{44}
-\indexentry{Monte Carlo Methods!Prediction!Every-visit}{44}
-\indexentry{Environment!Gym!Blackjack Game}{45}
-\indexentry{Monte Carlo Methods!Control}{52}
-\indexentry{Temporal Difference (TD) Learning}{59}
-\indexentry{Temporal Difference (TD) Learning!TD Prediction}{59}
-\indexentry{Temporal Difference (TD) Learning!TD Control}{60}
-\indexentry{Temporal Difference (TD) Learning!TD Control!Q-learning}{60}
-\indexentry{DQN!Deep Q Network}{71}
-\indexentry{DQN!Double DQN (DDQN)}{72}
-\indexentry{DQN!Replay Buffer}{73}
-\indexentry{Replay Buffer}{73}
-\indexentry{Environment!Gym!CartPole}{81}
-\indexentry{DQN!Priority Experience Replay (PER)}{83}
-\indexentry{Importance Sampling}{84}
-\indexentry{Sum-Tree}{84}
-\indexentry{Environment!Gym!Atari}{96}
-\indexentry{Environment!Gym!Atari!PacMan}{101}
-\indexentry{Policy Gradient Methods}{105}
-\indexentry{Monte-Carlo Policy Gradient}{108}
-\indexentry{Policy Gradient Methods!REINFORCE}{108}
-\indexentry{Environment!Gym!LunarLander}{113}
-\indexentry{Actor-Critic Architecture}{115}
-\indexentry{Deep Deterministic Policy Gradient (DDPG)}{115}
-\indexentry{Environment!Gym!Pendulum-v1}{124}
-\indexentry{Trust Region Policy Optimization (TRPO)}{128}
-\indexentry{Proximal Policy Optimization (PPO)}{131}
+\indexentry{Markov Decision Process (MDP)!Markov Chain}{27}
+\indexentry{Markov Decision Process (MDP)!Markov Process}{27}
+\indexentry{Markov Decision Process (MDP)!Policy function}{28}
+\indexentry{Markov Decision Process (MDP)!Value function}{28}
+\indexentry{Markov Decision Process (MDP)!Q-function}{29}
+\indexentry{Markov Decision Process (MDP)!Bellman Equation}{29}
+\indexentry{Dynamic Programming}{31}
+\indexentry{Dynamic Programming!Value Iteration}{32}
+\indexentry{Dynamic Programming!Policy Iteration}{34}
+\indexentry{Environment!Gym!Frozen Lake Problem}{38}
+\indexentry{Environment!Gym!Taxi-v3 problem}{39}
+\indexentry{Monte Carlo Methods!Prediction}{45}
+\indexentry{Monte Carlo Methods!Prediction!First-Visit}{46}
+\indexentry{Monte Carlo Methods!Prediction!Every-visit}{46}
+\indexentry{Environment!Gym!Blackjack Game}{47}
+\indexentry{Monte Carlo Methods!Control}{54}
+\indexentry{Temporal Difference (TD) Learning}{61}
+\indexentry{Temporal Difference (TD) Learning!TD Prediction}{61}
+\indexentry{Temporal Difference (TD) Learning!TD Control}{62}
+\indexentry{Temporal Difference (TD) Learning!TD Control!Q-learning}{62}
+\indexentry{DQN!Deep Q Network}{73}
+\indexentry{DQN!Double DQN (DDQN)}{74}
+\indexentry{DQN!Replay Buffer}{75}
+\indexentry{Replay Buffer}{75}
+\indexentry{Environment!Gym!CartPole}{83}
+\indexentry{DQN!Priority Experience Replay (PER)}{85}
+\indexentry{Importance Sampling}{86}
+\indexentry{Sum-Tree}{86}
+\indexentry{Environment!Gym!Atari}{98}
+\indexentry{Environment!Gym!Atari!PacMan}{103}
+\indexentry{Policy Gradient Methods}{107}
+\indexentry{Monte-Carlo Policy Gradient}{110}
+\indexentry{Policy Gradient Methods!REINFORCE}{110}
+\indexentry{Environment!Gym!LunarLander}{115}
+\indexentry{Actor-Critic Architecture}{117}
+\indexentry{Deep Deterministic Policy Gradient (DDPG)}{117}
+\indexentry{Environment!Gym!Pendulum-v1}{126}
+\indexentry{Trust Region Policy Optimization (TRPO)}{130}
+\indexentry{Proximal Policy Optimization (PPO)}{133}
 \indexentry{Actor-Critic}{149}
 \indexentry{Actor-Critic!Naive}{149}
 \indexentry{Actor-Critic!Advantage Actor-Critic (A2C)}{158}
@@ -55,4 +55,6 @@
 \indexentry{Imitation Learning!Diffusion Policy!Denoising Diffusion Probabilistic Models (DDPM)}{233}
 \indexentry{Imitation Learning!Diffusion Policy!Receding Horizon Control (RHC)}{241}
 \indexentry{Reinforcement Learning from Human Feedback (RLHF)}{253}
+\indexentry{Reinforcement Learning from Human Feedback (RLHF)!DPO}{257}
+\indexentry{Direct Preference Optimization (DPO)}{257}
 \indexentry{State-Action Marginal Visitation Probability Distribution}{269}

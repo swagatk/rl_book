@@ -1,7 +1,7 @@
 This is makeindex, version 2.17 [TeX Live 2023] (kpathsea + Thai support).
 Scanning style file ./main.ist...........................done (27 attributes redefined, 0 ignored).
-Scanning input file main.acn....done (37 entries accepted, 0 rejected).
-Sorting entries....done (207 comparisons).
-Generating output file main.acr....done (67 lines written, 0 warnings).
+Scanning input file main.acn....done (39 entries accepted, 0 rejected).
+Sorting entries....done (210 comparisons).
+Generating output file main.acr....done (71 lines written, 0 warnings).
 Output written in main.acr.
 Transcript written in main.alg.

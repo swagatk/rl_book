@@ -2,16 +2,17 @@
 \addvspace {10\p@ }
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {algorithm}{\numberline {3.1}{\ignorespaces First-Visit Monte Carlo Algorithm (\emph {for state-action values})}}{47}{}%
-\contentsline {algorithm}{\numberline {3.2}{\ignorespaces First-Visit Constant-$\alpha $ GLIE MC Control Algorithm}}{53}{}%
+\addvspace {10\p@ }
+\contentsline {algorithm}{\numberline {3.1}{\ignorespaces First-Visit Monte Carlo Algorithm (\emph {for state-action values})}}{49}{}%
+\contentsline {algorithm}{\numberline {3.2}{\ignorespaces First-Visit Constant-$\alpha $ GLIE MC Control Algorithm}}{55}{}%
 \addvspace {10\p@ }
 \addvspace {10\p@ }
-\contentsline {algorithm}{\numberline {5.1}{\ignorespaces DQN Algorithm}}{73}{}%
-\contentsline {algorithm}{\numberline {5.2}{\ignorespaces Double DQN (DDQN) Algorithm}}{74}{}%
+\contentsline {algorithm}{\numberline {5.1}{\ignorespaces DQN Algorithm}}{75}{}%
+\contentsline {algorithm}{\numberline {5.2}{\ignorespaces Double DQN (DDQN) Algorithm}}{76}{}%
 \addvspace {10\p@ }
-\contentsline {algorithm}{\numberline {6.1}{\ignorespaces DDPG Algorithm}}{117}{}%
-\contentsline {algorithm}{\numberline {6.2}{\ignorespaces \small \add@extra@listi {sml}PPO-Clip Algorithm}}{132}{}%
-\contentsline {algorithm}{\numberline {6.3}{\ignorespaces \small \add@extra@listi {sml}PPO with Adaptive KL Penalty}}{133}{}%
+\contentsline {algorithm}{\numberline {6.1}{\ignorespaces DDPG Algorithm}}{119}{}%
+\contentsline {algorithm}{\numberline {6.2}{\ignorespaces \small \add@extra@listi {sml}PPO-Clip Algorithm}}{134}{}%
+\contentsline {algorithm}{\numberline {6.3}{\ignorespaces \small \add@extra@listi {sml}PPO with Adaptive KL Penalty}}{135}{}%
 \addvspace {10\p@ }
 \contentsline {algorithm}{\numberline {7.1}{\ignorespaces Actor-Critic Algorithm}}{151}{}%
 \contentsline {algorithm}{\numberline {7.2}{\ignorespaces Advantage Actor-Critic (A2C) Algorithm}}{159}{}%

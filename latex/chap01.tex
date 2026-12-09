@@ -57,7 +57,7 @@ MDP is represented as a tuple $(S,A,P,R, \gamma)$, where:
     what to do in a given state. It could be a scalar variable or a
     vector that represents the agent's decision.
 
-  \item $P(s |s,a)$ is the probability of transitioning from state $s$
+  \item $P(s' |s,a)$ is the probability of transitioning from state $s$
     to state $s'$ when taking action $a$.
 
   \item $R(s,a)$ is the reward received from the environment when
@@ -184,11 +184,10 @@ There are many different reinforcement learning algorithms. Some of the most pop
 a table of Q-values. The Q-value for a state-action pair is the
 expected reward for taking that action in that state.
 
-\item SARSA: SARSA is a model-based RL algorithm that learns a table
-of state-action-reward-state (SARS) values. The SARS value for a
-state-action-reward-state pair is the expected reward for taking that
-action in that state, given that the previous state was the given
-state and the previous reward was the given reward.
+\item SARSA: SARSA (State-Action-Reward-State-Action) is a model-free,
+on-policy RL algorithm that learns a table of Q-values. Unlike
+Q-learning, it updates each Q-value using the action actually chosen
+by the current policy in the next state (see Chapter \ref{chap:tdl}).
 
 \item Deep Q-learning: Deep Q-learning is a variant of Q-learning that
 uses a neural network to represent the Q-values. This allows Deep
@@ -239,12 +238,13 @@ called operant conditioning \cite{skinner1971operant}. Operant
 conditioning is based on the idea that animals learn to associate
 certain behaviors with rewards or punishments.
 
-In the 1950s, the first reinforcement learning algorithms were
-developed by computer scientists. One of the most important early
-algorithms was the Q-learning algorithm, which was developed by John
-McCain and Paul Werbos \cite{haney2020applied}. Q-learning is a
-value-based reinforcement learning algorithm that iteratively updates
-a table of state-action values.
+In the 1950s, Richard Bellman's work on dynamic programming and Markov
+decision processes laid the mathematical foundations of the field
+\cite{bellman1966dynamic}. One of the most important early algorithms,
+Q-learning, was introduced by Chris Watkins in 1989
+\cite{watkins1992q}. Q-learning is a value-based reinforcement
+learning algorithm that iteratively updates a table of state-action
+values.
 
 In the 1970s and 1980s, reinforcement learning research continued to
 grow, but it was still a relatively niche field. However, in the
@@ -252,8 +252,9 @@ grow, but it was still a relatively niche field. However, in the
 part to the development of new algorithms and the availability of more
 powerful computers.
 
-In the 2000s, reinforcement learning saw even more progress, due to
-the development of deep reinforcement learning algorithms. Deep
+In the 2010s, reinforcement learning saw even more progress, due to
+the development of deep reinforcement learning algorithms such as the
+Deep Q-Network \cite{mnih2015human}. Deep
 reinforcement learning algorithms use artificial neural networks to
 represent the state-action values or policies. This allows them to
 learn much more complex tasks than traditional reinforcement learning
@@ -264,7 +265,7 @@ In recent years, reinforcement learning has been used to achieve
 impressive results in a variety of domains, including game playing,
 robotics, and finance. For example, in 2016, the AlphaGo program
 developed by Google DeepMind defeated the world champion Go player,
-Lee Sedol \cite{silver2017mastering}. This was a major breakthrough
+Lee Sedol \cite{silver2016mastering}. This was a major breakthrough
 for reinforcement learning, as Go is a very complex game that was
 previously thought to be too difficult for computers to master.
 

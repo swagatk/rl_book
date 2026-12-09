@@ -15,11 +15,22 @@ Burrhus~F Skinner.
 \newblock Operant conditioning.
 \newblock {\em The encyclopedia of education}, 7:29--33, 1971.
 
-\bibitem{haney2020applied}
-Brian~Seamus Haney.
-\newblock Applied artificial intelligence in modern warfare and national
-  security policy.
-\newblock {\em Hastings Sci. \& Tech. LJ}, 11:61, 2020.
+\bibitem{bellman1966dynamic}
+Richard Bellman.
+\newblock Dynamic programming.
+\newblock {\em Science}, 153(3731):34--37, 1966.
+
+\bibitem{watkins1992q}
+Christopher J. C.~H. Watkins and Peter Dayan.
+\newblock Q-learning.
+\newblock {\em Machine Learning}, 8(3--4):279--292, 1992.
+
+\bibitem{mnih2015human}
+Volodymyr Mnih, Koray Kavukcuoglu, David Silver, Andrei~A Rusu, Joel Veness,
+  Marc~G Bellemare, Alex Graves, Martin Riedmiller, Andreas~K Fidjeland, Georg
+  Ostrovski, et~al.
+\newblock Human-level control through deep reinforcement learning.
+\newblock {\em nature}, 518(7540):529--533, 2015.
 
 \bibitem{arulkumaran2017brief}
 Kai Arulkumaran, Marc~Peter Deisenroth, Miles Brundage, and Anil~Anthony
@@ -39,17 +50,12 @@ Vincent Fran{\c{c}}ois-Lavet, Peter Henderson, Riashat Islam, Marc~G Bellemare,
 \newblock {\em Foundations and Trends{\textregistered} in Machine Learning},
   11(3-4):219--354, 2018.
 
-\bibitem{silver2017mastering}
-David Silver, Julian Schrittwieser, Karen Simonyan, Ioannis Antonoglou, Aja
-  Huang, Arthur Guez, Thomas Hubert, Lucas Baker, Matthew Lai, Adrian Bolton,
-  et~al.
-\newblock Mastering the game of go without human knowledge.
-\newblock {\em nature}, 550(7676):354--359, 2017.
-
-\bibitem{bellman1966dynamic}
-Richard Bellman.
-\newblock Dynamic programming.
-\newblock {\em Science}, 153(3731):34--37, 1966.
+\bibitem{silver2016mastering}
+David Silver, Aja Huang, Chris~J Maddison, Arthur Guez, Laurent Sifre, George
+  van~den Driessche, Julian Schrittwieser, Ioannis Antonoglou, Veda
+  Panneershelvam, Marc Lanctot, et~al.
+\newblock Mastering the game of go with deep neural networks and tree search.
+\newblock {\em Nature}, 529(7587):484--489, 2016.
 
 \bibitem{gym}
 {Farama Foundation}.
