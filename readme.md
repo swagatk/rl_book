@@ -1,4 +1,4 @@
-# Deep Reinforcement Learning with Tensorflow 2.x
+# Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
 > **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 and 2 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
