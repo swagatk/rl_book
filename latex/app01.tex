@@ -19,17 +19,19 @@ If $X$ and $Y$  are two jointly distributed random variables, then
 \end{proof}
 
 \begin{defn}
-  \textbf{Bayesian Theorem of Conditional Probability:} 
+  \textbf{Product rule and Bayes' theorem:} The joint probability of
+  two events can be written in terms of a conditional probability (the
+  product rule):
   \begin{equation}
     P(A, B) = P(A|B) P(B)
     \label{eq:bayes}
   \end{equation}
-  This leads to the following conditional probability relationships: 
-
-  \begin{eqnarray*}
-    P(A|B) &=&  P(B|A) * P(A) / P(B) \\
-    P(B|A) &=& P(A|B) * P(B) / P(A)
-  \end{eqnarray*}
+  Since also $P(A,B) = P(B|A) P(A)$, equating the two gives Bayes'
+  theorem:
+  \begin{equation*}
+    P(A|B) = \frac{P(B|A) P(A)}{P(B)}, \qquad
+    P(B|A) = \frac{P(A|B) P(B)}{P(A)}
+  \end{equation*}
   
 \end{defn}
 

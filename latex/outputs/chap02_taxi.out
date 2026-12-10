@@ -1,0 +1,7 @@
+Number of states: 500
+Number of actions: 6
+--- Random policy
+Mean return: -776.0, mean steps: 197.6, truncated: 96.3%
+--- Value iteration
+Value iteration converged after 19 iterations.
+Mean return: 7.87, mean steps: 13.1, success rate: 1.000

@@ -71,7 +71,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 |---|---|---|
 | Reward index | $r_{t+1}=R(s_t,a_t)$ (2, 6); $r_t$ in the tuple $(s_t,a_t,r_t,s_{t+1})$ (5, 6 alg., 7 alg.); $R_{t+1}$ (7, 9); $r(s_t,a_t)$ (8); mixed $r_t$/$r_{t+1}$ within ch. 7 Alg. `alg:a2c` | Pick one convention (Sutton & Barto's $R_{t+1}$ or $r_t$) and state it in ch. 2 |
 | Random variables vs values | $S_t,A_t,R_{t+1}$ (3 alg., 7, 9); $s_t,a_t,r$ (2, 4, 5, 6) | Choose one; if you keep both, explain the capital-for-random-variable rule |
-| Value functions | $V^\pi$ and $V_\pi$ in the same equation (ch. 1 eq. `be_value_fn`; ch. 2 eq. `v_part2`); $V(s;w)$ and $V_w(s)$ (7); $V_\phi$ (6, 12); $V_\psi$ (9); $Q^\pi$ vs $Q_\pi$ (6 TRPO) | $V^\pi, Q^\pi$ for true values; $V_\phi, Q_\phi$ for approximators |
+| Value functions | $V^\pi$ and $V_\pi$ in the same equation (ch. 1 eq. `be_value_fn`; ch. 2 eq. `v_part2`; **fixed**); $V(s;w)$ and $V_w(s)$ (7); $V_\phi$ (6, 12); $V_\psi$ (9); $Q^\pi$ vs $Q_\pi$ (6 TRPO) | $V^\pi, Q^\pi$ for true values; $V_\phi, Q_\phi$ for approximators |
 | Critic / value parameters | $\phi$ (6, 8); $w$ (7); $\psi$ (9 value net, 12 reward model); ch. 9 also uses $\phi$ for the **actor** $\pi_\phi$ | Actor $\theta$, critic $\phi$, reward model $\psi$, everywhere |
 | Target-network parameters | $\theta'$, $Q'$ (5); $\theta_{\text{targ}}$, $\phi_{\text{targ}}$ (6); $\phi^{\text{target}}$ and $Q'_\phi$ (8) | One notation, e.g. $\bar\phi$ |
 | Polyak averaging | $\theta'=\tau\theta+(1-\tau)\theta'$, so $\tau$ weights the online net (5, and all code `tau`); $\phi_{\text{targ}}\leftarrow\rho\phi_{\text{targ}}+(1-\rho)\phi$, so $\rho$ weights the target (6, 8; `polyak=0.995` in SAC code); ch. 6 eq. `pa` line 636 contains the typo $\theta\phi_{\text{targ}}$ | One symbol and one direction |
@@ -88,8 +88,8 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 | $k$ / $t$ | MC/PPO iteration (3, 6); chunk size (10); diffusion step (11); in ch. 11 code `t` is the diffusion step while the text uses $k$ for diffusion and $t$ for time | |
 | Chunk length | $k$ (10) vs $T_p$ (11) | One symbol for both IL chapters |
 | Observation | $s_t$ (10) vs $o_t$, $\mathbf{O}_t$ (9, 11) for the same LunarLander state | |
-| Sets and buffers | $S,A$ (1, 9) vs $\mathscr{S},\mathscr{A},\mathscr{R}$ (2, 3); buffer $R$ (5), $\mathscr{D}$ (6), $\mathcal{D}$ and $D$ (8) | |
-| Expectation | `\mathbb{E}`, the `\E` macro, and a plain $E$ (ch. 2 line 155) | Always use the macro |
+| Sets and buffers | $S,A$ (9; ch. 1 now uses $\mathscr{S},\mathscr{A}$) vs $\mathscr{S},\mathscr{A},\mathscr{R}$ (2, 3); buffer $R$ (5), $\mathscr{D}$ (6), $\mathcal{D}$ and $D$ (8) | |
+| Expectation | `\mathbb{E}`, the `\E` macro, and a plain $E$ (ch. 2 line 155, **fixed**) | Always use the macro |
 | KL direction | $D_{KL}(\pi_{\text{old}}\Vert\pi_\theta)$ (6 TRPO/PPO) vs $D_{KL}(\pi_\theta\Vert\pi_{\text{old}})$ (App. C applications); $D_{KL}(\pi,\tilde\pi)$ with a comma (6) | |
 | Updates | "=" used as assignment (3, 4, 5, e.g. $Q(s,a)=Q(s,a)+\alpha(\cdot)$) vs $\leftarrow$ (6 onwards) | $\leftarrow$ |
 | Display maths | numbered `equation` (1–8) vs unnumbered `$$…$$` (9–12, App. B, C), which cannot be cross-referenced | `equation`/`align` |
@@ -108,12 +108,12 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
    - **ch. 5** `CartPole-v0` (limit 200 steps): "ep reward:726", "avg ep reward:479.54".
    - **ch. 6** REINFORCE on `CartPole-v0`: "score: 1184.00, avg100score: 1374.06".
    - **ch. 7** naive AC on `CartPole-v1` (limit 500): "Best score:863.0".
-   - **ch. 2** Taxi random policy: "Mean episodic steps: 2428.1" (limit 200).
+   - **ch. 2** Taxi random policy: "Mean episodic steps: 2428.1" (limit 200). **(fixed: ch. 2 now counts truncation)**
    - **ch. 4** SARSA on Taxi: "avg reward −1849".
 
    The "solved" claims built on these numbers need re-running after the fix. Chapters 8–12 handle `truncated` correctly.
 2. **[Breaks] Indentation was lost when listings were pasted.** The following are flattened to one indent level, or mix tabs and spaces: ch. 5 `SumTree`, `STBuffer`, `DQNPERAgent`, the MountainCar `train()` and the CartPole main block; ch. 7 `Actor`; ch. 11 `main()`.
-3. **[Breaks] Backslash followed by a space**, which is a `SyntaxError`, at ch. 2 lines 366 and 567 and ch. 7 line 1226. Several f-strings are split across lines without being closed (ch. 7 lines 342, 729, 1173, 1250).
+3. **[Breaks] Backslash followed by a space**, which is a `SyntaxError`, at ch. 2 lines 366 and 567 (**fixed**) and ch. 7 line 1226. Several f-strings are split across lines without being closed (ch. 7 lines 342, 729, 1173, 1250).
 4. **[Breaks] Calls to undefined helpers or arguments:**
    - `file.close()` with no `file` (5 `train`, 6 `train_agent_for_env`, 6 `solve_problem`);
    - `agent.save_weights()`, never defined in the printed classes (6 PPO, 7 AC/A2C, 8 SAC);
@@ -135,24 +135,25 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 
 ### 3.2 Per-chapter findings
 
-**Chapter 1**
+**Chapter 1** (revised on 2026-12-10; all items below are fixed)
 - **(fixed)** [Wrong] "SARSA is a **model-based** RL algorithm that learns a table of state-action-reward-state (SARS) values". SARSA is model-free, and the acronym is State-Action-Reward-State-Action (ch. 4 says so).
 - **(fixed)** [Wrong] The history says Q-learning was developed in the 1950s by "John McCain and Paul Werbos", citing `haney2020applied`, a law-review article on AI in warfare. Q-learning is due to Watkins (1989); Watkins & Dayan (1992).
 - **(fixed)** [Wrong] AlphaGo vs Lee Sedol (2016) cites `silver2017mastering`, which is the AlphaGo **Zero** paper.
 - **(fixed)** [Wrong] "In the 2000s … deep reinforcement learning algorithms": deep RL took off from 2013–15 (DQN).
 - **(fixed)** [Wrong] $P(s\mid s,a)$ should be $P(s'\mid s,a)$.
-- [Wrong] Eq. `be_value_fn` mixes $V^\pi$ and $V_\pi$.
-- [Minor] Empty section "Types of RL Environment"; a red "Need to be better explained" TODO; claims that value-based methods "are more sample efficient and more stable" have no support.
+- **(fixed)** [Wrong] Eq. `be_value_fn` mixes $V^\pi$ and $V_\pi$.
+- **(fixed)** [Minor] Empty section "Types of RL Environment"; a red "Need to be better explained" TODO; claims that value-based methods "are more sample efficient and more stable" have no support.
 
-**Chapter 2**
-- [Wrong] Eq. `be_value` (line 162) ends with $V^\pi(s)$; it should be $V^\pi(s_{t+1})$.
-- [Wrong] Eq. `prs` sums over $s$ instead of $s'$. Eq. `v_part1` has `s' in` (the backslash before `in` is missing).
-- [Wrong] Eq. `be_q_func_3` omits $\pi(a'\mid s')$ in $\sum_{a'}Q(s',a')$. The text flags it as "Need to check this!!".
-- [Wrong] Line 37: `$S, A \textrm{R}$` is garbled.
-- [Wrong] Lines 62–64 say $\gamma=1$ makes future rewards "more important than" immediate ones. It makes them equally important.
-- [Breaks] Lines 366 and 567: backslash plus space. The `train_and_validate` methods use the global `env` instead of `self.env`. `PolicyIterationAgent.evaluate_policy` uses the global `env.P`. Listing `lst:random` lacks `import numpy`.
-- [Results] The Taxi listing (line 775) calls `agent.train_and_validate()` (the policy-iteration agent) under "Value Iteration". The printed "Value-iteration converged at iteration # 3325" cannot come from this code.
-- [Results] The text says "solve the problem at least 8 times out of 10 … 80%", but the printed policy-iteration result is 1.0.
+**Chapter 2** (revised on 2026-12-10; all items below are fixed)
+- **(fixed)** [Wrong] Eq. `be_value` (line 162) ends with $V^\pi(s)$; it should be $V^\pi(s_{t+1})$.
+- **(fixed)** [Wrong] Eq. `prs` sums over $s$ instead of $s'$. Eq. `v_part1` has `s' in` (the backslash before `in` is missing).
+- **(fixed)** [Wrong] Eq. `be_q_func_3` omits $\pi(a'\mid s')$ in $\sum_{a'}Q(s',a')$. The text flags it as "Need to check this!!".
+- **(fixed)** [Wrong] Line 37: `$S, A \textrm{R}$` is garbled.
+- **(fixed)** [Wrong] Lines 62–64 say $\gamma=1$ makes future rewards "more important than" immediate ones. It makes them equally important.
+- **(fixed)** [Breaks] Lines 366 and 567: backslash plus space. The `train_and_validate` methods use the global `env` instead of `self.env`. `PolicyIterationAgent.evaluate_policy` uses the global `env.P`. Listing `lst:random` lacks `import numpy`.
+- **(fixed)** [Results] The Taxi listing (line 775) calls `agent.train_and_validate()` (the policy-iteration agent) under "Value Iteration". The printed "Value-iteration converged at iteration # 3325" cannot come from this code.
+- **(fixed)** [Results] The text says "solve the problem at least 8 times out of 10 … 80%", but the printed policy-iteration result is 1.0.
+- The chapter was also brought up to date for Gymnasium 1.3+ (`Taxi-v4`, `env.unwrapped.P`). The Bellman backups now stop at terminal transitions, and evaluation counts time-limit truncation. Every listing is now an excerpt of a script in `chap02/` (`update_listings.py`; tests in `test_book_listings.py`). The printed outputs and Table `tab:dp_results` are generated from 1000 seeded episodes per method, with confidence intervals (`run_experiments.py`, `make_table.py`; provenance in `chap02/results/dp_results.json`).
 
 **Chapter 3**
 - [Wrong] **The return is computed incorrectly** everywhere. Code: `G += gamma**i * reward` while iterating backwards, and `returns += r * gamma**t`. This discounts by the absolute time index instead of $G\leftarrow r+\gamma G$. Eq. `mcup1` conflates episode index and discount power. It is also in `chap03/mc_prediction.py:68,84` and `mc_control.py:52`.
