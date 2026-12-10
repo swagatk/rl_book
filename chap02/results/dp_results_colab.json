@@ -1,0 +1,127 @@
+{
+  "results": [
+    {
+      "episodes": 1000,
+      "mean_return": 0.012,
+      "std_return": 0.1088852607105296,
+      "mean_steps": 7.745,
+      "success_rate": 0.012,
+      "truncated_rate": 0.0,
+      "env": "frozenlake",
+      "method": "Random policy",
+      "seconds": 0.17
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Value iteration",
+      "seconds": 0.55
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (deterministic)",
+      "seconds": 0.55
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (stochastic)",
+      "seconds": 0.63
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (vectorised)",
+      "seconds": 0.56
+    },
+    {
+      "episodes": 1000,
+      "mean_return": -775.988,
+      "std_return": 87.40805372504298,
+      "mean_steps": 197.57,
+      "success_rate": 0.037,
+      "truncated_rate": 0.963,
+      "env": "taxi",
+      "method": "Random policy",
+      "seconds": 5.9
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Value iteration",
+      "seconds": 0.4
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (deterministic)",
+      "seconds": 20.4
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (stochastic)",
+      "seconds": 10.04
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (vectorised)",
+      "seconds": 11.19
+    }
+  ],
+  "provenance": {
+    "git_commit": "unknown",
+    "git_dirty": null,
+    "python": "3.13.18",
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.4.6",
+    "command": "run_experiments.py",
+    "episodes": 1000,
+    "seed": 0,
+    "gamma": 0.99,
+    "note": "Independent reproduction on Google Colab (free tier, CPU) with chap02/chap02_colab.ipynb generated at commit 3f4e4c1; the notebook does not run inside a git checkout, so git_commit is 'unknown'. All metrics are identical to dp_results.json; only the timings differ."
+  }
+}
