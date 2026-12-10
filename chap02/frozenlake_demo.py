@@ -1,4 +1,4 @@
-"""Solve Frozen Lake with value iteration and policy iteration (Listing 2.4)."""
+"""Solve Frozen Lake with value iteration and policy iteration."""
 from dp_utils import make_env
 from policy_iteration_1 import PolicyIterationAgent
 from value_iteration import ValueIterationAgent

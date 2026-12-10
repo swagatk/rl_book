@@ -1,4 +1,4 @@
-"""Taxi: a random policy compared with value iteration (Listings 2.5 and 2.6)."""
+"""Taxi: a random policy compared with value iteration."""
 from dp_utils import make_env, run_episodes
 from value_iteration import ValueIterationAgent
 
@@ -12,10 +12,11 @@ results = run_episodes(env, lambda state: env.action_space.sample(),
                        n_episodes=1000, seed=0)
 print(f"Mean return: {results['mean_return']:.1f}, "
       f"mean steps: {results['mean_steps']:.1f}, "
-      f"stopped by the time limit: {results['truncated_rate']:.1%}")
+      f"truncated: {results['truncated_rate']:.1%}")
 
 print("--- Value iteration")
-results = ValueIterationAgent(env).train_and_validate(n_episodes=1000, seed=0)
+agent = ValueIterationAgent(env)
+results = agent.train_and_validate(n_episodes=1000, seed=0)
 print(f"Mean return: {results['mean_return']:.2f}, "
       f"mean steps: {results['mean_steps']:.1f}, "
       f"success rate: {results['success_rate']:.3f}")

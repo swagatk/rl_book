@@ -14,9 +14,11 @@ from dp_utils import make_env, run_episodes, save_results
 
 
 class ValueIterationAgent():
-  def __init__(self, env, gamma=0.99, threshold=1e-10, max_iterations=10000):
+  def __init__(self, env, gamma=0.99, threshold=1e-10,
+               max_iterations=10000):
     self.env = env
-    self.P = env.unwrapped.P        # P[s][a] = [(prob, next_state, reward, done), ...]
+    # P[s][a]: list of (prob, next_state, reward, done) tuples
+    self.P = env.unwrapped.P
     self.num_states = env.observation_space.n
     self.num_actions = env.action_space.n
     self.gamma = gamma
@@ -24,18 +26,21 @@ class ValueIterationAgent():
     self.max_iterations = max_iterations
 
   def q_value(self, value_table, state, action):
-    # Bellman backup; a terminal transition has no future value
-    return np.sum([trans_prob *
-                   (reward + self.gamma * value_table[next_state] * (not done))
-                   for trans_prob, next_state, reward, done in self.P[state][action]])
+    q = 0.0
+    for prob, next_state, reward, done in self.P[state][action]:
+      # a terminal transition has no future value
+      future = 0.0 if done else value_table[next_state]
+      q += prob * (reward + self.gamma * future)
+    return q
 
   def value_iteration(self):
     value_table = np.zeros(self.num_states)
     for i in range(self.max_iterations):
       prev_value_table = np.copy(value_table)
       for state in range(self.num_states):
-        value_table[state] = max(self.q_value(prev_value_table, state, action)
-                                 for action in range(self.num_actions))
+        value_table[state] = max(
+            self.q_value(prev_value_table, state, action)
+            for action in range(self.num_actions))
       if np.max(np.fabs(prev_value_table - value_table)) < self.threshold:
         print(f"Value iteration converged after {i+1} iterations.")
         break

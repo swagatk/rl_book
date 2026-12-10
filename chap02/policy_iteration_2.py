@@ -13,9 +13,11 @@ from dp_utils import make_env, run_episodes, save_results
 
 
 class PolicyIterationAgent2():
-  def __init__(self, env, gamma=0.99, threshold=1e-10, max_iterations=10000):
+  def __init__(self, env, gamma=0.99, threshold=1e-10,
+               max_iterations=10000):
     self.env = env
-    self.P = env.unwrapped.P        # P[s][a] = [(prob, next_state, reward, done), ...]
+    # P[s][a]: list of (prob, next_state, reward, done) tuples
+    self.P = env.unwrapped.P
     self.num_states = env.observation_space.n
     self.num_actions = env.action_space.n
     self.gamma = gamma
@@ -23,10 +25,12 @@ class PolicyIterationAgent2():
     self.max_iterations = max_iterations
 
   def q_value(self, value_fn, state, action):
-    # Bellman backup; a terminal transition has no future value
-    return np.sum([trans_prob *
-                   (reward + self.gamma * value_fn[next_state] * (not done))
-                   for trans_prob, next_state, reward, done in self.P[state][action]])
+    q = 0.0
+    for prob, next_state, reward, done in self.P[state][action]:
+      # a terminal transition has no future value
+      future = 0.0 if done else value_fn[next_state]
+      q += prob * (reward + self.gamma * future)
+    return q
 
   def policy_evaluation(self, policy):
     value_fn = np.zeros(self.num_states)
@@ -53,7 +57,8 @@ class PolicyIterationAgent2():
 
   def policy_iteration(self):
     # start with equal probability for every action: pi(a|s) = 1/|A|
-    policy = np.full((self.num_states, self.num_actions), 1.0 / self.num_actions)
+    policy = np.ones((self.num_states, self.num_actions))
+    policy /= self.num_actions
     for i in range(self.max_iterations):
       value_fn = self.policy_evaluation(policy)
       improved_policy = self.policy_improvement(value_fn)
@@ -66,7 +71,8 @@ class PolicyIterationAgent2():
   def train_and_validate(self, n_episodes=1000, seed=0):
     optimal_policy = self.policy_iteration()
     # act greedily: take the first of the most probable actions
-    return run_episodes(self.env, lambda s: int(np.argmax(optimal_policy[s])),
+    greedy = np.argmax(optimal_policy, axis=1)
+    return run_episodes(self.env, lambda s: int(greedy[s]),
                         n_episodes, seed)
 
 

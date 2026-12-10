@@ -127,7 +127,8 @@ def test_make_table_rows_and_intervals():
   data = {"provenance": {"git_commit": "abc", "gymnasium": "1.4.0"},
           "results": [{"env": "taxi", "method": "Value iteration", "episodes": 100,
                        "mean_return": 8.0, "std_return": 2.0, "success_rate": 1.0,
-                       "mean_steps": 13.0}]}
+                       "mean_steps": 13.0, "truncated_rate": 0.0}]}
   table = make_table(data)
   assert "$8.00 \\pm 0.39$" in table          # 1.96 * 2 / sqrt(100) = 0.392
   assert "Taxi & Value iteration" in table
+  assert "& 13.0 & 0.000 \\\\" in table

@@ -10,10 +10,11 @@ import sys
 import gymnasium as gym
 import numpy as np
 
-# Gymnasium 1.3 removed Taxi-v3; Taxi-v4 with its default settings is the same
-# deterministic task.
+# Gymnasium 1.3 removed Taxi-v3; with its default settings,
+# Taxi-v4 is the same deterministic task.
 ENVIRONMENTS = {
-    "frozenlake": lambda: gym.make("FrozenLake-v1", map_name="4x4", is_slippery=True),
+    "frozenlake": lambda: gym.make("FrozenLake-v1", map_name="4x4",
+                                   is_slippery=True),
     "taxi": lambda: gym.make("Taxi-v4"),
 }
 

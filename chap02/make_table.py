@@ -25,7 +25,7 @@ def row(r):
   return (f"{ENV_NAMES[r['env']]} & {r['method']} & "
           f"${r['mean_return']:.2f} \\pm {half:.2f}$ & "
           f"{r['success_rate']:.3f} [{lo:.3f}, {hi:.3f}] & "
-          f"{r['mean_steps']:.1f} \\\\")
+          f"{r['mean_steps']:.1f} & {r['truncated_rate']:.3f} \\\\")
 
 
 def make_table(data):
@@ -35,8 +35,9 @@ def make_table(data):
            " do not edit by hand.",
            f"% git commit {data['provenance']['git_commit']},"
            f" gymnasium {data['provenance']['gymnasium']}",
-           "\\begin{tabular}{llccc}", "\\hline",
-           "Environment & Method & Mean return & Success rate & Mean steps \\\\",
+           "\\begin{tabular}{llcccc}", "\\hline",
+           "Environment & Method & Mean return & Success rate & Mean steps"
+           " & Time limit \\\\",
            "\\hline"]
   for i, r in enumerate(rows):
     if i and r["env"] != rows[i - 1]["env"]:
