@@ -2,6 +2,11 @@
 
 > **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 and 2 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
+## Leanpub edition
+The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
+
+    cd latex && python build_leanpub.py --chapters 1 2 --appendices 1 --out rl_book_free.pdf
+
 ## Dependencies
 - Tensorflow 2.x
 - Tensorflow Probability
