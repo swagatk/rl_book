@@ -1,0 +1,8 @@
+Number of states: 16
+Number of actions: 4
+--- Value iteration
+Value iteration converged after 571 iterations.
+Success rate: 0.755, mean steps: 44.0
+--- Policy iteration
+Policy iteration converged after 7 iterations.
+Success rate: 0.755, mean steps: 44.0

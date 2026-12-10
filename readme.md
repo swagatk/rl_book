@@ -1,22 +1,24 @@
 # Deep Reinforcement Learning with Tensorflow 2.x
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 and 2 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Dependencies
 - Tensorflow 2.x
 - Tensorflow Probability
 - Gymnasium
 
-## Chapter 02: Markov Decision Process
-* Value Iteration algorithm: 
+## Chapter 02: Markov Decision Process (revised)
+Needs only NumPy and Gymnasium 1.3 or later (`pip install "gymnasium>=1.3" numpy pytest`); no GPU. Run the scripts from the `chap02` folder:
 
-    - `./chap02/value_iteration.py`
-
-* Policy Iteration Algorithm:
-
-    - `./chap02/policy_iteration_1.py`
-    - `./chap02/policy_iteration_2.py`
-    - `./chap02/policy_iteration_3.py`
+* Value iteration: `python value_iteration.py --env frozenlake` (or `--env taxi`)
+* Policy iteration:
+    - `policy_iteration_1.py` (deterministic policy)
+    - `policy_iteration_2.py` (stochastic policy)
+    - `policy_iteration_3.py` (vectorised with NumPy)
+* Listings shown in the book: `frozenlake_demo.py`, `taxi_demo.py`
+* Results table: `python run_experiments.py && python make_table.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Tests (from the repository root): `python -m pytest chap02` (add `-m "not slow"` to skip the slow test)
 
 ## Chapter 03: Monte-Carlo Methods
 

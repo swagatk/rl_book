@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "episodes": 1000,
+      "mean_return": 0.012,
+      "std_return": 0.1088852607105296,
+      "mean_steps": 7.745,
+      "success_rate": 0.012,
+      "truncated_rate": 0.0,
+      "env": "frozenlake",
+      "method": "Random policy",
+      "seconds": 0.05
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Value iteration",
+      "seconds": 0.32
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (deterministic)",
+      "seconds": 0.35
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (stochastic)",
+      "seconds": 0.29
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 0.755,
+      "std_return": 0.4300872004605578,
+      "mean_steps": 44.042,
+      "success_rate": 0.755,
+      "truncated_rate": 0.1,
+      "env": "frozenlake",
+      "method": "Policy iteration (vectorised)",
+      "seconds": 0.24
+    },
+    {
+      "episodes": 1000,
+      "mean_return": -775.988,
+      "std_return": 87.40805372504298,
+      "mean_steps": 197.57,
+      "success_rate": 0.037,
+      "truncated_rate": 0.963,
+      "env": "taxi",
+      "method": "Random policy",
+      "seconds": 1.67
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Value iteration",
+      "seconds": 0.16
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (deterministic)",
+      "seconds": 8.4
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (stochastic)",
+      "seconds": 3.96
+    },
+    {
+      "episodes": 1000,
+      "mean_return": 7.871,
+      "std_return": 2.6207554254451138,
+      "mean_steps": 13.129,
+      "success_rate": 1.0,
+      "truncated_rate": 0.0,
+      "env": "taxi",
+      "method": "Policy iteration (vectorised)",
+      "seconds": 5.68
+    }
+  ],
+  "provenance": {
+    "git_commit": "3f4e4c109f61a9eb803f3e13b0053b9c02260008",
+    "git_dirty": false,
+    "python": "3.12.16",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.2.6",
+    "command": "run_experiments.py",
+    "episodes": 1000,
+    "seed": 0,
+    "gamma": 0.99
+  }
+}
