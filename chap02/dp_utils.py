@@ -25,8 +25,8 @@ def make_env(name):
 
 def run_episodes(env, select_action, n_episodes=1000, seed=0):
   """Run n_episodes, each reset with its own seed (seed, seed+1, ...).
-  An episode ends when the environment terminates it (goal reached, or a
-  hole in Frozen Lake) or truncates it at its time limit.
+  An episode ends when the environment terminates it (goal reached,
+  or a hole in Frozen Lake) or truncates it at its time limit.
   Success means it terminated with a positive final reward."""
   returns, steps, successes, truncations = [], [], 0, 0
   for i in range(n_episodes):

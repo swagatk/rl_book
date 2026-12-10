@@ -54,4 +54,12 @@ def test_listings_are_up_to_date():
 def test_listing_lines_fit_the_page():
   for block in listings():
     for line in block.splitlines():
-      assert len(line) <= 76, line
+      assert len(line) <= 70, line
+
+
+def test_colab_notebook_is_up_to_date():
+  sys.path.insert(0, HERE)
+  import json
+  from make_colab import notebook
+  with open(os.path.join(HERE, "chap02_colab.ipynb")) as f:
+    assert json.load(f) == json.loads(json.dumps(notebook())), "run chap02/make_colab.py"

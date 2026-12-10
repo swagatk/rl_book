@@ -35,11 +35,11 @@ class PolicyIterationAgent():
   def evaluate_policy(self, policy):
     value_table = np.zeros(self.num_states)
     while True:
-      prev_value_table = np.copy(value_table)
+      prev_table = np.copy(value_table)
       for state in range(self.num_states):
         action = policy[state]
-        value_table[state] = self.q_value(prev_value_table, state, action)
-      if np.max(np.fabs(prev_value_table - value_table)) < self.threshold:
+        value_table[state] = self.q_value(prev_table, state, action)
+      if np.max(np.fabs(prev_table - value_table)) < self.threshold:
         break
     return value_table
 

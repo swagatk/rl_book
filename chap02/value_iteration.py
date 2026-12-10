@@ -36,12 +36,12 @@ class ValueIterationAgent():
   def value_iteration(self):
     value_table = np.zeros(self.num_states)
     for i in range(self.max_iterations):
-      prev_value_table = np.copy(value_table)
+      prev_table = np.copy(value_table)
       for state in range(self.num_states):
         value_table[state] = max(
-            self.q_value(prev_value_table, state, action)
+            self.q_value(prev_table, state, action)
             for action in range(self.num_actions))
-      if np.max(np.fabs(prev_value_table - value_table)) < self.threshold:
+      if np.max(np.fabs(prev_table - value_table)) < self.threshold:
         print(f"Value iteration converged after {i+1} iterations.")
         break
     return value_table

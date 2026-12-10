@@ -35,13 +35,13 @@ class PolicyIterationAgent2():
   def policy_evaluation(self, policy):
     value_fn = np.zeros(self.num_states)
     while True:
-      prev_value_fn = np.copy(value_fn)
+      prev_fn = np.copy(value_fn)
       for state in range(self.num_states):
         # V(s) = sum_a pi(a|s) Q(s,a)
         value_fn[state] = sum(policy[state, action] *
-                              self.q_value(prev_value_fn, state, action)
+                              self.q_value(prev_fn, state, action)
                               for action in range(self.num_actions))
-      if np.max(np.fabs(prev_value_fn - value_fn)) < self.threshold:
+      if np.max(np.fabs(prev_fn - value_fn)) < self.threshold:
         break
     return value_fn
 
@@ -51,7 +51,8 @@ class PolicyIterationAgent2():
       q_values = np.array([self.q_value(value_fn, state, action)
                            for action in range(self.num_actions)])
       # share the probability equally between all best actions
-      best_actions = np.flatnonzero(np.isclose(q_values, q_values.max()))
+      best = q_values.max()
+      best_actions = np.flatnonzero(np.isclose(q_values, best))
       improved_policy[state, best_actions] = 1.0 / len(best_actions)
     return improved_policy
 
