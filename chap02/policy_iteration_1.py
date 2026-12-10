@@ -1,89 +1,81 @@
 """
-This learn a deterministic policy $\pi(s)$. 
+Policy iteration that learns a deterministic policy a = pi(s).
+
+Usage:
+  python policy_iteration_1.py --env frozenlake
+  python policy_iteration_1.py --env taxi --out results/taxi_pi.json
 """
-import gymnasium as gym
+import argparse
+
 import numpy as np
 
+from dp_utils import make_env, run_episodes, save_results
+
+
 class PolicyIterationAgent():
-  def __init__(self, env, gamma=0.99, max_iterations=10000, threshold=1e-10):
+  def __init__(self, env, gamma=0.99, threshold=1e-10, max_iterations=10000):
     self.env = env
-    self.num_states = self.env.observation_space.n
-    self.num_actions = self.env.action_space.n
+    self.P = env.unwrapped.P        # P[s][a] = [(prob, next_state, reward, done), ...]
+    self.num_states = env.observation_space.n
+    self.num_actions = env.action_space.n
     self.gamma = gamma
-    self.max_iterations = max_iterations
     self.threshold = threshold
+    self.max_iterations = max_iterations
+
+  def q_value(self, value_table, state, action):
+    # Bellman backup; a terminal transition has no future value
+    return np.sum([trans_prob *
+                   (reward + self.gamma * value_table[next_state] * (not done))
+                   for trans_prob, next_state, reward, done in self.P[state][action]])
 
   def evaluate_policy(self, policy):
     value_table = np.zeros(self.num_states)
-    i = 0
     while True:
-      i += 1
-      updated_value_table = np.copy(value_table)
+      prev_value_table = np.copy(value_table)
       for state in range(self.num_states):
-        action = policy[state]
-        value_table[state] = np.sum(
-            [trans_prob * (reward + self.gamma * updated_value_table[next_state])\
-                for trans_prob, next_state, reward, _ in env.P[state][action]]
-            )
-      if (np.sum(np.fabs(updated_value_table - value_table)) < self.threshold):
-        print(f'Value converges in {i} iterations.')
+        value_table[state] = self.q_value(prev_value_table, state, policy[state])
+      if np.max(np.fabs(prev_value_table - value_table)) < self.threshold:
         break
     return value_table
 
   def improve_policy(self, value_table):
-    policy = np.zeros(self.num_states)
+    policy = np.zeros(self.num_states, dtype=int)
     for state in range(self.num_states):
-      Q_table = np.zeros(self.num_actions)
-      for action in range(self.num_actions):
-        Q_table[action] = np.sum(
-          [trans_prob * (reward + self.gamma * value_table[next_state]) \
-            for trans_prob, next_state, reward, _ in self.env.P[state][action]]
-          )
-      policy[state] = np.argmax(Q_table)
+      q_values = [self.q_value(value_table, state, action)
+                  for action in range(self.num_actions)]
+      policy[state] = np.argmax(q_values)
     return policy
 
   def policy_iteration(self):
-    current_policy = np.zeros(self.num_states)  # action for each state
+    policy = np.zeros(self.num_states, dtype=int)   # start: action 0 everywhere
     for i in range(self.max_iterations):
-      new_value_function = self.evaluate_policy(current_policy)
-      new_policy = self.improve_policy(new_value_function)
-      if (np.all(current_policy == new_policy)):
-        print('Policy iteration converged at step %d.' %(i+1))
-        current_policy = new_policy
+      value_table = self.evaluate_policy(policy)
+      new_policy = self.improve_policy(value_table)
+      if np.all(policy == new_policy):
+        print(f"Policy iteration converged after {i+1} iterations.")
         break
-      current_policy = new_policy
-    return new_policy
+      policy = new_policy
+    return policy
 
-  def train_and_validate(self, max_episodes=10):
-    # compute optimal policy
+  def train_and_validate(self, n_episodes=1000, seed=0):
     optimal_policy = self.policy_iteration()
-    ep_rewards, ep_steps = [], []
-    done = False
-    for i in range(max_episodes):
-      rewards = 0
-      done = False
-      state = self.env.reset()[0]
-      step = 0
-      while not done:
-        step += 1
-        action = optimal_policy[state]
-        next_state, reward, done, _, _ = self.env.step(int(action))
-        rewards += reward
-        state = next_state
-      ep_rewards.append(rewards)
-      ep_steps.append(step)
-    return np.mean(ep_rewards), np.mean(ep_steps)
+    return run_episodes(self.env, lambda s: int(optimal_policy[s]),
+                        n_episodes, seed)
 
-  def __del__(self):    # destructor
-    self.env.close()
 
 if __name__ == '__main__':
-  #env = gym.make('FrozenLake-v1', map_name="4x4", is_slippery=True, render_mode="rgb_array")
-  env = gym.make('Taxi-v3')
-  state = env.reset()
-  print('state:', state)
-  print("Observation space dimension: ", env.observation_space.n)
-  print("Action space dimension:", env.action_space.n)
+  parser = argparse.ArgumentParser()
+  parser.add_argument("--env", choices=["frozenlake", "taxi"], default="frozenlake")
+  parser.add_argument("--episodes", type=int, default=1000)
+  parser.add_argument("--seed", type=int, default=0)
+  parser.add_argument("--out", default=None, help="JSON file for the results")
+  args = parser.parse_args()
+  env = make_env(args.env)
   agent = PolicyIterationAgent(env)
-  mean_rewards, mean_steps = agent.train_and_validate()
-  print(f'mean episodic reward: {mean_rewards}, average steps per episode: {mean_steps}')
+  results = agent.train_and_validate(args.episodes, args.seed)
+  print(f"Mean return: {results['mean_return']:.3f}, "
+        f"success rate: {results['success_rate']:.3f}, "
+        f"mean steps: {results['mean_steps']:.1f} "
+        f"({results['episodes']} episodes)")
+  save_results(args.out, results, algorithm="policy_iteration_deterministic", **vars(args))
+  env.close()
