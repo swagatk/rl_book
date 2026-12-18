@@ -276,10 +276,10 @@ env.close()
 
 Taxi is harder: it has 500 states instead of 16, and an episode needs
 about a dozen correct actions in a row. Listing~\ref{lst:taxi_qlearn}
-trains both agents for 20\,000 episodes. The Q-learning policy
-achieves a mean return of 7.871, exactly the return of the optimal
-policy found by value iteration in Chapter~\ref{chap:mdp} on the same
-1000 episodes. The SARSA policy also delivers the passenger every time,
+trains both agents for 20\,000 episodes. In this run, the Q-learning
+policy achieves a mean return of 7.871, exactly the return of the
+optimal policy found by value iteration in Chapter~\ref{chap:mdp} on
+the same 1000 episodes. The SARSA policy also delivers the passenger every time,
 but takes slightly longer routes on average.
 
 \begin{listing}
@@ -335,8 +335,8 @@ policy.
     training seeds each, on Frozen Lake (not slippery) and Taxi;
     ``Episodes'' is the number of training episodes. Each policy was
     evaluated over 1000 episodes (seeds 0 to 999). Mean return and
-    success rate are averaged over the seeds, with 95\% $t$ intervals;
-    the last column counts the seeds whose policy succeeded in every
+    success rate are averaged over the seeds, with the lowest and the
+    highest seed in brackets; the last column counts the seeds whose policy succeeded in every
     evaluation episode. The
     value iteration row is the optimal policy from
     Table~\ref{tab:dp_results}, evaluated on the same episodes.}
@@ -414,7 +414,7 @@ the end of an episode and can be applied to continuing tasks. We
 studied two TD control algorithms: Q-learning, which learns the optimal
 action values off-policy, and SARSA, which learns the values of the
 policy it follows. Both solved the deterministic Frozen Lake and Taxi
-problems, Q-learning reaching the same return as value iteration on
-Taxi. Tabular methods need a table entry for every state-action pair;
+problems; on Taxi, Q-learning reached the same return as value
+iteration with nine of ten training seeds. Tabular methods need a table entry for every state-action pair;
 the next chapter replaces the table with a neural network, which makes
 much larger problems tractable.

@@ -203,8 +203,12 @@ The reward is given at the end of the game:
   \item $-1$ if the player loses;
   \item $0$ for a draw.
 \end{itemize}
-With the default settings used here, a \emph{natural} (an ace and a
-ten-valued card as the first two cards) earns no extra reward. All
+We use the plain rules, in which a \emph{natural} (an ace and a
+ten-valued card as the first two cards) counts like any other 21: it
+earns no extra reward, and it draws against a dealer's 21. Gymnasium's
+registered default (\texttt{sab=True}) follows a variant in which a
+natural also beats a dealer's 21 of three or more cards, so we pass
+\texttt{natural=False, sab=False} explicitly. All
 intermediate rewards are zero, and we use $\gamma = 1$, so the return
 of every step is the final reward.
 
@@ -319,7 +323,7 @@ occur rarely, such as a sum of 13 with a usable ace against a dealer's
 2, are visited only a few hundred times and their estimates are less
 accurate: the output shows how many times each state was visited.
 Over the 200 states with sums from 12 to 21, the root mean
-square error is 0.029 and the largest error 0.106.
+square error is 0.025 and the largest error 0.106.
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
@@ -542,9 +546,9 @@ in most states. Without a usable ace, the optimal policy hits on 16 or
 less when the dealer shows a 7 or more, or an ace, and sticks on 12 or
 more against a dealer's 4, 5 or 6, when the dealer is likely to go
 bust. With a usable ace, it hits on 17 or less, and on 18 against a 9,
-a 10 or an ace. The learned policy differs from the optimal one in 15
-of the 280 states. Most of them are rare: a sum of 4 needs two 2s, a
-sum of 6 a 2 and a 4 or two 3s, and 8 of the 15 states have a usable
+a 10 or an ace. The learned policy differs from the optimal one in 17
+of the 280 states. Most of them are rare: five are sums of 4 to 6,
+which need two cards from 2 to 4, and 9 of the 17 states have a usable
 ace. Such states are visited too seldom, especially once
 $\epsilon$ is small, for their action values to settle.
 
@@ -566,7 +570,7 @@ $\epsilon$ is small, for their action values to settle.
 Table~\ref{tab:mc_results} repeats the training with five seeds and
 gives the exact expected return of each learned policy. Blackjack
 favours the dealer: even the optimal policy loses about 0.047 per game
-on average. The learned policies lose 0.053 on average, much less than
+on average. The learned policies lose 0.051 on average, much less than
 the sample policy of Section~\ref{sec:mc_pred} or a random policy.
 
 \begin{table}[htbp]

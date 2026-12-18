@@ -1,5 +1,5 @@
 States visited: 280
 Final epsilon: 0.0100
-Expected return, learned policy: -0.0507
+Expected return, learned policy: -0.0505
 Expected return, optimal policy: -0.0466
-States where the two policies differ: 15
+States where the two policies differ: 17
