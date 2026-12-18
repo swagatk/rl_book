@@ -1,68 +1,63 @@
-import numpy as np
-from mpl_toolkits.mplot3d import Axes3D
+"""
+Plot a Blackjack value function as two surfaces and a policy as two
+grids (with and without a usable ace), for player sums 12 to 21.
+States below 12 are left out: there, hitting can never bust.
+"""
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from mpl_toolkits.axes_grid1 import make_axes_locatable
+import numpy as np
 
-def plot_blackjack_values(V):
-  def get_Z(x, y, usable_ace):
-    if (x,y,usable_ace) in V:
-        return V[x,y,usable_ace]
-    else:
-        return 0
+SUMS = np.arange(12, 22)
+DEALER = np.arange(1, 11)
 
-  def get_figure(usable_ace, ax):
-    x_range = np.arange(11, 22)
-    y_range = np.arange(1, 11)
-    X, Y = np.meshgrid(x_range, y_range)
-    Z = np.array([get_Z(x,y,usable_ace) \
-                  for x,y in zip(np.ravel(X), np.ravel(Y))]).reshape(X.shape)
-    surf = ax.plot_surface(X, Y, Z, rstride=1, \
-                  cstride=1, cmap=plt.cm.coolwarm, vmin=-1.0, vmax=1.0)
-    ax.set_xlabel('Player\'s Current Sum')
-    ax.set_ylabel('Dealer\'s Showing Card')
-    ax.set_zlabel('State Value')
+
+def plot_blackjack_values(V, filename, zlabel="State value"):
+  fig = plt.figure(figsize=(12, 5))
+  for i, usable_ace in enumerate([1, 0]):
+    ax = fig.add_subplot(1, 2, i + 1, projection="3d")
+    X, Y = np.meshgrid(SUMS, DEALER)
+    Z = np.array([[V.get((x, y, usable_ace), np.nan) for x in SUMS]
+                  for y in DEALER])
+    ax.plot_surface(X, Y, Z, rstride=1, cstride=1, cmap=plt.cm.coolwarm,
+                    vmin=-1.0, vmax=1.0)
+    ax.set_title("Usable ace" if usable_ace else "No usable ace")
+    ax.set_xlabel("Player's sum")
+    ax.set_ylabel("Dealer's showing card")
+    ax.set_zlabel(zlabel)
+    ax.set_zlim(-1, 1)
     ax.view_init(ax.elev, -120)
+  fig.savefig(filename, dpi=150, bbox_inches="tight")
+  plt.close(fig)
 
-  fig = plt.figure(figsize=(20, 20))
-  ax = fig.add_subplot(121, projection='3d')
-  ax.set_title('Usable Ace')
-  get_figure(True, ax)
-  ax = fig.add_subplot(122, projection='3d')
-  ax.set_title('No Usable Ace')
-  get_figure(False, ax)
-  plt.show()
 
-def plot_blackjack_policy(policy):
-
-  def get_Z(x, y, usable_ace):
-    if (x,y,usable_ace) in policy:
-      return policy[x,y,usable_ace]
-    else:
-      return 1
-
-  def get_figure(usable_ace, ax):
-    x_range = np.arange(11, 22)
-    y_range = np.arange(10, 0, -1)
-    X, Y = np.meshgrid(x_range, y_range)
-    Z = np.array([[get_Z(x,y,usable_ace) for x in x_range] for y in y_range])
-    surf = ax.imshow(Z, cmap=plt.get_cmap('Pastel2', 2), \
-                     vmin=0, vmax=1, extent=[10.5, 21.5, 0.5, 10.5])
-    plt.xticks(x_range)
-    plt.yticks(y_range)
-    plt.gca().invert_yaxis()
-    ax.set_xlabel('Player\'s Current Sum')
-    ax.set_ylabel('Dealer\'s Showing Card')
-    ax.grid(color='w', linestyle='-', linewidth=1)
-    divider = make_axes_locatable(ax)
-    cax = divider.append_axes("right", size="5%", pad=0.1)
-    cbar = plt.colorbar(surf, ticks=[0,1], cax=cax)
-    cbar.ax.set_yticklabels(['0 (STICK)','1 (HIT)'])
-
-  fig = plt.figure(figsize=(15, 15))
-  ax = fig.add_subplot(121)
-  ax.set_title('Usable Ace')
-  get_figure(True, ax)
-  ax = fig.add_subplot(122)
-  ax.set_title('No Usable Ace')
-  get_figure(False, ax)
-  plt.show()
+def plot_blackjack_policy(policies, titles, filename):
+  """policies: list of dicts state -> action (0 stick, 1 hit);
+  one row of two grids (usable ace, no usable ace) per policy."""
+  cmap = matplotlib.colors.ListedColormap(["#c6dbef", "#fdae6b"])
+  fig, axes = plt.subplots(len(policies), 2,
+                           figsize=(10, 4.2 * len(policies)),
+                           squeeze=False)
+  for row, (policy, title) in enumerate(zip(policies, titles)):
+    for col, usable_ace in enumerate([1, 0]):
+      ax = axes[row, col]
+      Z = np.array([[policy.get((x, y, usable_ace), -1) for x in SUMS]
+                    for y in DEALER], dtype=float)
+      Z = np.ma.masked_less(Z, 0)                # unvisited states: blank
+      ax.imshow(Z, cmap=cmap, vmin=0, vmax=1, origin="lower",
+                extent=[11.5, 21.5, 0.5, 10.5])
+      for y in DEALER:
+        for x in SUMS:
+          a = policy.get((x, y, usable_ace))
+          if a is not None:
+            ax.text(x, y, "H" if a else "S", ha="center", va="center",
+                    fontsize=8)
+      ax.set_xticks(SUMS)
+      ax.set_yticks(DEALER)
+      ax.set_xlabel("Player's sum")
+      ax.set_ylabel("Dealer's showing card")
+      ace = "usable ace" if usable_ace else "no usable ace"
+      ax.set_title(f"{title}, {ace}")
+  fig.tight_layout()
+  fig.savefig(filename, dpi=150, bbox_inches="tight")
+  plt.close(fig)
