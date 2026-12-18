@@ -87,3 +87,15 @@ def test_q_learning_matches_value_iteration_on_taxi():
   agent.train(20_000)
   ql = run_episodes(env, agent.greedy, 200, 0)
   assert ql["mean_return"] == pytest.approx(vi["mean_return"])
+
+
+def test_table_reports_mean_and_range_over_seeds():
+  sys.path.insert(0, HERE)
+  from make_table import make_table
+  runs = [{"env": e, "method": m, "mean_return": r, "success_rate": r}
+          for e in ["frozenlake", "taxi"] for m in ["Q-learning", "SARSA"]
+          for r in [1.0, 0.0, 1.0]]
+  data = {"runs": runs, "provenance": {"git_commit": "x", "gymnasium": "y",
+                                       "episodes": {"frozenlake": 10, "taxi": 20}}}
+  table = make_table(data)
+  assert "0.667 [0.000, 1.000]" in table and "2 of 3" in table

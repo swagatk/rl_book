@@ -480,9 +480,9 @@ class MCControlAgent:
     self.n_actions = env.action_space.n
     self.alpha, self.gamma = alpha, gamma
     self.epsilon, self.eps_min, self.decay = epsilon, eps_min, decay
-    self.seed = seed
     self.rng = np.random.default_rng(seed)
     self.Q = defaultdict(lambda: np.zeros(self.n_actions))
+    env.reset(seed=seed)          # seed the environment once
 
   def epsilon_greedy(self, state, rng):
     if rng.random() < self.epsilon:              # explore
@@ -499,9 +499,9 @@ class MCControlAgent:
         self.Q[s][a] += self.alpha * (G - self.Q[s][a])
 
   def train(self, n_episodes=500_000):
-    for i in range(n_episodes):
+    for _ in range(n_episodes):
       episode = generate_episode(self.env, self.epsilon_greedy,
-                                 self.rng, seed=self.seed + i)
+                                 self.rng)
       self.update_Q(episode)
       self.epsilon = max(self.epsilon * self.decay, self.eps_min)
 

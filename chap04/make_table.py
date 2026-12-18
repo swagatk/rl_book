@@ -1,28 +1,19 @@
 """
 Write the Chapter 4 results table (LaTeX) from results/td_results.json,
 with the value-iteration row for Taxi taken from Chapter 2's results
-(the same 1000 evaluation episodes). Means are over training seeds,
-with 95% t intervals.
+(the same 1000 evaluation episodes). Each cell gives the mean over the
+training seeds and, in brackets, the lowest and highest seed. (Success
+is often all or nothing per seed, so a t interval would be misleading.)
 
 Usage (from this folder):  python make_table.py
 """
 import json
-import math
 import os
 
 import numpy as np
 
-T95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571, 7: 2.447,
-       8: 2.365, 9: 2.306, 10: 2.262}   # two-sided t quantiles, df = n-1
 ENV_NAMES = {"frozenlake": "Frozen Lake", "taxi": "Taxi"}
 CHAP02 = os.path.join("..", "chap02", "results", "dp_results.json")
-
-
-def mean_ci(x):
-  x = np.asarray(x, dtype=float)
-  if np.all(x == x[0]):
-    return x[0], 0.0
-  return x.mean(), T95[len(x)] * x.std(ddof=1) / math.sqrt(len(x))
 
 
 def make_table(data, chap02=None):
@@ -40,17 +31,18 @@ def make_table(data, chap02=None):
       lines.append("\\hline")
     for method in ["Q-learning", "SARSA"]:
       rs = [r for r in runs if r["env"] == env and r["method"] == method]
-      m, h = mean_ci([r["mean_return"] for r in rs])
-      sm, sh = mean_ci([r["success_rate"] for r in rs])
-      full = sum(r["success_rate"] == 1.0 for r in rs)
+      ret = [r["mean_return"] for r in rs]
+      suc = [r["success_rate"] for r in rs]
+      full = sum(s == 1.0 for s in suc)
       lines.append(f"{ENV_NAMES[env]} & {method} & {episodes[env]} &"
-                   f" ${m:.3f} \\pm {h:.3f}$ & ${sm:.3f} \\pm {sh:.3f}$ &"
+                   f" {np.mean(ret):.3f} [{min(ret):.3f}, {max(ret):.3f}] &"
+                   f" {np.mean(suc):.3f} [{min(suc):.3f}, {max(suc):.3f}] &"
                    f" {full} of {len(rs)} \\\\")
     if env == "taxi" and chap02:
       vi = next(r for r in chap02["results"]
                 if r["env"] == "taxi" and r["method"] == "Value iteration")
       lines.append(f"Taxi & Value iteration (Ch.~\\ref{{chap:mdp}}) & -- &"
-                   f" ${vi['mean_return']:.3f}$ & ${vi['success_rate']:.3f}$ & -- \\\\")
+                   f" {vi['mean_return']:.3f} & {vi['success_rate']:.3f} & -- \\\\")
   lines += ["\\hline", "\\end{tabular}"]
   return "\n".join(lines) + "\n"
 
@@ -62,6 +54,8 @@ if __name__ == "__main__":
   if os.path.exists(CHAP02):         # value iteration row from Chapter 2
     with open(CHAP02) as f:
       chap02 = json.load(f)
+  else:
+    print("WARNING:", CHAP02, "not found; the value-iteration row is left out")
   out = "../latex/tables/chap04_td.tex"
   with open(out, "w") as f:
     f.write(make_table(data, chap02))

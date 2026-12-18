@@ -12,8 +12,10 @@ import numpy as np
 
 
 def make_env():
-  # natural=False, sab=False are the defaults: a natural 21 wins +1
-  return gym.make("Blackjack-v1")
+  # Gymnasium registers Blackjack-v1 with sab=True, under which a
+  # natural also beats a dealer's 21 of three or more cards. We use the
+  # plain rules: every win pays +1, and equal sums are a draw.
+  return gym.make("Blackjack-v1", natural=False, sab=False)
 
 
 def generate_episode(env, policy, rng, seed=None):

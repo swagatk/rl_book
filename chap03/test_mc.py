@@ -69,17 +69,30 @@ def test_exact_dp_is_self_consistent():
     assert all(Vo[s] <= V[s] + 1e-12 for s in V)
 
 
+def test_environment_uses_the_plain_rules():
+  # Gymnasium's registered default is sab=True; blackjack_exact assumes
+  # sab=False: a natural against a dealer's three-card 21 is a draw
+  env = make_env()
+  assert env.unwrapped.sab is False and env.unwrapped.natural is False
+  env.reset(seed=0)
+  env.unwrapped.player, env.unwrapped.dealer = [1, 10], [10, 5, 6]
+  assert env.step(0)[1] == 0.0
+
+
 @pytest.mark.slow
-@pytest.mark.parametrize("name,probs", [("stick", lambda s: (1.0, 0.0)),
-                                        ("sample", sample_policy_probs)])
-def test_exact_values_match_simulation(name, probs):
-  """The DP model of the rules agrees with Gymnasium's Blackjack-v1."""
-  env, rng, n = make_env(), np.random.default_rng(0), 200_000
+@pytest.mark.parametrize("name,probs,n", [
+    ("stick", lambda s: (1.0, 0.0), 2_000_000),
+    ("sample", sample_policy_probs, 200_000)])
+def test_exact_values_match_simulation(name, probs, n):
+  """The DP model of the rules agrees with Gymnasium's Blackjack-v1.
+  With 2M episodes, 3.5 standard errors is about 0.0023, small enough
+  to detect the sab=True rule (about +0.0034 for always-stick)."""
+  env, rng = make_env(), np.random.default_rng(0)
   policy = lambda s, r: 0 if r.random() < probs(s)[0] else 1
   G = [sum(x[2] for x in generate_episode(env, policy, rng, seed=i))
        for i in range(n)]
   exact = bj.evaluate(probs)[2]
-  assert abs(np.mean(G) - exact) < 4 * np.std(G) / np.sqrt(n)
+  assert abs(np.mean(G) - exact) < 3.5 * np.std(G) / np.sqrt(n)
 
 
 @pytest.mark.slow
@@ -117,3 +130,15 @@ def test_control_is_reproducible():
   a.train(2000)
   b.train(2000)
   assert a.greedy_policy() == b.greedy_policy()
+
+
+def test_control_seeds_see_different_deals():
+  # regression: seeds k and k+1 used to replay the same deals,
+  # shifted by one episode
+  hands = []
+  for seed in [0, 1]:
+    agent = MCControlAgent(make_env(), seed=seed)
+    env = agent.env
+    hands.append([env.reset()[0] for _ in range(50)])
+  assert hands[0] != hands[1]
+  assert hands[0][1:] != hands[1][:-1]

@@ -3,7 +3,8 @@ Exact values for Gymnasium's Blackjack-v1 (default rules), computed by
 dynamic programming as in Chapter 2. The rules are known, so the model
 is known: cards are drawn with replacement from
 1, 2, ..., 9, 10, 10, 10, 10 (an infinite deck), the dealer draws until
-the hand is worth 17 or more, and a natural 21 earns no bonus.
+the hand is worth 17 or more, and a natural 21 is treated like any
+other 21 (natural=False, sab=False, as in mc_utils.make_env).
 The Monte Carlo methods of Chapter 3 never use this model; these values
 are only used to check them.
 

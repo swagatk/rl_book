@@ -35,7 +35,9 @@ def main(out="results/td_results.json"):
         train_returns = agent.train(n_episodes)
         res = run_episodes(env, agent.greedy, EVAL_EPISODES, EVAL_SEED)
         res.update(env=env_name, method=method, seed=seed,
-                   train_returns=train_returns,
+                   train_returns=[int(r) for r in train_returns],
+                   q_start_frozenlake=(agent.Q[0].tolist()
+                                       if env_name == "frozenlake" else None),
                    seconds=round(time.perf_counter() - start, 2))
         print(env_name, method, seed, res["mean_return"], res["success_rate"])
         runs.append(res)
