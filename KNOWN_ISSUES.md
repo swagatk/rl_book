@@ -47,7 +47,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 ### Format and repository issues
 
 - **Listings are hand-copied, not included from the scripts.** They are pasted into `.tex` rather than `\inputpygments`'d from `chapNN/*.py`, so they have drifted from the scripts. For example, the Taxi listing (ch. 4) passes `is_slippery=False`, which no script does. Listings also refer to names that exist in neither place (`REINFORCEAgent2`, `val_step`, `agent.save_weights`).
-- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc`. Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` and `chap11/*.mp4`.
+- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc` (**removed**). Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` and `chap11/*.mp4`.
 - **`main.log` is stale.** It is dated 30 Jul, but `chap12.tex` was edited on 31 Jul. The log shows no undefined references, but it does not reflect the current source.
 - **Stray, unrelated files** (the Chrome-killing script and the two mouse-mover scripts have been removed **(fixed)**):
   - `chap05/mouse_wiggler.py` and `utils/mouse_wiggle.py` (pyautogui mouse movers);
@@ -109,7 +109,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
    - **ch. 6** REINFORCE on `CartPole-v0`: "score: 1184.00, avg100score: 1374.06".
    - **ch. 7** naive AC on `CartPole-v1` (limit 500): "Best score:863.0".
    - **ch. 2** Taxi random policy: "Mean episodic steps: 2428.1" (limit 200). **(fixed: ch. 2 now counts truncation)**
-   - **ch. 4** SARSA on Taxi: "avg reward −1849".
+   - **ch. 4** SARSA on Taxi: "avg reward −1849". **(fixed: ch. 4 now counts truncation)**
 
    The "solved" claims built on these numbers need re-running after the fix. Chapters 8–12 handle `truncated` correctly.
 2. **[Breaks] Indentation was lost when listings were pasted.** The following are flattened to one indent level, or mix tabs and spaces: ch. 5 `SumTree`, `STBuffer`, `DQNPERAgent`, the MountainCar `train()` and the CartPole main block; ch. 7 `Actor`; ch. 11 `main()`.
@@ -155,20 +155,23 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Results] The text says "solve the problem at least 8 times out of 10 … 80%", but the printed policy-iteration result is 1.0.
 - The chapter was also brought up to date for Gymnasium 1.3+ (`Taxi-v4`, `env.unwrapped.P`). The Bellman backups now stop at terminal transitions, and evaluation counts time-limit truncation. Every listing is now an excerpt of a script in `chap02/` (`update_listings.py`; tests in `test_book_listings.py`). The printed outputs and Table `tab:dp_results` are generated from 1000 seeded episodes per method, with confidence intervals (`run_experiments.py`, `make_table.py`; provenance in `chap02/results/dp_results.json`).
 
-**Chapter 3**
-- [Wrong] **The return is computed incorrectly** everywhere. Code: `G += gamma**i * reward` while iterating backwards, and `returns += r * gamma**t`. This discounts by the absolute time index instead of $G\leftarrow r+\gamma G$. Eq. `mcup1` conflates episode index and discount power. It is also in `chap03/mc_prediction.py:68,84` and `mc_control.py:52`.
-- [Wrong] **Epsilon never decays** in MC control: `self.epsilon = max(epsilon*decay, …)` writes to an attribute, but the local `epsilon` passed to `generate_episode` stays 1.0. The learned policy, and Fig. `mcc_vp`, therefore come from a purely random behaviour policy. This also affects `chap03/mc_control.py:69`.
-- [Wrong] `Q[state, :]` on a `defaultdict` keyed by tuples. `ep_decay` is unused. `__delete__` is not a destructor (it should be `__del__`). `gym` is not imported in the MC control listing.
-- [Wrong] The text says first-visit MC "can be biased" and every-visit "is less biased". It is the other way round: first-visit is unbiased; every-visit is biased but consistent.
-- [Wrong] The "alternative" first-visit listing `lst:fvmc_2` matches on state only, and updates on every occurrence, so it is not first-visit.
-- [Wrong] Algorithm `fvmcc` loops `t ← 0 to num_episodes`; it should loop to $T-1$. The circle test $x^2+y^2\le r$ should use $r^2$.
-- [Breaks] `update_Q_first_visit` is dedented out of the class (line 374). `plot_blackjack_policy` has a 1-space indent (line 474). `sys` is not imported. `generate_episode` uses the global `env`. The output tuple label `info` is actually `truncated`.
+**Chapter 3** (revised on 2026-12-18; all items below are fixed)
+- **(fixed)** [Wrong] **The return is computed incorrectly** everywhere. Code: `G += gamma**i * reward` while iterating backwards, and `returns += r * gamma**t`. This discounts by the absolute time index instead of $G\leftarrow r+\gamma G$. Eq. `mcup1` conflates episode index and discount power. It is also in `chap03/mc_prediction.py:68,84` and `mc_control.py:52`.
+- **(fixed)** [Wrong] **Epsilon never decays** in MC control: `self.epsilon = max(epsilon*decay, …)` writes to an attribute, but the local `epsilon` passed to `generate_episode` stays 1.0. The learned policy, and Fig. `mcc_vp`, therefore come from a purely random behaviour policy. This also affects `chap03/mc_control.py:69`.
+- **(fixed)** [Wrong] `Q[state, :]` on a `defaultdict` keyed by tuples. `ep_decay` is unused. `__delete__` is not a destructor (it should be `__del__`). `gym` is not imported in the MC control listing.
+- **(fixed)** [Wrong] The text says first-visit MC "can be biased" and every-visit "is less biased". It is the other way round: first-visit is unbiased; every-visit is biased but consistent. The text now follows Sutton & Barto (2018, Section 5.1): first-visit averages are unbiased, and both converge.
+- **(fixed)** [Wrong] The "alternative" first-visit listing `lst:fvmc_2` matches on state only, and updates on every occurrence, so it is not first-visit.
+- **(fixed)** [Wrong] Algorithm `fvmcc` loops `t ← 0 to num_episodes`; it should loop to $T-1$. The circle test $x^2+y^2\le r$ should use $r^2$.
+- **(fixed)** [Breaks] `update_Q_first_visit` is dedented out of the class (line 374). `plot_blackjack_policy` has a 1-space indent (line 474). `sys` is not imported. `generate_episode` uses the global `env`. The output tuple label `info` is actually `truncated`.
 
-**Chapter 4**
-- [Breaks] `gym.make('Taxi-v3', is_slippery=False)` raises `TypeError`: Taxi has no such argument. The listing caption for Taxi says "Frozen Lake".
-- [Wrong] The ε-greedy policy only exploits when `max(Q[s]) > 0`. In Taxi, which has negative rewards, it keeps acting **randomly even at ε = 0** in validation. This is also in `chap04/qlearn.py:32` and `sarsa.py:32`. Together with ignored truncation, it probably explains SARSA's "Test: −409.2".
-- [Wrong] The comparison section claims Q-learning "implicitly encourages exploration" and that SARSA "offers better guarantees of convergence". The exploration claim is incorrect; the convergence claim needs qualifying.
-- [Minor] Printed "Test:Average…" does not match the code's print string.
+- The chapter now uses `Blackjack-v1` with its default rules, described correctly (infinite deck, dealer draws to 17, no bonus for a natural). Every listing is an excerpt of a script in `chap03/` (`update_listings.py`; tests in `test_listings.py`). `blackjack_exact.py` computes exact values from the rules by dynamic programming; it is used only to check Monte Carlo prediction and to evaluate the learned policies exactly. Monte Carlo control is run with five seeds (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap03/results/mc_results.json`). `mc_control_2.py`, a duplicate of `mc_control.py` with the same bugs, was removed.
+
+**Chapter 4** (revised on 2026-12-18; all items below are fixed)
+- **(fixed)** [Breaks] `gym.make('Taxi-v3', is_slippery=False)` raises `TypeError`: Taxi has no such argument. The listing caption for Taxi says "Frozen Lake".
+- **(fixed)** [Wrong] The ε-greedy policy only exploits when `max(Q[s]) > 0`. In Taxi, which has negative rewards, it keeps acting **randomly even at ε = 0** in validation. This is also in `chap04/qlearn.py:32` and `sarsa.py:32`. Together with ignored truncation, it probably explains SARSA's "Test: −409.2".
+- **(fixed)** [Wrong] The comparison section claims Q-learning "implicitly encourages exploration" and that SARSA "offers better guarantees of convergence". The exploration claim is incorrect; the convergence claim needs qualifying.
+- **(fixed)** [Minor] Printed "Test:Average…" does not match the code's print string.
+- No bootstrap after termination, but bootstrap after truncation; Taxi-v4; random tie-breaking. SARSA's results now come from the corrected code: on Taxi both algorithms deliver the passenger in every evaluation episode, and Q-learning matches value iteration's return. Both are trained with ten seeds and evaluated on the same 1000 seeded episodes as Chapter 2 (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap04/results/td_results.json`). Every listing is an excerpt of a script in `chap04/`.
 
 **Chapter 5**
 - [Breaks] 7 of 15 listings fail to parse:

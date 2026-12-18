@@ -1,0 +1,6 @@
+--- QLearningAgent
+Mean return, last 100 training episodes: 0.47
+Greedy policy: success rate 1.000, mean steps 6.0
+--- SarsaAgent
+Mean return, last 100 training episodes: 0.53
+Greedy policy: success rate 1.000, mean steps 6.0

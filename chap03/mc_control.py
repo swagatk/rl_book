@@ -25,7 +25,7 @@ class MCControlAgent:
   def epsilon_greedy(self, state, rng):
     if rng.random() < self.epsilon:              # explore
       return int(rng.integers(self.n_actions))
-    q = self.Q[state]                            # exploit, random tie-break
+    q = self.Q[state]   # exploit; break ties at random
     return int(rng.choice(np.flatnonzero(q == q.max())))
 
   def update_Q(self, episode):
@@ -59,8 +59,8 @@ if __name__ == "__main__":
   # check against the exact solution (uses the rules, not experience)
   best = optimal_policy()
   hit = lambda s: (0.0, 1.0) if policy.get(s, 0) else (1.0, 0.0)
-  print(f"Expected return of the learned policy: {evaluate(hit)[2]:.4f}")
-  print(f"Expected return of the optimal policy: {evaluate(None)[2]:.4f}")
+  print(f"Expected return, learned policy: {evaluate(hit)[2]:.4f}")
+  print(f"Expected return, optimal policy: {evaluate(None)[2]:.4f}")
   print("States where the two policies differ:",
         sum(policy.get(s, 0) != a for s, a in best.items()))
   env.close()

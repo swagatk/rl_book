@@ -34,17 +34,16 @@ def make_table(data):
            f"% git commit {data['provenance']['git_commit']},"
            f" gymnasium {data['provenance']['gymnasium']}",
            "\\begin{tabular}{lcc}", "\\hline",
-           "Policy & Expected return per game & States where the action"
-           " differs from optimal \\\\", "\\hline"]
+           "Policy & Expected return & States unlike optimal \\\\", "\\hline"]
   for name, short in [("Random policy", "Random"),
                       ("Always stick", "Always stick"),
                       ("Sample policy (Section MC prediction)",
-                       "Sample policy of Section~\\ref{sec:mc_pred}")]:
+                       "Sample policy (Section~\\ref{sec:mc_pred})")]:
     lines.append(f"{short} & ${b[name]:.4f}$ & -- \\\\")
-  lines.append(f"Monte Carlo control ({n} seeds) & ${m:.4f} \\pm {h:.4f}$"
-               f" [{min(ret):.4f}, {max(ret):.4f}] & {dm:.1f} [{min(diff)}, {max(diff)}]"
-               f" of {b['states']} \\\\")
-  lines.append(f"Optimal policy (dynamic programming) &"
+  lines.append(f"MC control ({n} seeds) & ${m:.4f} \\pm {h:.4f}$"
+               f" $[{min(ret):.4f}, {max(ret):.4f}]$ & {dm:.1f} [{min(diff)}, {max(diff)}]"
+               " \\\\")
+  lines.append(f"Optimal (dynamic programming) &"
                f" ${b['Optimal policy (dynamic programming)']:.4f}$ & 0 \\\\")
   lines += ["\\hline", "\\end{tabular}"]
   return "\n".join(lines) + "\n"

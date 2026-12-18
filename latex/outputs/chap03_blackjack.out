@@ -1,0 +1,4 @@
+State (player's sum, dealer's card, usable ace): (20, 7, 0)
+Observation space: Tuple(Discrete(32), Discrete(11), Discrete(2))
+Actions: Discrete(2) (0 = stick, 1 = hit)
+After sticking: reward 1.0 terminated True truncated False

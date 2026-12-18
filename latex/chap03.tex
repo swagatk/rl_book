@@ -1,268 +1,245 @@
-\chapter{Monte Carlo Simulation for Reinforcement Learning}
+\chapter{Monte Carlo Methods for Reinforcement Learning}
+\label{chap:mc}
 
 \section{Introduction}
+The dynamic programming methods of Chapter~\ref{chap:mdp} need a model
+of the environment: the probability of every transition and the
+expected reward. Most problems do not come with such a model. Monte
+Carlo (\gls{mc}) methods learn instead from experience: they run
+episodes, observe the rewards, and estimate the value of a state or an
+action by averaging the returns that followed it. This chapter first
+introduces Monte Carlo simulation with two small examples, then uses it
+to evaluate a policy (Monte Carlo prediction) and to find a good
+policy (Monte Carlo control) for the card game Blackjack.
 
-\gls{mc} simulation is a powerful tool for reinforcement learning (RL). It can be used to estimate the value of states and actions, and to learn policies that maximize expected rewards. Monte Carlo simulation is particularly well-suited for RL problems where the environment is complex or stochastic, and where it is difficult or impossible to learn a model of the environment's dynamics.
-
-\section{What is Monte Carlo simulation?}
-
+\section{What Is Monte Carlo Simulation?}
 Monte Carlo simulation is a computational method that uses random
-sampling to solve problems. It works by generating a large number of random
-samples from a probability distribution, and then performing some
-operation on those samples to get an estimate of the desired quantity.
-The intuition behind this approach can be better understood with the
-examples discussed below. 
+sampling to estimate a quantity that is hard to compute directly. It
+draws many random samples from a probability distribution, computes
+something from each sample, and averages the results. By the law of
+large numbers, the average approaches the expected value as the number
+of samples grows. The two examples below show the idea.
 
 \subsection{Tossing a Coin}
-Here is a simple example of how to use a Monte Carlo 
-algorithm to estimate the probability of winning a coin toss game:
-\begin{itemize}
-  \item Toss a coin.
-  \item You win if a `head' is obtained. 
-  \item You loose if a `tail' is obtained.
-\end{itemize}
-You can repeat this process a large number of times to get a more
-accurate estimate of the probability of winning the game. For example,
-if you repeat the process 1000 times and predict that you will win 500
-times, then your estimated probability of winning the game is 50\%.
+Suppose we want to know the probability of winning a game in which a
+coin is tossed, and we win if it shows heads. We can toss the coin many
+times and count the wins. If we win 507 times in 1000 tosses, our
+estimate of the probability of winning is 0.507. The more tosses we
+make, the closer the estimate tends to be to the true probability: the
+standard deviation of its error falls as $1/\sqrt{n}$ for $n$ tosses.
 
-\subsection{Estimating the value of pi using Monte Carlo}
-Consider the Figure \ref{fig:est_pi}(a) where a quadrant of a circle is
-drawn inside a square. Lets generate random number within the square.
-Some of these points will lie inside the circle and some will lie
-outside the circle. The value of $\pi$ can be calculated as
-follows:
+\subsection{Estimating the Value of $\pi$}
+Consider Figure~\ref{fig:est_pi}(a), in which a quarter of a circle of
+radius $r$ is drawn inside a square whose sides also have length $r$.
+If we choose points uniformly at random inside the square, the fraction
+that falls inside the circle approaches the ratio of the two areas:
 \begin{eqnarray}
-  \frac{\text{Area of Circle quadrant}}{\text{Area of square}} &=&
-  \frac{\frac{\pi
-  r^2}{4}}{a^2} = \frac{\pi}{4} \;\qquad \because r = a = 1 \nonumber \\
-  \pi &=&  4 \times \frac{\text{Area of Circle quadrant}}{\text{Area of
-  square}} \nonumber  \nonumber \\
-  \pi &=&  4 \times \frac{\text{Number of points inside the
-  circle}}{\text{Number of points inside the square}} 
+  \frac{\text{Area of the quarter circle}}{\text{Area of the square}} &=&
+  \frac{\pi r^2/4}{r^2} = \frac{\pi}{4} \nonumber \\
+  \pi &\approx& 4 \times \frac{\text{Number of points inside the
+  circle}}{\text{Number of points in the square}}
   \label{eq:est_pi}
 \end{eqnarray}
-Where radius $r$ of the circle is same as the length of each side of
-the square. Hence, the steps to estimate $\pi$ are as follows:
+Taking $r = 1$, the steps to estimate $\pi$ are as follows:
 \begin{enumerate}
-  \item Generate some random numbers inside the square.
-  \item Calculate the number of points that fall inside the circle by
-  using the equation $x^2+y^2 \le r$.
-\item Estimate $\pi$ by using \eqref{eq:est_pi}.
-\item Increase the number of samples to improve the estimate.
+  \item Generate random points $(x, y)$ with $x$ and $y$ uniform in
+    $[0, 1]$.
+  \item Count the points that fall inside the circle, that is, those
+    with $x^2 + y^2 \le r^2$.
+  \item Estimate $\pi$ with \eqref{eq:est_pi}.
+  \item Increase the number of samples to improve the estimate.
 \end{enumerate}
+Listing~\ref{lst:est_pi_code} implements these steps. It computes the
+estimate after each new point, so that we can see how it improves with
+the number of samples (Figure~\ref{fig:est_pi}(b)).
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+rng = np.random.default_rng(0)
+n_max = 10_000
+points = rng.uniform(0.0, 1.0, size=(n_max, 2))   # x, y in the square
+inside = np.sum(points**2, axis=1) <= 1.0        # x^2 + y^2 <= r^2
+n = np.arange(1, n_max + 1)
+pi_estimate = 4 * np.cumsum(inside) / n   # estimate after n points
+for k in [10, 100, 1000, 10_000]:
+  print(f"n = {k:>6}: pi is about {pi_estimate[k - 1]:.4f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap03_pi.out}
+\end{framed}
+  \caption{Estimating $\pi$ by random sampling
+    (\texttt{chap03/estimate\_pi.py}, which also draws
+    Figure~\ref{fig:est_pi}).}
+  \label{lst:est_pi_code}
+\end{listing}
 
 \begin{figure}[!t]
   \centering
   \begin{tabular}{cc}
-  \includegraphics[scale=0.4]{./figures/chap03/estim_pi_circ.png} &
-  \includegraphics[scale=0.4]{./figures/chap03/pi_estimate.png}   \\
+  \includegraphics[height=5cm]{./figures/chap03/estim_pi_circ.png} &
+  \includegraphics[height=5cm]{./figures/chap03/pi_estimate.png}   \\
   (a) & (b)
 \end{tabular}
-  \caption{Estimating $\pi$ through Monte-Carlo Simulation. (a) A
-  quadrant of circle inside a square. (b) Estimate of $\pi$ improves
-with increasing number of samples}
+  \caption{Estimating $\pi$ by Monte Carlo simulation. (a) Random points
+    inside and outside a quarter circle. (b) The estimate of $\pi$
+    after $n$ points (note the logarithmic scale); it approaches $\pi$ as
+    $n$ grows, but slowly.}
   \label{fig:est_pi}
 \end{figure}
-The resulting estimate of $\pi$ is shown in Figure
-\ref{fig:est_pi}(b). As we can see, the estimation improves with
-increasing number of samples. The detailed Python code for
-implementing the above steps is provided in the Listing
-\ref{lst:est_pi_code}.
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import math
-def deg2rad(deg):
-  return deg * math.pi / 180
-
-#estimate pi
-import matplotlib.pyplot as plt
-import numpy as np
-pi_estimate = []
-for n in range(1, 10000):
-  s = np.random.uniform(0, 1.0, size=(n, 2))  # x,y points
-  r = np.sqrt(np.sum(s**2, axis=1))   # r = sqrt(x^2 + y^2)
-  c = np.sum(r < 1)                   # count points having r < 1
-  pi_estimate.append(4 * c / n)
-    
-#plotting sample points
-cin = s[r < 1] # points inside the circle
-cout = s[r > 1] # points outside the circle
-plt.scatter(cin[:,0], cin[:,1], s=1, label='points inside circle')
-plt.scatter(cout[:,0], cout[:,1], s=1, label='points outside circle')
-plt.xlabel('X')
-plt.ylabel('Y')
-# draw the circle
-theta = np.linspace(0, deg2rad(90), 1000) 
-radius = 1
-x = radius * np.sin(theta)
-y = radius * np.cos(theta)
-plt.plot(x, y, c='black')
-
-# new plot
-plt.figure()
-plt.plot(pi_estimate, label='estimate')
-plt.plot(3.14*np.ones_like(pi_estimate), c='r', label='3.14')
-plt.xlabel('Number of samples (n)')
-plt.ylabel('Estimate of $\pi$')
-plt.grid(color='gray')
-plt.legend(loc='best')
-  \end{pygments}
-  \caption{Python code for estimating $\pi$ through random sampling.}
-  \label{lst:est_pi_code}
-\end{listing}
 
 \section{Monte Carlo Prediction}
+\label{sec:mc_pred}
 \index{Monte Carlo Methods!Prediction}
-In the context of reinforcement learning, Monte Carlo simulation can
-be used to estimate the value of states and actions by simulating a
-large number of trajectories from those states and actions. The value
-of a state or action is then estimated as the average reward of the
-trajectories. The knowledge of system model (e.g. transition and
-reward probabilities) is not required for
-solving the Markov Decision Process (MDP) problem unlike the methods
-(e.g. value \& policy iteration) that we discussed in the last
-chapter. So, Monte-Carlo methods are \emph{model-free} methods which
-requires generating sample sequences of states, actions and
-rewards. The Monte-Carlo methods is applied only to episodic tasks.
+In reinforcement learning, Monte Carlo simulation can estimate the
+value of states and actions under a given policy $\pi$. Recall from
+Chapter~\ref{chap:mdp} that the value of a state is the expected return
+from that state, \eqref{eq:value1}, where the return is the discounted
+sum of the rewards that follow, \eqref{eq:cum_red}. Monte Carlo
+prediction replaces the expectation by an average: it runs many
+episodes with $\pi$ and averages the returns observed after each state.
+It needs no model of the transitions or rewards, so it is a
+\emph{model-free} method. Because the return is known only when an
+episode ends, it applies to episodic tasks.
 
-As per the definition provided in the previous chapter, a value
-function is the expected return from a state $s$ with a policy $\pi$
-as given by equations \eqref{eq:value1} and \eqref{eq:value_func}. In
-Monte-Carlo prediction, this value function is approximated by taking
-the mean return instead of the expected return. So, the steps involved
-in the Monte-Carlo prediction of value function is as follows:
+The return at each step of an episode is easiest to compute backwards,
+from the end. If an episode ends at time $T$, then $G_T = 0$ and
+\begin{equation}
+  G_t = r_{t+1} + \gamma G_{t+1}, \qquad t = T-1, T-2, \ldots, 0,
+  \label{eq:mc_return}
+\end{equation}
+which is \eqref{eq:cum_red} written recursively. Note that the
+discount is applied once per step, counted from $t$, not from the
+start of the episode.
 
-\begin{enumerate}
-  \item Initialize a random value to the value function.
-  \item Create an empty list to store returns.
-  \item For each state in the episode, calculate the return.
-  \item Append the return to the return list created above.
-  \item Take the average of the return list to compute the new value
-    function.
-\end{enumerate}
+If a state $s$ has been visited $N$ times, with returns
+$G^{(1)}, \ldots, G^{(N)}$ after the visits, the estimate of its value
+is the sample mean, which can be updated after each new return without
+storing the old ones:
+\begin{eqnarray}
+  V_N(s) &=& \frac{1}{N}\sum_{i=1}^{N} G^{(i)}
+  = \frac{1}{N}\left[(N-1)\,V_{N-1}(s) + G^{(N)}\right]
+  \label{eq:mcup1} \\
+  V_N(s) &=& V_{N-1}(s) + \frac{1}{N}\left[G^{(N)} - V_{N-1}(s)\right]
+  \label{eq:mcup2}
+\end{eqnarray}
+The update \eqref{eq:mcup2} moves the estimate towards the new return
+by a fraction $1/N$ of the error. The same formulas estimate the
+action value $Q(s,a)$ from the returns that follow each visit to the
+pair $(s,a)$.
 
-Monte-Carlo prediction algorithms are of two types: (1) First-Visit
-Monte-Carlo and (2) Every-visit Monte-Carlo
+A state can be visited more than once in an episode, which gives two
+versions of Monte Carlo prediction:
+\begin{itemize}
+  \item \textbf{First-visit Monte Carlo}
+    \index{Monte Carlo Methods!Prediction!First-Visit}
+    averages only the return after the first visit to $s$ in each
+    episode. These returns, one per episode, are independent and
+    identically distributed samples of $V^\pi(s)$, so each average is an
+    unbiased estimate, and by the law of large numbers it converges to
+    $V^\pi(s)$ as the number of episodes grows; the standard deviation
+    of its error falls as $1/\sqrt{N}$ \cite{sutton2018reinforcement}.
+  \item \textbf{Every-visit Monte Carlo}
+    \index{Monte Carlo Methods!Prediction!Every-visit}
+    averages the returns after every visit to $s$. The returns from
+    visits in the same episode are not independent, which makes the
+    analysis less straightforward, but its estimates also converge to
+    $V^\pi(s)$ \cite{singh1996reinforcement, sutton2018reinforcement}.
+\end{itemize}
+Algorithm~\ref{alg:fvmcp} gives first-visit Monte Carlo prediction of
+action values.
 
-\subsection{First-Visit Monte-Carlo Algorithm}
-\index{Monte Carlo Methods!Prediction!First-Visit}
-The first-visit Monte Carlo prediction algorithm is used to estimate
-the value function of a Markov decision process (MDP) under a given
-policy. The algorithm works by repeatedly simulating episodes of the
-MDP and averaging the returns from each episode. The return of an
-episode is the sum of the rewards received, discounted by a discount
-factor.
+\begin{algorithm}
+  \caption{First-visit Monte Carlo prediction (\emph{for state-action
+  values})}
+  \label{alg:fvmcp}
+  \begin{algorithmic}[1]
+    \State \textbf{Input:} policy $\pi$ to be evaluated, discount $\gamma$
+    \State \textbf{Output:} action-value function $Q \approx Q^\pi$
+    \State Initialise $N(s,a) \gets 0$ and $Q(s,a) \gets 0$ for all
+    $s \in \mathscr{S}, a \in \mathscr{A}$
+    \For{$i \gets 1$ \textbf{to} $num\_episodes$}
+      \State Generate an episode $s_0, a_0, r_1, s_1, a_1, r_2, \ldots,
+      s_{T-1}, a_{T-1}, r_T$ with $\pi$
+      \State $G \gets 0$
+      \For{$t \gets T-1$ \textbf{down to} $0$}
+         \State $G \gets r_{t+1} + \gamma G$
+         \If{$(s_t, a_t)$ does not occur at an earlier step $0, \ldots, t-1$}
+            \State $N(s_t,a_t) \gets N(s_t,a_t) + 1$
+            \State $Q(s_t,a_t) \gets Q(s_t,a_t) + \frac{1}{N(s_t,a_t)}
+            \left[G - Q(s_t,a_t)\right]$
+         \EndIf
+       \EndFor
+     \EndFor
+     \State \textbf{return} $Q$
+  \end{algorithmic}
+\end{algorithm}
 
-The first-visit Monte Carlo prediction algorithm only considers the
-first visit to each state in an episode when estimating the value
-function. This means that the algorithm can be biased towards states
-that are visited more often. However, the algorithm is relatively
-simple to implement and converges to the true value function as the
-number of simulated episodes increases.
-
-\subsection{Every-visit Monte-Carlo Algorithm}
-\index{Monte Carlo Methods!Prediction!Every-visit}
-The every-visit Monte Carlo prediction algorithm is similar to the
-first-visit Monte Carlo prediction algorithm, but it considers every
-visit to each state in an episode when estimating the value function.
-This means that the algorithm is less biased than the first-visit
-algorithm, but it is also more computationally expensive.
-
-The every-visit Monte Carlo prediction algorithm works by keeping
-track of the number of times each state is visited and the total
-reward received from each state. The value function for each state is
-then estimated by averaging the total reward received from the state,
-divided by the number of times the state has been visited.
-
-The every-visit Monte Carlo prediction algorithm converges to the true
-value function as the number of simulated episodes increases,
-regardless of the policy that is being evaluated. This makes it a good
-choice for evaluating policies that are likely to result in the same
-states being visited multiple times.
-
-\subsection{Playing Blackjack Game}
+\subsection{The Blackjack Game}
 \index{Environment!Gym!Blackjack Game}
-Let's play Blackjack game to get a better insight into Monte Carlo
-prediction algorithms. Blackjack is a card game played between a
-dealer and one or more players. The goal of the game is to get as
-close to 21 as possible without going over. If a player or the dealer
-goes over 21, they "bust" and lose the bet. Blackjack is played with a
-standard deck of 52 cards. The cards are assigned the following
-values:
-
+We will use the card game Blackjack to study Monte Carlo prediction and
+control. The player plays against a dealer, and the goal is to obtain
+cards whose sum is as close to 21 as possible without going over. Cards
+have the following values:
 \begin{itemize}
-  \item Ace: 1 or 11
-  \item 2-10: Face value
-  \item Jack, Queen, King: 10
+  \item an ace counts as 1 or 11;
+  \item cards 2 to 10 count their face value;
+  \item jack, queen and king count as 10.
 \end{itemize}
+In Gymnasium's \texttt{Blackjack-v1}, the cards are drawn from an
+infinite deck, that is, with replacement, so that counting cards does
+not help. The player and the dealer each receive two cards; one of the
+dealer's cards is face up. The player then chooses repeatedly whether
+to \emph{hit}, that is, take another card, or to \emph{stick}, that
+is, stop. If the player's sum exceeds 21, the player goes \emph{bust}
+and loses immediately. When the player sticks, the dealer reveals the
+face-down card and draws cards until the dealer's sum is 17 or more. If
+the dealer goes bust, the player wins; otherwise, the player with the
+sum closer to 21 wins, and equal sums are a draw.
 
-The game begins with each player placing a bet. The dealer then deals
-two cards to each player which are face up and visible to all. The
-dealer also takes two cards, one face up and another face down. The
-players then decide whether to \emph{hit} or \emph{stick}. To hit means to take
-another card. To stay means to keep the cards that they have.
-
-If the player hit and the sum of cards exceed 21 then it is a
-\emph{bust} and he looses the game. If he decides to stick, the
-dealer can reveal with face down card and the sum of dealer's card
-will be checked. If it does not exceed 21 and higher than player's sum
-of cards, the dealer wins. Otherwise, the player wins. If the player's
-and dealer's sum of cards is same, then it is a \emph{draw}.
-
-The rewards of the game can have one of the following values:
+The reward is given at the end of the game:
 \begin{itemize}
-  \item +1 if the player wins.
-  \item -1 if the player loses.
-  \item 0 if it is a draw.
+  \item $+1$ if the player wins;
+  \item $-1$ if the player loses;
+  \item $0$ for a draw.
 \end{itemize}
+With the default settings used here, a \emph{natural} (an ace and a
+ten-valued card as the first two cards) earns no extra reward. All
+intermediate rewards are zero, and we use $\gamma = 1$, so the return
+of every step is the final reward.
 
-The possible actions are:
-\begin{itemize}
-  \item Stick (0): If the player does not need a card.
-  \item Hit (1): If the player takes a card from the deck.
-\end{itemize}
-
-The player has the freedom to decide the value of an ace depending on
-his current score. If player's sum is 10 and the player receives an
-ace after a hit, he can consider it as 11 leading to a total sum of 21
-(win). But if the player's sum is 17, he/she can consider the  ace to
-1 to avoid a bust. If player can consider an ace to be 11 without
-being bust, it is called an \emph{usable ace}. Otherwise, it will be
-called a \emph{non-usable ace}.
-
-The code for visualizing the state of Gymnasium's Blackjack
-environment is provided in the Listing \ref{lst:bj_env}.  The
-visualization of two states are shown in Figure \ref{fig:bj_viz}.
-
+The two actions are \emph{stick} (0) and \emph{hit} (1). An ace that
+can count as 11 without making the sum exceed 21 is called a
+\emph{usable ace}; it always counts as 11, and becomes an ace worth 1 if
+a later card would otherwise make the player go bust. For example, a
+player holding an ace and a 6 has a sum of 17 with a usable ace; after
+drawing a 9, the ace counts as 1 and the sum is 16. The state observed
+by the player is the tuple (player's sum, dealer's face-up card, usable
+ace), where the dealer's card is 1 for an ace.
+Listing~\ref{lst:bj_env} creates the environment, plays one step and
+prints what the environment returns. Figure~\ref{fig:bj_viz} shows two
+states of the game.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import sys
-import gymnasium as gym
-import matplotlib.pyplot as plt
-env = gym.make('Blackjack-v1', render_mode="rgb_array")
-state = env.reset()
-print('state:', state)
-action = env.action_space.sample()
-print('Step function output: ', env.step(action))
-print('Observation space: ', env.observation_space.spaces)
-print('Action values:', env.action_space.n)
-screen = env.render()
-plt.imshow(screen)
-plt.axis('off')
-  \end{pygments}
-  \begin{framed}
-    \begin{verbatim}
-Program Output:
-state: ((13, 10, 0), {})
-Step function output:  ((13, 10, 0), 1.0, True, False, {})
-Observation space:  (Discrete(32), Discrete(11), Discrete(2))
-Action values: 2
-    \end{verbatim}
-  \end{framed}
-  \caption{Python code to  visualize Blackjack environment}
+\begin{pygments}[frame=single,indent=L]{python}
+from mc_utils import make_env
+
+env = make_env()
+state, info = env.reset(seed=1)
+print("State (player's sum, dealer's card, usable ace):", state)
+print("Observation space:", env.observation_space)
+print("Actions:", env.action_space, "(0 = stick, 1 = hit)")
+next_state, reward, terminated, truncated, info = env.step(0)
+print("After sticking: reward", reward, "terminated", terminated,
+      "truncated", truncated)
+env.close()
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap03_blackjack.out}
+\end{framed}
+  \caption{The Blackjack environment
+    (\texttt{chap03/blackjack\_demo.py}).}
   \label{lst:bj_env}
 \end{listing}
 
@@ -273,530 +250,389 @@ Action values: 2
   \includegraphics[scale=0.4]{./figures/chap03/blackjack_env_ace.png}\\
   (a) & (b)
 \end{tabular}
-  \caption{Visualization of a state of Blackjack environment. The
-  second image shows a state with an usable ace.}
+  \caption{Two states of the Blackjack environment, rendered with
+    Gymnasium. The state in (b) has a usable ace.}
   \label{fig:bj_viz}
 \end{figure}
 
-The Python code for implementing first-visit \& every-visit Monte Carlo prediction of
-state-action value (Q) function is provided in the Listing
-\ref{lst:mcp_fv}. As mentioned earlier, the value function $V$ for a given
-state $s$ is approximated as the average value of (discounted) future rewards
-obtainable from this state. This is given by
- \begin{eqnarray}
-   \label{eq:mcup1}
-V_N &=& \frac{1}{N}\sum_{i=1}^N \gamma^i R_i =
-\frac{1}{N}[\sum_{i=1}^{N-1} \gamma^i R_i
-+ \gamma^N R_N]  \\
-&=& \frac{1}{N}[(N-1)V_{N-1} + \gamma^N R_N] \nonumber \\
- &=& V_{N-1} + \frac{1}{N}[\gamma^N R_N - V_{N-1}] \nonumber \\
- \label{eq:mcup2}
-V_N &=& V_{N-1} + \frac{1}{N}[R_N - V_{N-1}] \; \qquad
-(\text{assuming}\; \gamma = 1)
-\end{eqnarray}
-The class method \texttt{mc\_predict()} provides option to use either
-equation \eqref{eq:mcup1} or \eqref{eq:mcup2} through the
-\texttt{method} argument for updating the estimate of Q function. The
-episodes for Monte Carlo simulation is generated using a sample policy
-that chooses to \emph{stick} with 80\% probability if the player sum
-of cards is greater than 18. Otherwise, it chooses to \emph{hit} with
-80\% probability. The pseudocode for first-visit Monte Carlo
-Prediction algorithm is provided in Algorithm \ref{alg:fvmcp}. This
-listing provides implementation of both `first visit' and `every-visit
-algorithm'. There is not much difference in the performance of these
-two algorithms for the \texttt{Blackjack} environment as each state is
-not visited more than once in each episode. 
-
-\begin{algorithm}
-  \caption{First-Visit Monte Carlo Algorithm (\emph{for state-action
-  values})}
-  \label{alg:fvmcp}
-  \begin{algorithmic}[1]
-    \State \textbf{Input:} policy $\pi$ to be evaluated
-    \State \textbf{Output:} State-action value function $Q$
-    \State Initialize $N(s,a)=0$ for all $s \in \mathscr{S}, a \in
-    \mathscr{A}$
-    \State Initialize $returns\_sum(s,a) = 0$ for all $s \in
-    \mathscr{S}, a \in \mathscr{A}$
-    \For{$i \gets 1$ to $num\_episodes$} 
-      \State Generate an episode $\{(s,a,r)_i, i=1 \ldots T\}$ with policy $\pi$
-      \For{each state $s$ in episode}
-         \If{$(s,a)$ is a first visit (with return $G_t$)}
-            \State $N(s,a) \gets N(s,a) + 1$
-            \State $returns\_sum(s,a) \gets returns\_sum(s,a) + G_t$
-            \State $Q(s,a) \gets returns\_sum(s,a)/N(s,a)$
-         \EndIf
-       \EndFor
-     \EndFor
-     \State \textbf{return} $Q$
-  \end{algorithmic}
-\end{algorithm}
-
-The resulting value estimates are shown in Figure
-\ref{fig:bj_v_est}. This plot can be generating by using the python
-functions provided in Listing \ref{lst:plot_bj_vp}. It can be seen
-that the states where the player's sum of cards is greater than 18 are
-more valuable. The values reduce slightly when the ace is not usable. 
+Listing~\ref{lst:mc_utils} gives two helper functions used throughout
+this chapter. \texttt{generate\_episode()} plays one episode with a
+given policy and records the state, action and reward of every step.
+\texttt{compute\_returns()} computes the return of every step backwards
+with \eqref{eq:mc_return}. Each episode is started with its own seed,
+and the policy draws its random numbers from a seeded generator, so
+that every run can be repeated exactly.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-from collections import defaultdict
-import numpy as np
-import random
-class MCPAgent:
-  def __init__(self, env, gamma=0.99):
-    self.env = env
-    self.n_actions = env.action_space.n
-    self.gamma = gamma
-    print('Environment: ', self.env.spec.name)
+\begin{pygments}[frame=single,indent=L]{python}
+def generate_episode(env, policy, rng, seed=None):
+  """Play one episode with policy(state, rng) -> action.
+  Returns a list of (state, action, reward) tuples, where reward is
+  the reward received after taking action in state."""
+  episode = []
+  state, _ = env.reset(seed=seed)
+  while True:
+    action = policy(state, rng)
+    next_state, reward, terminated, truncated, _ = env.step(action)
+    episode.append((state, action, reward))
+    if terminated or truncated:
+      return episode
+    state = next_state
 
-  def sample_policy(self, obs):
-    player_sum, dealer_show, usable_ace = obs
-    probs = [0.8, 0.2] if player_sum > 18 else [0.2, 0.8]
-    action = np.random.choice(np.arange(2), p=probs)
-    return action
 
-  def generate_episode(self):
-    """ Plays a single episode with a set policy. 
-    Records the state, action and reward for each step 
-    returns all the timesteps for the episode.  """
-    episode = []
-    state = env.reset()[0]
-    while True:
-      action = self.sample_policy(state)
-      next_state, reward, done, info, _ = env.step(action)
-      episode.append((state, action, reward))
-      state = next_state
-      if done:
-        break
-    return episode
+def compute_returns(episode, gamma=1.0):
+  """G_t for every step t of the episode, computed backwards
+  with G_t = r_{t+1} + gamma * G_{t+1} and G_T = 0."""
+  G, returns = 0.0, []
+  for state, action, reward in reversed(episode):
+    G = reward + gamma * G
+    returns.append(G)
+  return returns[::-1]
+\end{pygments}
+  \caption{Generating episodes and computing returns
+    (\texttt{chap03/mc\_utils.py}).}
+  \label{lst:mc_utils}
+\end{listing}
 
-def update_Q_first_visit(self, episode, Q, returns_sum, N, method=1):
-    G = 0
-    visited_state = set()
-    for i in range(len(episode)-1, -1, -1):    # traverse in reverse order 
-      state, action, reward = episode[i]
-      G += self.gamma ** i * reward # returns for (s,a)
-      if (state, action) not in visited_state:    # if first visit 
-        N[state][action] += 1  # first visit count
-        if method == 1:
-          returns_sum[state][action] += G  # update returns
-          Q[state][action] = returns_sum[state][action] / N[state][action]
-        else:
-          returns_sum[state][action] = G # update returns
-          Q[state][action] += (returns_sum[state][action] - 
-                           Q[state][action])/ N[state][action]
-        visited_state.add((state, action))
+\subsection{Evaluating a Policy for Blackjack}
+We now evaluate a simple stochastic policy: if the player's sum is
+greater than 18, it sticks with probability 0.8; otherwise, it hits
+with probability 0.8. Listing~\ref{lst:mcp_fv} implements Monte Carlo
+prediction of its action values, with the incremental mean
+\eqref{eq:mcup2}. The argument \texttt{first\_visit} chooses between
+first-visit and every-visit prediction. For Blackjack the two give
+identical estimates, because no state can occur twice in an episode.
+With every hit, the total of the player's cards, counting aces as 1,
+increases, and the state determines this total (it is the player's sum,
+minus 10 if there is a usable ace). Finally,
+\texttt{q\_to\_v()} converts the action values into state values by
+averaging them over the actions of the policy, \eqref{eq:v_from_q}.
 
-  def update_Q_every_visit(self, episode, Q, returns_sum, N, method=1):
-    G = 0  # return
-    for i in range(len(episode)-1, -1, -1):
-      s, a, r = episode[i]
-      G += self.gamma ** i * r  # returns for (s,a)
-      N[s][a] += 1    # every-visit count
-      if method == 1:
-        returns_sum[s][a] += G
-        Q[s][a] = returns_sum[s][a] / N[s][a]
-      else:
-        returns_sum[s][a] = G
-        Q[s][a] += (returns_sum[s][a] - Q[s][a]) / N[s][a]
-  
-  def mc_predict(self, num_episodes=100000, first_visit=False, method=1):
-    """ This plays through several episodes of the game """
-    returns_sum = defaultdict(lambda: np.zeros(self.env.action_space.n))
-    N = defaultdict(lambda: np.zeros(self.env.action_space.n))
-    Q = defaultdict(lambda: np.zeros(self.env.action_space.n))
-    for i in range(1, num_episodes+1):
-      if i % 1000 == 0:
-        print('\rEpisode: {}/{}.'.format(i, num_episodes), end="")
-        sys.stdout.flush()
-      episode = self.generate_episode()
-      if first_visit:
-        self.update_Q_first_visit(episode, Q, returns_sum, N, method)
-      else:
-        self.update_Q_every_visit(episode, Q, returns_sum, N, method)
-    return Q
+Because the rules of Blackjack are known, its exact values can also be
+computed by dynamic programming, as in Chapter~\ref{chap:mdp}. The
+script \texttt{chap03/blackjack\_exact.py} does this. The Monte Carlo
+methods never use it; we use it only to check their results. The output
+of Listing~\ref{lst:mcp_fv} compares a few estimates after 500\,000
+episodes with the exact values. Common states such as (21, 10, no
+usable ace) are estimated to within a few thousandths. States that
+occur rarely, such as a sum of 13 with a usable ace against a dealer's
+2, are visited only a few hundred times and their estimates are less
+accurate: the output shows how many times each state was visited.
+Over the 200 states with sums from 12 to 21, the root mean
+square error is 0.029 and the largest error 0.106.
 
-  def QtoV(self, Q):
-    ''' Converts Q to V '''
-    V = dict((k, (k[0]>18) * (np.dot([0.8, 0.2], v)) + \
-     (k[0] <= 18) * (np.dot([0.2, 0.8], v))) for k, v in Q.items())
-    return V
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def sample_policy_probs(state):
+  """(p_stick, p_hit): mostly stick above 18, mostly hit otherwise."""
+  player_sum, dealer_card, usable_ace = state
+  return (0.8, 0.2) if player_sum > 18 else (0.2, 0.8)
 
-if __name__ == '__main__':
-  agent = MCPAgent(env)
-  Q = agent.mc_predict(num_episodes=500000, method=2)
-  V = agent.QtoV(Q)
-  \end{pygments}
-  \caption{Python code for estimating value function using First-Visit Monte-Carlo
-  Prediction}
+
+def sample_policy(state, rng):
+  p_stick, p_hit = sample_policy_probs(state)
+  return 0 if rng.random() < p_stick else 1
+
+
+def mc_predict(env, policy, n_episodes, gamma=1.0, first_visit=True,
+               seed=0):
+  """Estimate Q(s, a): the mean of the returns that follow (s, a)."""
+  rng = np.random.default_rng(seed)
+  n_actions = env.action_space.n
+  N = defaultdict(lambda: np.zeros(n_actions))   # visit counts
+  Q = defaultdict(lambda: np.zeros(n_actions))   # mean returns
+  for i in range(n_episodes):
+    episode = generate_episode(env, policy, rng, seed=seed + i)
+    returns = compute_returns(episode, gamma)
+    visited = set()
+    for (s, a, r), G in zip(episode, returns):
+      if first_visit and (s, a) in visited:
+        continue                                 # not a first visit
+      visited.add((s, a))
+      N[s][a] += 1
+      Q[s][a] += (G - Q[s][a]) / N[s][a]         # incremental mean
+  return Q, N
+
+
+def q_to_v(Q, policy_probs):
+  """V(s) = sum over a of pi(a|s) Q(s, a)."""
+  return {s: float(np.dot(policy_probs(s), q)) for s, q in Q.items()}
+
+
+if __name__ == "__main__":
+  from blackjack_exact import evaluate
+  env = make_env()
+  Q, N = mc_predict(env, sample_policy, n_episodes=500_000)
+  V = q_to_v(Q, sample_policy_probs)
+  _, V_exact, _ = evaluate(sample_policy_probs)  # check only
+  print("States visited:", len(V))
+  for s in [(21, 10, 0), (20, 5, 0), (13, 2, 1)]:
+    print(f"V{s}: estimate {V[s]:+.3f}, exact {V_exact[s]:+.3f}, "
+          f"visits {N[s].sum():.0f}")
+  env.close()
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap03_prediction.out}
+\end{framed}
+  \caption{First-visit and every-visit Monte Carlo prediction
+    (\texttt{chap03/mc\_prediction.py}).}
   \label{lst:mcp_fv}
 \end{listing}
 
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import numpy as np
-from mpl_toolkits.mplot3d import Axes3D
-import matplotlib.pyplot as plt
-from mpl_toolkits.axes_grid1 import make_axes_locatable
-
-def plot_blackjack_values(V):
-  def get_Z(x, y, usable_ace):
-    if (x,y,usable_ace) in V:
-        return V[x,y,usable_ace]
-    else:
-        return 0
-
-  def get_figure(usable_ace, ax):
-    x_range = np.arange(11, 22)
-    y_range = np.arange(1, 11)
-    X, Y = np.meshgrid(x_range, y_range)
-    Z = np.array([get_Z(x,y,usable_ace) \
-            for x,y in zip(np.ravel(X), np.ravel(Y))]).reshape(X.shape)
-    surf = ax.plot_surface(X, Y, Z, rstride=1, \
-            cstride=1, cmap=plt.cm.coolwarm, vmin=-1.0, vmax=1.0)
-    ax.set_xlabel('Player\'s Current Sum')
-    ax.set_ylabel('Dealer\'s Showing Card')
-    ax.set_zlabel('State Value')
-    ax.view_init(ax.elev, -120)
-
-  fig = plt.figure(figsize=(20, 20))
-  ax = fig.add_subplot(121, projection='3d')
-  ax.set_title('Usable Ace')
-  get_figure(True, ax)
-  ax = fig.add_subplot(122, projection='3d')
-  ax.set_title('No Usable Ace')
-  get_figure(False, ax)
-  plt.show()  
-
-  # code for plotting policy
- def plot_blackjack_policy(policy):
-
-  def get_Z(x, y, usable_ace):
-    if (x,y,usable_ace) in policy:
-      return policy[x,y,usable_ace]
-    else:
-      return 1
-
-  def get_figure(usable_ace, ax):
-    x_range = np.arange(11, 22)
-    y_range = np.arange(10, 0, -1)
-    X, Y = np.meshgrid(x_range, y_range)
-    Z = np.array([[get_Z(x,y,usable_ace) for x in x_range] for y in y_range])
-    surf = ax.imshow(Z, cmap=plt.get_cmap('Pastel2', 2), \
-                     vmin=0, vmax=1, extent=[10.5, 21.5, 0.5, 10.5])
-    plt.xticks(x_range)
-    plt.yticks(y_range)
-    plt.gca().invert_yaxis()
-    ax.set_xlabel('Player\'s Current Sum')
-    ax.set_ylabel('Dealer\'s Showing Card')
-    ax.grid(color='w', linestyle='-', linewidth=1)
-    divider = make_axes_locatable(ax)
-    cax = divider.append_axes("right", size="5%", pad=0.1)
-    cbar = plt.colorbar(surf, ticks=[0,1], cax=cax)
-    cbar.ax.set_yticklabels(['0 (STICK)','1 (HIT)'])
-
-  fig = plt.figure(figsize=(15, 15))
-  ax = fig.add_subplot(121)
-  ax.set_title('Usable Ace')
-  get_figure(True, ax)
-  ax = fig.add_subplot(122)
-  ax.set_title('No Usable Ace')
-  get_figure(False, ax)
-  plt.show()
-  \end{pygments}
-  \caption{Python code for plotting Value and Policy for Blackjack
-  environment}
-  \label{lst:plot_bj_vp}
-\end{listing}
-
+The estimated state values are shown in Figure~\ref{fig:bj_v_est},
+drawn with \texttt{chap03/plot\_blackjack.py}. States with a sum of 11
+or less are left out, because hitting cannot make the player go bust
+there. The values are highest when the player's sum is 20 or 21, where
+this policy usually sticks. Below 19, where it usually hits, the values
+are negative and depend little on the sum, and they are lowest when the
+dealer shows an ace. With a usable ace, the values are higher, since the
+player can hit without the risk of going bust.
 
 \begin{figure}[htbp]
   \centering
-  \begin{tabular}{c}
-    \includegraphics[scale=0.3]{./figures/chap03/bj_v_surf.png}  
-\end{tabular}
-  \caption{Estimated Value function with and without usable ace}
+  \includegraphics[width=\textwidth]{./figures/chap03/bj_v_surf.png}
+  \caption{State values of the sample policy, estimated by first-visit
+    Monte Carlo prediction from 500\,000 episodes, with and without a
+    usable ace.}
   \label{fig:bj_v_est}
 \end{figure}
 
-
-Another implementation of the first-visit Monte-Carlo algorithm for
-updating Q is provide in the listing \ref{lst:fvmc_2}. It uses
-Python's list comprehension to provide a more compact code for the
-same task.
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-  def update_Q_first_visit(self, episode, Q, returns_sum, N, method=1):
-    """
-    Another implementation of First Visit Monte-Carlo update of Q values.
-    """
-    for s, a, r in episode:
-      first_occurrence_idx = next(i \
-              for i, x in enumerate(episode) if x[0] == s)
-      G = sum([x[2] * (self.gamma ** i) \
-              for i, x in enumerate(episode[first_occurrence_idx:])])
-      N[s][a] += 1  # first visit count for (s,a)
-      if method == 1:
-        returns_sum[s][a] += G
-        Q[s][a] = returns_sum[s][a] / N[s][a]
-      else:
-        returns_sum[s][a] = G
-        Q[s][a] += (returns_sum[s][a] - Q[s][a]) / N[s][a]    
-  \end{pygments}
-  \caption{Another implementation of first visit algorithm for
-  estimating Q values.}
-  \label{lst:fvmc_2}
-\end{listing}
-
 \section{Monte Carlo Control}
 \index{Monte Carlo Methods!Control}
-In the last section, we saw how we can estimate the value function. In
-this section, we will see how we can optimize the value function to
-learn the optimal control strategy for the given task. The process
-involves executing an iterative cycle of \emph{policy evaluation} and
-\emph{policy improvement} until a convergence is achieved where the
-policy or the value function do not change any further.  Specifically,
-we will discus a particular version of Monte-Carlo control algorithm
-known as GLIE-MC Control algorithm. GLIE stands for '\emph{Greedy in
-the limit with infinite exploration}'. In order to learn the best
-policy, the agent uses a mix of good moves learnt in the past
-(\emph{exploitation}) and new moves not tried before
-(\emph{exploration}). The balance between exploration and exploitation
-is achieved by using an
-$\epsilon-$greedy policy where the agent takes random action with
-probability $\epsilon$ and acts greedily with a probability of
-$1-\epsilon$. A higher $\epsilon$ signifies more exploration. A greedy
-algorithm picks up the best choice available at that moment which may
-not be optimal for the overall problem. In other words a greedy policy
-might be locally optimal but globally sub-optimal. 
+Prediction evaluates a given policy. Control looks for the best policy.
+As in policy iteration (Chapter~\ref{chap:mdp}), Monte Carlo control
+alternates between \emph{policy evaluation}, which estimates the action
+values of the current policy from episodes, and \emph{policy
+improvement}, which makes the policy greedy with respect to these
+values. We estimate action values $Q(s,a)$ rather than state values
+because, without a model, the greedy action cannot be found from state
+values alone.
 
-Thus the steps involved in each iterative cycle of
-Monte-Carlo Control algorithm is as follows:           
-\begin{enumerate}
-  \item Initialization
-  \item Exploration
-  \item Update Policy - \emph{Policy improvement}
-  \item Generate episode with new policy 
-  \item Update Q values - \emph{Policy evaluation}
-\end{enumerate}
-The pseudocode of this algorithm is provided in Algorithm
-\ref{alg:fvmcc}. The Q values are updated using a variant of
-\eqref{eq:mcup2} as given below:
+A greedy policy never tries actions that currently look worse, so their
+values are never corrected. The agent must therefore balance
+\emph{exploitation}, choosing the action that looks best, and
+\emph{exploration}, trying other actions. We use an
+$\epsilon$-greedy policy, which takes a random action with
+probability $\epsilon$ and the greedy action otherwise. A large
+$\epsilon$ means more exploration. If every state-action pair is visited
+infinitely often and $\epsilon$ decays to zero, the policy becomes
+greedy in the limit; such a scheme is called \emph{greedy in the limit
+with infinite exploration} (GLIE).
+
+Algorithm~\ref{alg:fvmcc} improves the policy after every episode. It
+updates $Q$ towards each first-visit return with a constant step size
+$\alpha$ instead of $1/N$:
 \begin{equation}
-  Q(s,a)  = Q(s,a) + \alpha (G_t - Q(s,a))
+  Q(s,a) \leftarrow Q(s,a) + \alpha\,[G_t - Q(s,a)]
   \label{eq:mcc_qupdate}
 \end{equation}
-where $\alpha$ is the learning rate which controls the amount of
-increment in Q values at each step. A small value is preferred for
-$\alpha$ to avoid instability. $G_t$ is first-visit return for the
-state-action pair $(s,a)$ in a given episode. The full Python code for
-this algorithm is provided in Listing \ref{lst:fvmcc_code}. The
-resulting plots are shown in Figure \ref{fig:mcc_vp}. It can be seen
-that the agent prefers to hit when the player sum is less than 16 with
-usable ace. On the other hand, with no usable ace, the agent prefers
-to hit only when the player sum is less than 12. In others words, it
-prefers to stick more often without an usable ace.  The agent explores
-more in the beginning starting with $\epsilon=1$. This explorations
-decreases over time as the training proceeds and the agent starts
-exploiting its past experience increasingly over time. This is
-achieved by decaying $\epsilon$ through the iterations.
-
+A constant $\alpha$ gives more weight to recent returns, which suits a
+policy that keeps changing; it is a variant of \eqref{eq:mcup2}. A small
+$\alpha$ gives less noisy estimates, but learns more slowly. We decay
+$\epsilon$ by a factor of 0.9999 after each episode, from 1 to a floor
+of 0.01, so strictly speaking the scheme is not GLIE: some exploration
+remains until the end.
 
 \begin{algorithm}
-  \caption{First-Visit Constant-$\alpha$ GLIE MC Control Algorithm}
+  \caption{First-visit constant-$\alpha$ Monte Carlo control with an
+  $\epsilon$-greedy policy}
   \label{alg:fvmcc}
   \begin{algorithmic}[1]
-    \State \textbf{Input:} $num\_episodes$, $0<\alpha <1$,
-    GLIE ${\epsilon_i}$
+    \State \textbf{Input:} $num\_episodes$, step size $0<\alpha<1$,
+    exploration rates $\epsilon_i$
     \State \textbf{Output:} policy $\pi$ ($\approx \pi^*$ if
     $num\_episodes$ is large enough)
-    \State Initialize $Q$ arbitrarily (e.g., $Q(s,a)=0\;\forall s \in
-    \mathscr{S}$, $a\in \mathscr{A}$)
-    \For{$i\leftarrow 1$ \textbf{to} $num\_episodes$}
-      \State $\epsilon \leftarrow \epsilon_i$
-      \State $\pi \leftarrow \epsilon-$Greedy(Q)
-      \State Generate an episode $S_0, A_0, R_1, \cdots, S_T$ using
-    $\pi$
-      \For{$t\leftarrow 0$ \textbf{to} $num\_episodes$}
-         \If{$(S_t, A_t)$ is a first visit with return $G_t$}
-            \State $Q(S_t, A_t) \leftarrow Q(S_t, A_t) + \alpha (G_t
-            - Q(S_t, A_t))$
+    \State Initialise $Q(s,a) \gets 0$ for all $s \in \mathscr{S}$,
+    $a\in \mathscr{A}$
+    \For{$i\gets 1$ \textbf{to} $num\_episodes$}
+      \State $\epsilon \gets \epsilon_i$
+      \State $\pi \gets \epsilon$-greedy$(Q)$
+      \State Generate an episode $s_0, a_0, r_1, \ldots, s_{T-1},
+      a_{T-1}, r_T$ with $\pi$
+      \State $G \gets 0$
+      \For{$t\gets T-1$ \textbf{down to} $0$}
+         \State $G \gets r_{t+1} + \gamma G$
+         \If{$(s_t, a_t)$ does not occur at an earlier step $0, \ldots, t-1$}
+            \State $Q(s_t, a_t) \gets Q(s_t, a_t) + \alpha\,[G
+            - Q(s_t, a_t)]$
          \EndIf
       \EndFor
     \EndFor
-    \State \textbf{return} $\pi$
+    \State \textbf{return} the greedy policy with respect to $Q$
   \end{algorithmic}
 \end{algorithm}
 
+Listing~\ref{lst:fvmcc_code} implements this algorithm with
+$\alpha = 0.01$ and $\gamma = 1$. The $\epsilon$-greedy policy breaks
+ties between equally good actions at random, so that an unvisited state,
+whose action values are both zero, does not always get the same
+action. After 500\,000 episodes, the program evaluates the learned
+greedy policy exactly, with \texttt{blackjack\_exact.py}, and compares
+it with the optimal policy.
+
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import numpy as np
-import sys
-import random
-from collections import defaultdict
-
-class MCAgent():
-  def __init__(self, env, alpha=0.0001, gamma=0.99, ep_decay=0.9999):
+\begin{pygments}[frame=single,indent=L]{python}
+class MCControlAgent:
+  def __init__(self, env, alpha=0.01, gamma=1.0, epsilon=1.0,
+               eps_min=0.01, decay=0.9999, seed=0):
     self.env = env
-    self.n_action = self.env.action_space.n
-    self.alpha = alpha
-    self.gamma = gamma
-    print('Environment name: ', self.env.spec.name)
+    self.n_actions = env.action_space.n
+    self.alpha, self.gamma = alpha, gamma
+    self.epsilon, self.eps_min, self.decay = epsilon, eps_min, decay
+    self.seed = seed
+    self.rng = np.random.default_rng(seed)
+    self.Q = defaultdict(lambda: np.zeros(self.n_actions))
 
-  def best_policy(self, Q):
-    policy = dict((k, np.argmax(v)) for k, v in Q.items())
-    return policy
+  def epsilon_greedy(self, state, rng):
+    if rng.random() < self.epsilon:              # explore
+      return int(rng.integers(self.n_actions))
+    q = self.Q[state]   # exploit; break ties at random
+    return int(rng.choice(np.flatnonzero(q == q.max())))
 
-  def epsilon_greedy_policy(self, state, Q, epsilon):
-    if random.uniform(0, 1) < epsilon: # explore
-      action = self.env.action_space.sample()
-    else: # exploit
-      action = np.argmax(Q[state,:])
-    return action
+  def update_Q(self, episode):
+    returns = compute_returns(episode, self.gamma)
+    visited = set()
+    for (s, a, r), G in zip(episode, returns):
+      if (s, a) not in visited:                  # first visit only
+        visited.add((s, a))
+        self.Q[s][a] += self.alpha * (G - self.Q[s][a])
 
-  def generate_episode(self, Q, epsilon):
-    states, actions, rewards = [], [], []
-    state = self.env.reset()[0]
-    while True:
-      states.append(state)
-      action = self.epsilon_greedy_policy(state, Q, epsilon)
-      actions.append(action)
-      next_state, reward, done, info, _ = env.step(action)
-      rewards.append(reward)
-      state = next_state
-      if done:
-        break
-    return (states, actions, rewards)
+  def train(self, n_episodes=500_000):
+    for i in range(n_episodes):
+      episode = generate_episode(self.env, self.epsilon_greedy,
+                                 self.rng, seed=self.seed + i)
+      self.update_Q(episode)
+      self.epsilon = max(self.epsilon * self.decay, self.eps_min)
 
-  def update_Q(self, episode, Q):
-    returns = 0
-    states, actions, rewards = episode
-    for t in range(len(states) - 1, -1, -1): # traverse in reverse order
-      s = states[t]
-      a = actions[t]
-      r = rewards[t]
-      returns += r * (self.gamma ** t) # discounted rewards
-      if s not in states[:t]:   # if S is a first visit (last index is ignore)
-        Q[s][a] += self.alpha * (returns - Q[s][a])
-    return Q
+  def greedy_policy(self):
+    """Greedy action in every state visited during training."""
+    return {s: int(np.argmax(q)) for s, q in self.Q.items()}
 
-  def mc_control(self, num_episodes=500000):
-    Q = defaultdict(lambda: np.zeros(self.n_action))
-    epsilon = 1.0
-    eps_min = 0.0001
-    decay = 0.9999
-    for i in range(num_episodes):
-      if i % 1000 == 0:
-        print('\rEpisode: {}/{}.'.format(i, num_episodes), end="")
-        sys.stdout.flush()
 
-      episode = self.generate_episode(Q, epsilon)
-      Q = self.update_Q(episode, Q)
-      self.epsilon = max(epsilon * decay, eps_min)
-      policy = self.best_policy(Q)
-    return policy, Q
-
-  def __delete__(self):
-    self.env.close()
-
-if __name__ == '__main__':
-  env = gym.make("Blackjack-v1")
-  agent = MCAgent(env)
-
-  # Learn optimal policy
-  policy, Q = agent.mc_control(num_episodes=500000)
-
-  # Compute value function
-  V = dict((k, np.max(v)) for k, v in Q.items())
-
-  # plot Value & Policy
-  plot_blackjack_values(V)
-  plot_blackjack_policy(policy)
-  \end{pygments}
-  \caption{Python code for implementing First-Visit GLIE Monte-Carlo
-  Control algorithm.}
+if __name__ == "__main__":
+  from blackjack_exact import evaluate, optimal_policy
+  env = make_env()
+  agent = MCControlAgent(env)
+  agent.train(n_episodes=500_000)
+  policy = agent.greedy_policy()
+  print("States visited:", len(policy))
+  print(f"Final epsilon: {agent.epsilon:.4f}")
+  # check against the exact solution (uses the rules, not experience)
+  best = optimal_policy()
+  hit = lambda s: (0.0, 1.0) if policy.get(s, 0) else (1.0, 0.0)
+  print(f"Expected return, learned policy: {evaluate(hit)[2]:.4f}")
+  print(f"Expected return, optimal policy: {evaluate(None)[2]:.4f}")
+  print("States where the two policies differ:",
+        sum(policy.get(s, 0) != a for s, a in best.items()))
+  env.close()
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap03_control.out}
+\end{framed}
+  \caption{First-visit constant-$\alpha$ Monte Carlo control
+    (\texttt{chap03/mc\_control.py}).}
   \label{lst:fvmcc_code}
 \end{listing}
+
+Figure~\ref{fig:mcc_vp} shows the values and the policy learned with
+seed 0, and the optimal policy for comparison. The two policies agree
+in most states. Without a usable ace, the optimal policy hits on 16 or
+less when the dealer shows a 7 or more, or an ace, and sticks on 12 or
+more against a dealer's 4, 5 or 6, when the dealer is likely to go
+bust. With a usable ace, it hits on 17 or less, and on 18 against a 9,
+a 10 or an ace. The learned policy differs from the optimal one in 15
+of the 280 states. Most of them are rare: a sum of 4 needs two 2s, a
+sum of 6 a 2 and a 4 or two 3s, and 8 of the 15 states have a usable
+ace. Such states are visited too seldom, especially once
+$\epsilon$ is small, for their action values to settle.
 
 \begin{figure}[htbp]
   \centering
   \begin{tabular}{c}
-  \includegraphics[scale=0.3]{./figures/chap03/bj_mcc_v.png}  \\
-  {\scriptsize (a) Estimated Values} \\
-  \includegraphics[scale=0.3]{./figures/chap03/bj_mcc_policy.png} \\
-  {\scriptsize (b) Estimated Policy} 
+  \includegraphics[width=\textwidth]{./figures/chap03/bj_mcc_v.png}  \\
+  {\scriptsize (a) Estimated state values, $\max_a Q(s,a)$} \\
+  \includegraphics[width=0.85\textwidth]{./figures/chap03/bj_mcc_policy.png} \\
+  {\scriptsize (b) Learned policy (top) and optimal policy (bottom);
+  H = hit, S = stick}
 \end{tabular}
-  \caption{Estimated Value and Policy for Blackjack Environment
-  obtained with Monte-Carlo Control algorithm.}
+  \caption{Values and policy for Blackjack learned by Monte Carlo
+    control from 500\,000 episodes (seed 0), and the optimal policy
+    computed by dynamic programming.}
   \label{fig:mcc_vp}
 \end{figure}
 
-\subsection{On-Policy \& Off-Policy Monte Carlo Algorithms}
+Table~\ref{tab:mc_results} repeats the training with five seeds and
+gives the exact expected return of each learned policy. Blackjack
+favours the dealer: even the optimal policy loses about 0.047 per game
+on average. The learned policies lose 0.053 on average, much less than
+the sample policy of Section~\ref{sec:mc_pred} or a random policy.
 
-The policy used to generate actions during interaction with the
-environment is called the \emph{behaviour} policy. The policy which is
-being evaluated and improved is called the \emph{target} policy. In
-on-policy algorithms, the behaviour policy and the target policy are
-same. The agent learns directly from the experiences generated using
-its current policy. REINFORCE and SARSA are the examples of on-policy
-algorithms. 
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap03_mc}
+  \caption{Expected return per game of Blackjack policies, computed
+    exactly from the rules. For Monte Carlo control, the mean over five
+    training seeds is shown with a 95\% $t$ interval and, in brackets,
+    the range over the seeds. The last column gives the number of
+    states, out of 280, in which the greedy action differs from the
+    optimal one (mean over the seeds, with the range in brackets).}
+  \label{tab:mc_results}
+\end{table}
 
-On the other hand, the target policy and the
-behavior policy are different. The agent learns from experiences
-generated with a different policy (usually more exploratory). This
-allows for learning from potentially better actions without having to
-execute them directly. Q-learning and expected-SARSA are off-policy
-algorithms. 
+\subsection{On-Policy and Off-Policy Methods}
+The policy that generates the agent's experience is called the
+\emph{behaviour} policy. The policy that is being evaluated and
+improved is called the \emph{target} policy. In \emph{on-policy}
+methods, the two are the same: the agent learns about the policy it is
+following. The Monte Carlo control algorithm above is on-policy: it
+learns the values of its $\epsilon$-greedy policy, and improves that
+policy. SARSA (Chapter~\ref{chap:tdl}) and REINFORCE
+(Chapter~\ref{chap:pgm}) are also on-policy.
 
-The on-policy algorithms are comparatively less efficient in learning
-the optimal policy as they have limited experiences to learn from.
-They are however more stable due to direct policy updates. On
-the other hand, the off-policy algorithms are more efficient in
-learning from diverse experiences. They can be comparatively less
-stable due to indirect updates.
+In \emph{off-policy} methods, the target policy differs from the
+behaviour policy, which is usually more exploratory. This allows an
+agent to learn the greedy policy while it explores, or to learn from
+experience collected by another agent or by a human. Off-policy Monte
+Carlo methods must correct for the difference between the two
+policies, usually with importance sampling, which reweights each return
+by how much more or less likely it is under the target policy
+\cite{sutton2018reinforcement}. Q-learning (Chapter~\ref{chap:tdl}) is
+an off-policy method that needs no such correction.
 
-\section{challenges of Using Monte Carlo Simulation for
-Reinforcement Learning}
-
-Despite its many advantages, Monte Carlo simulation also has some challenges:
-
+\section{Challenges of Monte Carlo Methods}
+Monte Carlo methods are simple and need no model, but they have
+limitations:
 \begin{itemize}
-  \item Sample complexity: Monte Carlo simulation can be slow to
-    learn, especially in environments with a large number of states
-    and actions. This is because Monte Carlo simulation needs to
-    generate a large number of samples in order to get accurate
-    estimates of the value of states and actions.
+  \item \textbf{Complete episodes.} The return, and so every update, is
+    known only at the end of an episode. Monte Carlo methods therefore
+    apply only to episodic tasks, and learn slowly when episodes are
+    long.
+  \item \textbf{Variance.} A return is the sum of many random rewards,
+    so returns vary a lot from episode to episode, and many episodes
+    are needed for accurate averages. The error of an average falls
+    only as $1/\sqrt{N}$, as Figure~\ref{fig:est_pi}(b) shows.
+  \item \textbf{Exploration.} The value of an action can only be
+    estimated if the action is taken. Rarely visited states, such as
+    the rare Blackjack hands above, keep poor estimates.
+  \item \textbf{Table size.} The methods of this chapter keep one
+    estimate for each state-action pair, which is impossible for
+    problems with very large or continuous state spaces.
+\end{itemize}
+The next chapter introduces temporal difference learning, which
+addresses the first two limitations by updating after every step.
+Later chapters address the last one with neural networks.
 
-  \item Variance: Monte Carlo simulation can be sensitive to the
-    initial policy. If the initial policy is very poor, then it can
-    take a long time for Monte Carlo simulation to learn a good
-    policy.
-    
-  \item Exploration: Monte Carlo simulation can be difficult to use in
-    environments where the agent can only collect a small number of
-    samples. This is because Monte Carlo simulation needs to explore
-    different state-action sequences in order to learn a good policy.
-
-  \item Monte Carlo methods are generally applied to episodic tasks.
-    This is because of their reliance on the concept of discounted
-    return, which requires a well-defined end to each episode to
-    calculate the return for a state. Hence, Monte Carlo methods are not very
-    suitable for solving continuous or non-episodic tasks. 
-
- \end{itemize}
-
- \section{Conclusion}
-
-Monte Carlo simulation is a powerful and versatile tool for
-reinforcement learning. It is a model-free approach that relies on
-sampling to estimate the average value of a given quantity.  It can be
-used to solve a wide variety of RL problems, including games,
-robotics, and finance. However, Monte Carlo simulation also has some
-challenges, such as sample complexity, variance, and exploration. Two
-types of Monte Carlo algorithms, namely, first-visit and every-visit
-were discussed to estimate value functions. It is also shown how Monte
-Carlo algorithms can be used for learning optimal policy.  
-
+\section{Summary}
+Monte Carlo methods estimate values by averaging sampled returns. They
+learn from experience, without a model of the environment. First-visit
+and every-visit Monte Carlo prediction estimate the values of a given
+policy, and both converge to the true values as the number of visits
+grows. Monte Carlo control alternates evaluation and improvement with an
+$\epsilon$-greedy policy. On Blackjack, whose exact values we could
+check by dynamic programming, Monte Carlo prediction estimated the
+values of a fixed policy accurately for common states, and Monte Carlo
+control learned a policy whose expected return is close to that of the
+optimal policy.

@@ -1,0 +1,4 @@
+States visited: 280
+V(21, 10, 0): estimate +0.509, exact +0.511, visits 10841
+V(20, 5, 0): estimate +0.356, exact +0.360, visits 6309
+V(13, 2, 1): estimate -0.120, exact -0.181, visits 484

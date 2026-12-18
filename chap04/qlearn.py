@@ -19,7 +19,7 @@ class QLearningAgent:
   def epsilon_greedy(self, state):
     if self.rng.random() < self.epsilon:        # explore
       return int(self.rng.integers(self.n_actions))
-    q = self.Q[state]                           # exploit, random tie-break
+    q = self.Q[state]   # exploit; break ties at random
     return int(self.rng.choice(np.flatnonzero(q == q.max())))
 
   def greedy(self, state):

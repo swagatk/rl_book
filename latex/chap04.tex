@@ -1,541 +1,420 @@
 \chapter{Temporal Difference Learning}\label{chap:tdl}
 \section{Introduction}
-In the previous chapter, we studied about Monte Carlo method that
-can be used for solving the Markov Decision Process (MDP) when the
-environment model is not known. We showed how Monte Carlo methods can be
-used for predicting value functions and finding optimal control
-strategies. One of the limitations of the Monte Carlo methods is that
-they can be applied only to episodic tasks because of their reliance
-on the concept of discounted returns which can only computed for an
-episode with an well-defined end. In this chapter we will talk about
-another model-free learning approach called \emph{Temporal Difference Learning} that can
-be used for solving non-episodic tasks. In this process, we will learn
-two particular TD learning algorithms, namely, Q-learning and SARSA. 
-
+In the previous chapter, we studied Monte Carlo methods, which solve a
+Markov decision process (MDP) when the model of the environment is not
+known. They learn from complete episodes: the return $G_t$, and hence
+the update for the state visited at time $t$, is known only when the
+episode ends. This makes Monte Carlo methods suitable only for episodic
+tasks, and slow when episodes are long. In this chapter, we study
+another model-free approach, \emph{temporal difference} (TD) learning,
+which updates its estimates after every step. It can therefore learn
+during an episode, from incomplete episodes, and in continuing tasks
+that never end. We will use it to derive two control algorithms,
+Q-learning and SARSA, and apply them to the Frozen Lake and Taxi
+problems of Chapter~\ref{chap:mdp}.
 
 \section{TD Learning}
 \index{Temporal Difference (TD) Learning}
 \index{Temporal Difference (TD) Learning!TD Prediction}
-The \gls{td} learning, introduced by Sutton \cite{sutton1988learning}, uses
-\emph{bootstrapping} to estimate the value function wherein the
-current estimates are approximated based on previously learned
-estimates. In this sense, TD learning takes benefit from both Monte
-Carlo methods as well as Dynamic Programming. It  does not require
-model information like The MC method and at the same time, it does not
-wait till the end of the episode to estimate the value function like
-the \gls{dp} algorithm. Bellman's Recursive equation
-\eqref{eq:be_value} is a form of Bootstrapping. The temporal
-difference learning works by updating the current estimate of the
-state value function $V(s)$ with an error value based on the estimate
-of the next state. This is given by the following equation:
+TD learning, introduced by Sutton \cite{sutton1988learning}, combines
+ideas from Monte Carlo methods and dynamic programming (DP). Like Monte
+Carlo methods, it learns from experience and needs no model of the
+environment. Like DP, it \emph{bootstraps}: it updates an estimate
+using other estimates, as the Bellman equation \eqref{eq:be_value} does,
+instead of waiting for the final outcome. Recall that the value of a
+state is the expected return, and that the return satisfies
+$G_t = r_{t+1} + \gamma G_{t+1}$ (Chapter~\ref{chap:mdp}). A Monte Carlo
+update moves $V(s_t)$ towards the sampled return $G_t$ (see
+\eqref{eq:mcc_qupdate}). TD learning replaces $G_{t+1}$ by the current
+estimate $V(s_{t+1})$, so that the update can be made as soon as
+$r_{t+1}$ and $s_{t+1}$ are observed:
 \begin{equation}
-  V(s) = V(s) + \alpha[r + \gamma V(s') - V(s)]
+  V(s_t) \leftarrow V(s_t) + \alpha\,[\,r_{t+1} + \gamma V(s_{t+1}) - V(s_t)\,]
   \label{eq:td_value}
 \end{equation}
-where $s$ is the current state and $s'$ is the next state and
-$r$ is reward obtained while transitioning from $s$ to $s'$. $\alpha$
-is the learning rate that controls the step size of this incremental
-update and $\gamma$ discount rate that determines how much importance
-is assigned to immediate rewards compared to the future rewards. The
-difference term $(r+\gamma V(s') - V(s))$ is called the \emph{TD
-error} as it is difference between the target value estimate and the
-current value estimate. 
+Here $\alpha$ is the learning rate, which controls the size of each
+step, and $\gamma$ is the discount factor. The term
+$\delta_t = r_{t+1} + \gamma V(s_{t+1}) - V(s_t)$ is called the
+\emph{TD error}: the difference between the \emph{TD target}
+$r_{t+1} + \gamma V(s_{t+1})$ and the current estimate. If $s_{t+1}$ is
+a terminal state, no reward can follow it, so its value is zero and the
+target is just $r_{t+1}$.
 
-The above equation can be used iteratively to predict value function
-as we did in the case of Monte Carlo methods.  The steps involved in
-the TD-prediction algorithm are as follows:
+The update \eqref{eq:td_value} gives the TD prediction algorithm, often
+called TD(0), which estimates $V^\pi$ for a given policy $\pi$:
 \begin{enumerate}
-  \item Initialize $V(s)$ to 0 or some arbitrary values.
-  \item Generate an episode $(s,a,r,s')$ using a policy $\pi$.
-  \item Now update the value function using the TD update rule given
-    by equation \eqref{eq:td_value}.
-  \item Repeat last two steps until convergence.
+  \item Initialise $V(s)$ arbitrarily, for example to zero, with
+    $V(s) = 0$ for terminal states.
+  \item Start an episode in state $s$.
+  \item Take the action $a$ given by $\pi$ in $s$, and observe the
+    reward $r$ and the next state $s'$.
+  \item Update $V(s)$ with \eqref{eq:td_value}, then set $s \leftarrow s'$.
+  \item Repeat steps 3 and 4 until the episode ends, and repeat steps 2
+    to 4 for many episodes.
 \end{enumerate}
 
-We will now use this understanding to learn optimal policy for a given
-problem as discussed in the next section. 
+Gymnasium distinguishes two ways in which an episode can end. It is
+\emph{terminated} when the task reaches a terminal state, such as the
+goal or a hole in Frozen Lake. It is \emph{truncated} when it hits a
+time limit, such as the 200 steps of Taxi. Only termination means that
+no future rewards follow: after truncation the state still has a value,
+so the TD target keeps the term $\gamma V(s_{t+1})$. The code in this
+chapter makes this distinction.
 
 \section{TD Control Algorithms}
 \index{Temporal Difference (TD) Learning!TD Control}
-In this section, we will see how we can optimize the value function to
-learn the optimal control policy. Specifically, we will discuss the
-following two algorithms: (1) an off-policy learning algorithm called Q
-learning and (2) an on-policy learning algorithm called SARSA.
+To find a good policy rather than evaluate a given one, we learn the
+action-value function $Q(s,a)$ and act (mostly) greedily with respect to
+it, as in Monte Carlo control. This section describes two TD control
+algorithms: Q-learning, an \emph{off-policy} algorithm, and SARSA, an
+\emph{on-policy} algorithm. Both use the $\epsilon$-greedy policy of
+Chapter~\ref{chap:mc} to explore, with $\epsilon$ decaying after each episode.
 
-
-\section{Q Learning}\label{sec:ql}
+\section{Q-Learning}\label{sec:ql}
 \index{Temporal Difference (TD) Learning!TD Control!Q-learning}
-Q-learning is a popular \emph{off-policy} TD control algorithm where the
-state-action value or Q function is updated using the following
-equation:
+Q-learning \cite{watkins1992q} updates the action-value function with
 \begin{equation}
-  Q(s,a) = Q(s,a) + \alpha(r + \gamma \max_{a'}Q(s', a') - Q(s,a))
+  Q(s,a) \leftarrow Q(s,a) + \alpha\,[\,r + \gamma \max_{a'}Q(s', a') - Q(s,a)\,]
   \label{eq:qlearn}
 \end{equation}
-The steps involved in Q learning are as follows:
+where $s'$ is the next state and the maximum is replaced by zero when
+$s'$ is terminal. The target uses the best action in $s'$, whatever
+action the agent will actually take there. The learned $Q$ therefore
+approximates the optimal action-value function $Q^*$, independent of
+the policy being followed, as long as every state-action pair continues
+to be updated \cite{sutton2018reinforcement}. The policy used to act
+(the \emph{behaviour} policy) is $\epsilon$-greedy, while the policy
+whose values are learned (the \emph{target} policy) is greedy; this is
+what makes Q-learning off-policy. The algorithm is:
 \begin{enumerate}
-  \item Initialize Q function to some arbitrary values.
-  \item Derive policy from this Q function using an $\epsilon-$greedy
-    policy.
-  \item Update the Q values by using equation \eqref{eq:qlearn}.
-  \item Repeat the above two steps until we reach the terminal state.
+  \item Initialise $Q(s,a)$ arbitrarily, for example to zero.
+  \item In the current state $s$, choose an action $a$ with the
+    $\epsilon$-greedy policy derived from $Q$.
+  \item Take $a$, and observe the reward $r$ and the next state $s'$.
+  \item Update $Q(s,a)$ with \eqref{eq:qlearn}, then set $s \leftarrow s'$.
+  \item Repeat steps 2 to 4 until the episode ends, and repeat for many
+    episodes, decaying $\epsilon$ after each one.
 \end{enumerate}
 
-The Python code for implementing Q learning is provided in the Listing
-\ref{lst:qlearn}. Here, an $\epsilon-$ greedy policy is used as
-the behavioural policy to generate experiences while the Q table is
-updated using action leading to maximum Q value (greedy policy).
-In this sense, this is an \emph{off-policy} learning algorithm. The
-code provides the flexibility to choose between a fixed epsilon value
-or decaying the epsilon value over time through the constructor
-argument \texttt{fixed\_epsilon}. It is also possible to store the
-training values in a file to generate plots afterwards. 
+The Python code for Q-learning is given in
+Listing~\ref{lst:qlearn}. The $\epsilon$-greedy policy breaks ties
+between equally good actions at random, which matters at the start,
+when all values are zero. The method \texttt{greedy()} gives the policy
+that is evaluated after training. The method \texttt{train()} seeds the
+environment once, at the first reset, so that a run can be repeated
+exactly, and returns the return of every training episode.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-import numpy as np
-import sys 
-import time
-
-class QLearningAgent():
-  def __init__(self, env, alpha=0.3, gamma=0.99, fixed_epsilon=None):
+\begin{pygments}[frame=single,indent=L]{python}
+class QLearningAgent:
+  def __init__(self, env, alpha=0.1, gamma=0.99, epsilon=1.0,
+               eps_min=0.01, decay=0.999, seed=0):
     self.env = env
-    self.alpha = alpha
-    self.gamma = gamma
-    if fixed_epsilon is None:
-      self.epsilon = 1.0
-      self.eps_min = 0.01
-      self.decay_rate = 0.999
-      self.decay_flag = True 
-    else:
-      self.epsilon = fixed_epsilon
-      self.decay_flag = False
-  
-    print('Environment Name: ', self.env.spec.name)
-    print('RL Agent: ', 'Q-Learning')
+    self.alpha, self.gamma = alpha, gamma
+    self.epsilon, self.eps_min, self.decay = epsilon, eps_min, decay
+    self.seed = seed
+    self.rng = np.random.default_rng(seed)
+    self.n_actions = env.action_space.n
+    self.Q = np.zeros((env.observation_space.n, self.n_actions))
 
-    # initialize Q table
-    self.Q = np.zeros((self.env.observation_space.n, 
-                                 self.env.action_space.n))
+  def epsilon_greedy(self, state):
+    if self.rng.random() < self.epsilon:        # explore
+      return int(self.rng.integers(self.n_actions))
+    q = self.Q[state]   # exploit; break ties at random
+    return int(self.rng.choice(np.flatnonzero(q == q.max())))
 
-  def epsilon_greedy_policy(self, state, epsilon):
-    randvar = np.random.uniform(0, 1)
-    if randvar < epsilon:
-      action = self.env.action_space.sample() # explore
-    else:
-      if np.max(self.Q[state]) > 0: 
-        action = np.argmax(self.Q[state]) # exploit
-      else:
-        action = self.env.action_space.sample() # explore
-    return action
+  def greedy(self, state):
+    return int(np.argmax(self.Q[state]))
 
+  def update(self, s, a, r, s_next, terminated):
+    # a terminal state has no future value; a truncated one does
+    future = 0.0 if terminated else np.max(self.Q[s_next])
+    td_error = r + self.gamma * future - self.Q[s, a]
+    self.Q[s, a] += self.alpha * td_error
 
-  def update_q_table(self, s, a, r, s_next):
-    self.Q[s][a] += self.alpha * (r + self.gamma * \
-                         np.max(self.Q[s_next]) - self.Q[s][a])
-  
-  def train(self, num_episodes=1000, filename=None, freq=100):
-    if filename is not None:
-      file = open(filename, "w")
- 
-    ep_rewards = []
-    start = time.time()
-    for i in range(num_episodes):
-      ep_reward = 0
-      # reset the environment for each episode
-      state = self.env.reset()[0]
+  def train(self, n_episodes):
+    """Returns the return of every training episode."""
+    returns = []
+    state, _ = self.env.reset(seed=self.seed)
+    for i in range(n_episodes):
+      if i > 0:
+        state, _ = self.env.reset()
+      total = 0.0
       while True:
-        # select an action
-        action = self.epsilon_greedy_policy(state, self.epsilon)
-        # obtain rewards
-        next_state, reward, done, _, _ = self.env.step(action)
-        # update q table
-        self.update_q_table(state, action, reward, next_state)
-        # accumulate rewards for the episode
-        ep_reward += reward
-        # prepare for next iteration
+        action = self.epsilon_greedy(state)
+        next_state, reward, terminated, truncated, _ = \
+            self.env.step(action)
+        self.update(state, action, reward, next_state, terminated)
+        total += reward
         state = next_state
-        if done: # end of episode
-          ep_rewards.append(ep_reward)
+        if terminated or truncated:
           break
-      #end of while loop
-      if self.decay_flag: # allow epsilon decay
-        self.epsilon = max(self.epsilon * self.decay_rate, self.eps_min)
-
-      if filename is not None:
-        file.write("{}\t{}\n".format(np.mean(ep_rewards), self.epsilon))
-      if i % freq == 0:
-        print('\rEpisode: {}/{}, Average episodic Reward:{:.3f}.'\
-              .format(i, num_episodes, np.mean(ep_rewards)), end="")
-        sys.stdout.flush()
-    #end of for loop
-    end = time.time()
-    print('\nTraining time (seconds): ', (end - start))
-    if filename is not None:
-      file.close()
-
-  def validate(self, num_episodes=10):
-    ep_rewards = []
-    for i in range(num_episodes):
-      state = self.env.reset()[0]
-      ep_reward = 0
-      while True:
-        action = self.epsilon_greedy_policy(state, epsilon=0)
-        next_state, reward, done, _, _ = self.env.step(action)
-        ep_reward += reward
-        state = next_state 
-        if done:
-          ep_rewards.append(ep_reward)
-          break
-    print('\nTest: Average Episodic Reward: ', np.mean(ep_rewards))
-
-  def display_q_table(self):
-    print("\n ------------------ \n")
-    print(self.Q)
-    print("\n ------------------ \n")
-
-  def __delete__(self):
-    self.env.close()
-  \end{pygments}
-  \caption{Python Code for Q Learning Algorithm.}
+      returns.append(total)
+      self.epsilon = max(self.epsilon * self.decay, self.eps_min)
+    return returns
+\end{pygments}
+  \caption{Q-learning (\texttt{chap04/qlearn.py}).}
   \label{lst:qlearn}
 \end{listing}
 
-The performance of Q learning algorithm in solving the gym's
-\texttt{FrozenLake-v1} and \texttt{Taxi-v3} is shown in the code
-listing \ref{lst:flake_qlearn} and \ref{lst:taxi_qlearn} respectively.
-The Frozen Lake is comparatively a simpler problem compared to the
-taxi problem. 
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-if __name__ == '__main__':
-    env = gym.make('FrozenLake-v1', is_slippery=False)
-    agent = QLearningAgent(env, alpha=0.1)
-    agent.train(num_episodes=1000, filename='flake_qlearn.tsv', freq=1000)
-    agent.validate()
-  \end{pygments}
-  \begin{framed}
-  \begin{verbatim}
-Environment Name:  FrozenLake
-RL Agent:  Q-Learning
-Episode: 900/1000, Average episodic Reward:0.230.
-Training time (seconds):  0.24520111083984375
-Test: Average Episodic Reward:  1.0
-  \end{verbatim}
-  \end{framed}
-  \caption{Outcome of applying Q Learning to solve the Frozen Lake
-  problem}
-  \label{lst:flake_qlearn}
-\end{listing}
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-if __name__ == '__main__':
-    env = gym.make('Taxi-v3', is_slippery=False)
-    agent = QLearningAgent(env, alpha=0.1)
-    agent.train(num_episodes=20000, filename='taxi_qlearn.tsv', freq=1000)
-    agent.validate()
-  \end{pygments}
-  \begin{framed}
-  \begin{verbatim}
-Environment Name:  Taxi
-RL Agent:  Q-Learning
-Episode: 19000/20000, Average episodic Reward:-92.656..
-Training time (seconds):  31.19220733642578
-Test: Average Episodic Reward:  8.1
-  \end{verbatim}
-  \end{framed}
-  \caption{Outcome of applying Q Learning to solve the Frozen Lake
-  problem}
-  \label{lst:taxi_qlearn}
-\end{listing}
-
-\section{SARSA Algorithm}
-SARSA (State-Action-Reward-State-Action) is an \emph{on-policy} TD algorithm.
-In SARSA, the state-action value (Q) function is updated using the
-following equation:
+\section{SARSA}
+\index{Temporal Difference (TD) Learning!TD Control!SARSA}
+SARSA is an \emph{on-policy} TD control algorithm. Its name lists the
+five quantities used in each update: state, action, reward, next state
+and next action, $(s, a, r, s', a')$. The update is
 \begin{equation}
-  Q(s,a) = Q(s,a) + \alpha (r + \gamma Q(s', a') - Q(s,a))
+  Q(s,a) \leftarrow Q(s,a) + \alpha\,[\,r + \gamma Q(s', a') - Q(s,a)\,]
   \label{eq:sarsa}
 \end{equation}
-where $a'$ is the action selected by the current policy for the next state
-$s'$. 
-
-The steps involved in SARSA algorithm are as follows:
+where $a'$ is the action that the $\epsilon$-greedy policy actually
+chooses in $s'$ (and $Q(s',a')$ is replaced by zero when $s'$ is
+terminal). The steps are:
 \begin{enumerate}
-  \item Initialize Q values to some arbitrary values.
-  \item Select $\epsilon-$greedy policy for state transitions.
-  \item Update Q values using equation \eqref{eq:sarsa} where
-    $a'$ is the action selected by the $\epsilon-$greedy policy for
-    the next state $s'$.
-  \item Repeat above three states until the terminal state is reached.
+  \item Initialise $Q(s,a)$ arbitrarily, for example to zero.
+  \item At the start of an episode, choose $a$ in the start state $s$
+    with the $\epsilon$-greedy policy.
+  \item Take $a$, and observe $r$ and $s'$.
+  \item Choose $a'$ in $s'$ with the $\epsilon$-greedy policy.
+  \item Update $Q(s,a)$ with \eqref{eq:sarsa}, then set
+    $s \leftarrow s'$ and $a \leftarrow a'$.
+  \item Repeat steps 3 to 5 until the episode ends, and repeat for many
+    episodes, decaying $\epsilon$ after each one.
 \end{enumerate}
 
-The SARSA algorithm uses the same $\epsilon-$greedy policy both for
-generating its current experiences (behaviour policy) and for updating
-Q table (learning target policy). The Python code for SARSA algorithm
-implementation is provided in the Listing \ref{lst:sarsa}. The code is
-very similar to that of Q-learning code provided in listing
-\ref{lst:qlearn} except for the \texttt{upate\_q\_table()} function. 
+Because the target uses the action the agent will really take, SARSA
+learns the values of the $\epsilon$-greedy policy it follows, including
+the cost of its exploratory actions. The behaviour and target policies
+are the same, which makes SARSA on-policy. It converges to an optimal
+policy and action-value function if every state-action pair is visited
+infinitely often, the learning rates decrease suitably, and the policy
+becomes greedy in the limit, for example with $\epsilon$ decaying to
+zero \cite{singh2000convergence, sutton2018reinforcement}.
+
+The implementation in Listing~\ref{lst:sarsa} reuses the Q-learning
+agent and replaces only the update and the training loop, in which the
+next action must be chosen before the update is made.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-import numpy as np
-import sys 
-import time
+\begin{pygments}[frame=single,indent=L]{python}
+class SarsaAgent(QLearningAgent):
+  def update(self, s, a, r, s_next, a_next, terminated):
+    future = 0.0 if terminated else self.Q[s_next, a_next]
+    td_error = r + self.gamma * future - self.Q[s, a]
+    self.Q[s, a] += self.alpha * td_error
 
-class AgentSARSA():
-  def __init__(self, env, alpha=0.3, gamma=0.99, fixed_epsilon=None):
-    self.env = env
-    self.alpha = alpha # learning rate
-    self.gamma = gamma # discount factor
-    if fixed_epsilon is None:
-      self.epsilon = 1.0      # exploration probability
-      self.eps_min = 0.01
-      self.decay_rate = 0.999
-      self.decay_flag = True
-    else:
-      self.epsilon = fixed_epsilon
-      self.decay_flag = False 
-
-    print('Environment Name: ', self.env.spec.name)
-    print('RL Agent: ', 'SARSA')
-
-    # initialize Q table
-    self.Q = np.zeros((self.env.observation_space.n, 
-                              self.env.action_space.n))
-
-
-  def epsilon_greedy_policy(self, state, epsilon):
-    randvar = np.random.uniform(0, 1)
-    if randvar < epsilon:
-      action = self.env.action_space.sample() # explore
-    else:
-      if np.max(self.Q[state]) > 0: 
-        action = np.argmax(self.Q[state]) # exploit
-      else:
-        action = self.env.action_space.sample() # explore
-    return action
-
-
-  def update_q_table(self, s, a, r, s_next, a_next):
-    self.Q[s][a] += self.alpha * (r + self.gamma * \
-                      self.Q[s_next][a_next] - self.Q[s][a])
-  
-  def train(self, num_episodes=1000, freq=1000, filename=None):
-    if filename is not None:
-      file = open(filename, "w")
-    ep_rewards = []
-    start = time.time()
-    for i in range(num_episodes):
-      ep_reward = 0
-      state = self.env.reset()[0] #reset the environment
-      action = self.epsilon_greedy_policy(state, self.epsilon) 
+  def train(self, n_episodes):
+    returns = []
+    state, _ = self.env.reset(seed=self.seed)
+    for i in range(n_episodes):
+      if i > 0:
+        state, _ = self.env.reset()
+      action = self.epsilon_greedy(state)
+      total = 0.0
       while True:
-        # get next_state and reward
-        next_state, reward, done, _, _ = self.env.step(action)
-
-        # get action for next_state
-        next_action = self.epsilon_greedy_policy(next_state, self.epsilon)
-
-        # update q table
-        self.update_q_table(state, action, reward, \
-                                 next_state, next_action)
-
-        # epsodic reward
-        ep_reward += reward
-
-        # prepare for next iteration
-        state = next_state
-        action = next_action
-        if done:
-          ep_rewards.append(ep_reward)
+        next_state, reward, terminated, truncated, _ = \
+            self.env.step(action)
+        next_action = self.epsilon_greedy(next_state)
+        self.update(state, action, reward, next_state, next_action,
+                    terminated)
+        total += reward
+        state, action = next_state, next_action
+        if terminated or truncated:
           break
-      #end of while loop
-      if self.decay_flag: # allow epsilon decay
-        self.epsilon = max(self.epsilon * self.decay_rate, self.eps_min)
-
-      if filename is not None:
-        file.write("{}\t{}\n".format(np.mean(ep_rewards), self.epsilon))
-      if i % freq == 0:
-        print('\rEpisode: {}/{}, Average episodic Reward:{:.3f}.'\
-              .format(i, num_episodes, np.mean(ep_rewards)), end="")
-        sys.stdout.flush()
-    #end of for loop
-    end = time.time()
-    print('\n Training Time: ', (end-start))
-    if filename is not None:
-      file.close()
-
-  def validate(self, num_episodes=10):
-    ep_rewards = []
-    for i in range(num_episodes):
-      state = self.env.reset()[0]
-      ep_reward = 0
-      while True:
-        action = self.epsilon_greedy_policy(state, epsilon=0)
-        next_state, reward, done, _, _ = self.env.step(action)
-        ep_reward += reward
-        state = next_state 
-        if done:
-          ep_rewards.append(ep_reward)
-          break
-    print('\nAverage Episodic Reward: ', np.mean(ep_rewards))
-
-  def display_q_table(self):
-    print("\n ------------------ \n")
-    print(self.Q)
-    print("\n ------------------ \n")
-
-  def __delete__(self):
-    self.env.close()
-  \end{pygments}
-  \caption{Python Code for SARSA Algorithm}
+      returns.append(total)
+      self.epsilon = max(self.epsilon * self.decay, self.eps_min)
+    return returns
+\end{pygments}
+  \caption{SARSA (\texttt{chap04/sarsa.py}).}
   \label{lst:sarsa}
 \end{listing}
 
-The performance of SARSA algorithm in solving the \texttt{Taxi} and
-the \texttt{FrozenLake} problem is shown in the code listings
-\ref{lst:taxi_sarsa} and \ref{lst:flake_sarsa} respectively. Comparing
-these outcomes with those provided in the code listing
-\ref{lst:taxi_qlearn} and \ref{lst:flake_qlearn}, we find that SARSA
-takes longer time to train over the same number of episodes in the
-case of \texttt{Taxi} problem with poor performance (lower episodic
-reward). The performance is almost similar in case of
-\texttt{Frozen Lake} problem. The same is reflected in the plot shown
-in Figure \ref{fig:qlearn_sarsa_taxi}. We use decaying epsilon for
-both the algorithms.
+\section{Solving Frozen Lake and Taxi}
+We now apply both algorithms to two problems from
+Chapter~\ref{chap:mdp}: Frozen Lake on the $4 \times 4$ map without
+slipping, so that every action has its intended effect, and Taxi. Unlike
+the DP methods of Chapter~\ref{chap:mdp}, the agents never see the
+transition model; they learn only from the rewards they receive. Both
+use $\alpha = 0.1$ and $\gamma = 0.99$, and $\epsilon$ decays from 1 by
+a factor of 0.999 after every episode, down to 0.01. After training,
+the greedy policy is evaluated on 1000 episodes, started with seeds 0
+to 999, as in Chapter~\ref{chap:mdp}.
+
+Listing~\ref{lst:flake_qlearn} trains both agents on Frozen Lake for
+1000 episodes. The only reward is $+1$ for reaching the goal, so the
+return of an episode is 1 for success and 0 for failure. Both greedy
+policies reach the goal in every evaluation episode, in six steps, the
+shortest possible path. The returns during training are lower because
+the agents are still exploring: after 1000 episodes, $\epsilon$ has
+decayed only to $0.999^{1000} \approx 0.37$.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-if __name__ == '__main__':
-    env = gym.make('Taxi-v3')
-    agent = AgentSARSA(env, alpha=0.1)
-    agent.train(num_episodes=20000, filename='taxi_sarsa.tsv')
-    agent.validate()
-  \end{pygments}
-  \begin{framed}
-    \begin{verbatim}
-Environment Name:  Taxi
-RL Agent:  SARSA
-Episode: 19000/20000, Average episodic Reward:-1849.457.
-Training Time:  261.57872462272644
-Test:Average Episodic Reward:  -409.2    
-\end{verbatim}
-  \end{framed}
-  \caption{Output of SARSA algorithm when applied to solve the 'Taxi-v3'
-  problem.}
-  \label{lst:taxi_sarsa}
+\begin{pygments}[frame=single,indent=L]{python}
+from qlearn import QLearningAgent
+from sarsa import SarsaAgent
+from td_utils import make_env, run_episodes
+
+env = make_env("frozenlake")   # 4x4 map, not slippery
+for Agent in [QLearningAgent, SarsaAgent]:
+  agent = Agent(env, alpha=0.1, gamma=0.99, seed=0)
+  returns = agent.train(n_episodes=1000)
+  print(f"--- {Agent.__name__}")
+  print(f"Mean return, last 100 training episodes: "
+        f"{sum(returns[-100:]) / 100:.2f}")
+  results = run_episodes(env, agent.greedy, n_episodes=1000, seed=0)
+  print(f"Greedy policy: success rate {results['success_rate']:.3f}, "
+        f"mean steps {results['mean_steps']:.1f}")
+env.close()
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap04_frozenlake.out}
+\end{framed}
+  \caption{Q-learning and SARSA on Frozen Lake (not slippery)
+    (\texttt{chap04/frozenlake\_demo.py}).}
+  \label{lst:flake_qlearn}
 \end{listing}
 
+Taxi is harder: it has 500 states instead of 16, and an episode needs
+about a dozen correct actions in a row. Listing~\ref{lst:taxi_qlearn}
+trains both agents for 20\,000 episodes. The Q-learning policy
+achieves a mean return of 7.871, exactly the return of the optimal
+policy found by value iteration in Chapter~\ref{chap:mdp} on the same
+1000 episodes. The SARSA policy also delivers the passenger every time,
+but takes slightly longer routes on average.
+
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-if __name__ == '__main__':
-    env = gym.make('FrozenLake-v1', is_slippery=False)
-    agent = AgentSARSA(env, alpha=0.1)
-    agent.train(num_episodes=1000, filename='flake_sarsa.tsv')
-    agent.validate()
-  \end{pygments}
-  \begin{framed}
-    \begin{verbatim}
-Environment Name:  FrozenLake
-RL Agent:  SARSA
-Episode: 900/1000, Average episodic Reward:0.238.
-Training Time:  0.20873093605041504
-Test:Average Episodic Reward:  1.0
-\end{verbatim}
-  \end{framed}
-  \caption{Output of SARSA Algorithm when applied to solve the Frozen
-  Lake problem}
-  \label{lst:flake_sarsa}
+\begin{pygments}[frame=single,indent=L]{python}
+from qlearn import QLearningAgent
+from sarsa import SarsaAgent
+from td_utils import make_env, run_episodes
+
+env = make_env("taxi")
+for Agent in [QLearningAgent, SarsaAgent]:
+  agent = Agent(env, alpha=0.1, gamma=0.99, seed=0)
+  returns = agent.train(n_episodes=20_000)
+  print(f"--- {Agent.__name__}")
+  print(f"Mean return, last 100 training episodes: "
+        f"{sum(returns[-100:]) / 100:.2f}")
+  results = run_episodes(env, agent.greedy, n_episodes=1000, seed=0)
+  print(f"Greedy policy: mean return {results['mean_return']:.3f}, "
+        f"success rate {results['success_rate']:.3f}")
+env.close()
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap04_taxi.out}
+\end{framed}
+  \caption{Q-learning and SARSA on Taxi (\texttt{chap04/taxi\_demo.py}).}
+  \label{lst:taxi_qlearn}
 \end{listing}
+
+A single training run can be lucky or unlucky, so
+Table~\ref{tab:td_results} repeats each experiment with ten training
+seeds. On Taxi, Q-learning finds a policy with the optimal return with
+nine of the ten seeds, and the tenth is only 0.008 worse; SARSA's policies deliver
+the passenger in every episode, with a mean return about 0.1 lower. On
+Frozen Lake, Q-learning succeeds with all ten seeds, while one SARSA
+policy (seed 2) never reaches the goal. Its greedy policy moves left
+from the start state, into the wall, and so stays where it is until the
+time limit. SARSA learned the values of the $\epsilon$-greedy policy,
+for which $\epsilon$ was still about 0.37. For that policy, bumping into
+the wall first costs almost nothing, because exploration soon moves the
+agent on: the learned values of ``left'' and ``down'' in the start
+state are 0.345 and 0.344. The greedy policy, which never explores,
+turns this small difference into a policy that never moves.
+Q-learning learns the values of the greedy policy itself, for which
+moving into the wall is always worse. With longer training, $\epsilon$
+decays further and SARSA's values move closer to those of the greedy
+policy.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap04_td}
+  \caption{Greedy policies learned by Q-learning and SARSA with ten
+    training seeds each, on Frozen Lake (not slippery) and Taxi;
+    ``Episodes'' is the number of training episodes. Each policy was
+    evaluated over 1000 episodes (seeds 0 to 999). Mean return and
+    success rate are averaged over the seeds, with 95\% $t$ intervals;
+    the last column counts the seeds whose policy succeeded in every
+    evaluation episode. The
+    value iteration row is the optimal policy from
+    Table~\ref{tab:dp_results}, evaluated on the same episodes.}
+  \label{tab:td_results}
+\end{table}
+
+Figure~\ref{fig:qlearn_sarsa_taxi} shows how the return improves during
+training on Taxi. Both algorithms start with very negative returns, as
+the nearly random policy makes many illegal pick-ups and drop-offs and
+runs into the 200-step limit. Q-learning improves faster in the early
+episodes; after about 5000 episodes both curves level off just below the
+returns of the greedy policies, because the agents still explore with
+$\epsilon = 0.01$.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.5]{./figures/chap04/qlearn_sarsa_taxi.png}
-  \caption{Comparing the training performance of SARSA and Q learning
-    algorithm for \texttt{Taxi-v3} environment.}
-    \label{fig:qlearn_sarsa_taxi}
+  \includegraphics[width=0.85\textwidth]{./figures/chap04/qlearn_sarsa_taxi.png}
+  \caption{Training curves of Q-learning and SARSA on Taxi: the return
+    of each training episode, averaged over the last 100 episodes; the
+    line is the mean over ten seeds and the band the range from the
+    lowest to the highest seed. Returns below $-250$ (the first few
+    hundred episodes) are not shown.}
+  \label{fig:qlearn_sarsa_taxi}
 \end{figure}
 
-\section{Difference between Q-Learning and SARSA Algorithms}
-Q-Learning and SARSA are both popular algorithms in reinforcement
-learning for finding the optimal policy in an unknown environment.
-They share many similarities but also have a key difference in how
-they update their values, leading to distinct advantages and
-disadvantages.
-
-Here's a breakdown of their key differences:
-
-\begin{enumerate}
-  \item Update Rule:
-    \begin{itemize}
-      \item Q-Learning: This algorithm is off-policy, meaning it
-        learns the optimal policy regardless of the policy currently
-        being followed. During updates, it uses the maximum Q-value
-        for the next state, essentially assuming the best possible
-        action will be taken from that point. This makes it more
-        optimistic and can lead to faster convergence to the optimal
-        policy.
-
-      \item SARSA: This algorithm is on-policy, meaning it updates its
-        values based on the policy it's currently following (usually
-        an epsilon-greedy policy). It uses the Q-value of the next
-        state and the action actually taken according to the policy.
-        This makes it more realistic and less prone to overestimation,
-        but it can also be slower to converge and potentially get
-        stuck in sub-optimal policies.  
-    \end{itemize} 
-
-  \item Exploration-Exploitation Trade-off:
-    \begin{itemize}
-      \item Q-Learning: Since it uses the maximum Q-value for the next
-        state, Q-learning implicitly encourages exploration by
-        considering all possible actions even if not currently chosen.
-        This can be helpful in navigating complex environments.
-
-      \item SARSA: Because it relies on the actual action taken, SARSA
-        might struggle with exploration if the chosen action leads to
-        areas with low rewards. This can make it prone to getting
-        stuck in local optima.  
-      \end{itemize}
-    \item Convergence:
-      \begin{itemize}
-        \item Q-Learning: Generally, Q-learning converges faster to
-          the optimal policy due to its optimistic update rule and
-          implicit exploration. However, it may require a larger
-          learning rate and can exhibit some instability during
-          learning.
-
-        \item SARSA: While often slower to converge, SARSA's updates
-          are more stable and realistic. It also offers better
-          guarantees of convergence under certain conditions.
-        \end{itemize}
-\end{enumerate}
-
-To summarize, the choice between these algorithms depends on your specific needs:
-
+\section{Comparing Q-Learning and SARSA}
+Q-learning and SARSA differ only in the target of their updates, but
+this leads to different behaviour.
 \begin{itemize}
-  \item Q-Learning: Choose it if you want faster convergence, implicit
-    exploration, and flexibility in switching policies.
-
-  \item SARSA: Choose it if you prioritize stability, realistic
-    updates, and guaranteed convergence (in some cases).  Ultimately,
-    experimenting with both algorithms in your specific environment
-    can help you determine which one performs better.
+  \item \textbf{What they learn.} Q-learning is off-policy: its target
+    uses the greedy action in the next state, so it learns $Q^*$
+    whatever exploratory policy generates the experience, provided
+    every state-action pair keeps being updated. SARSA is on-policy: it
+    learns the values of the $\epsilon$-greedy policy it follows. It
+    finds an optimal policy only if $\epsilon$ decays to zero; with a
+    fixed $\epsilon$ it finds the best $\epsilon$-greedy policy.
+  \item \textbf{Behaviour while learning.} Because SARSA's values
+    include the cost of exploration, it prefers actions that are safe
+    when an occasional random action is taken. In the cliff-walking
+    example of Sutton and Barto \cite{sutton2018reinforcement}, where
+    stepping off a cliff costs $-100$, SARSA learns a longer path away
+    from the edge and obtains higher returns during training, while
+    Q-learning learns the shortest path along the edge and falls off
+    more often while exploring. If $\epsilon$ is gradually reduced, both
+    converge to the optimal policy.
+  \item \textbf{Bias.} Q-learning's target takes the maximum of
+    estimated values. When the estimates are noisy, the maximum of the
+    estimates tends to be larger than the maximum of the true values, a
+    positive bias called \emph{maximisation bias}
+    \cite{sutton2018reinforcement}. It is the reason for the double
+    Q-learning, used with deep networks in
+    Section~\ref{sec:ddqn}.
+  \item \textbf{Convergence.} In the tabular case both algorithms
+    converge, under the conditions given above: Q-learning to $Q^*$ if
+    all pairs keep being visited \cite{watkins1992q}, SARSA to an
+    optimal policy if the policy also becomes greedy in the limit
+    \cite{singh2000convergence}.
 \end{itemize}
 
-\section{Conclusion}
-Temporal difference learning approaches use a bootstrapping process to
-estimate the value functions where in the current estimates are
-approximated based on past estimates. These are model-free approaches
-that can be applied non-episodic tasks as well thereby deriving the
-best of both Monte-Carlo and Dynamic Programming approaches.
-Specifically, we review two popular TD approaches namely, Q-learning
-and SARSA algorithms and critically analyzes their advantages and
-disadvantages. 
+Our experiments show both sides of the comparison. On Taxi, where
+exploration is cheap, Q-learning improved faster and found optimal
+policies, while SARSA's greedy policies were close to optimal. On Frozen
+Lake, a short training run left one SARSA policy stuck, because its
+values belonged to a policy that still explored a great deal. Which
+algorithm is better depends on the task and on whether the returns
+obtained during learning matter as well as the final policy.
 
-
+\section{Summary}
+Temporal difference learning updates value estimates after every step,
+using the reward just received and the current estimate of the next
+state's value. Like Monte Carlo methods, it learns from experience
+without a model of the environment; like dynamic programming, it
+bootstraps from its own estimates, so it does not need to wait until
+the end of an episode and can be applied to continuing tasks. We
+studied two TD control algorithms: Q-learning, which learns the optimal
+action values off-policy, and SARSA, which learns the values of the
+policy it follows. Both solved the deterministic Frozen Lake and Taxi
+problems, Q-learning reaching the same return as value iteration on
+Taxi. Tabular methods need a table entry for every state-action pair;
+the next chapter replaces the table with a neural network, which makes
+much larger problems tractable.

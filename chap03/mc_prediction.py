@@ -24,7 +24,7 @@ def sample_policy(state, rng):
 
 def mc_predict(env, policy, n_episodes, gamma=1.0, first_visit=True,
                seed=0):
-  """Estimate Q(s, a) as the mean of the returns that follow (s, a)."""
+  """Estimate Q(s, a): the mean of the returns that follow (s, a)."""
   rng = np.random.default_rng(seed)
   n_actions = env.action_space.n
   N = defaultdict(lambda: np.zeros(n_actions))   # visit counts
@@ -48,10 +48,13 @@ def q_to_v(Q, policy_probs):
 
 
 if __name__ == "__main__":
+  from blackjack_exact import evaluate
   env = make_env()
   Q, N = mc_predict(env, sample_policy, n_episodes=500_000)
   V = q_to_v(Q, sample_policy_probs)
+  _, V_exact, _ = evaluate(sample_policy_probs)  # check only
   print("States visited:", len(V))
   for s in [(21, 10, 0), (20, 5, 0), (13, 2, 1)]:
-    print(f"V{s} = {V[s]:+.3f}")
+    print(f"V{s}: estimate {V[s]:+.3f}, exact {V_exact[s]:+.3f}, "
+          f"visits {N[s].sum():.0f}")
   env.close()

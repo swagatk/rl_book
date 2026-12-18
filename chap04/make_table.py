@@ -14,7 +14,7 @@ import numpy as np
 
 T95 = {2: 12.706, 3: 4.303, 4: 3.182, 5: 2.776, 6: 2.571, 7: 2.447,
        8: 2.365, 9: 2.306, 10: 2.262}   # two-sided t quantiles, df = n-1
-ENV_NAMES = {"frozenlake": "Frozen Lake (not slippery)", "taxi": "Taxi"}
+ENV_NAMES = {"frozenlake": "Frozen Lake", "taxi": "Taxi"}
 CHAP02 = os.path.join("..", "chap02", "results", "dp_results.json")
 
 
@@ -32,8 +32,8 @@ def make_table(data, chap02=None):
            f"% git commit {data['provenance']['git_commit']},"
            f" gymnasium {data['provenance']['gymnasium']}",
            "\\begin{tabular}{llcccc}", "\\hline",
-           "Environment & Method & Training episodes & Mean return & Success rate"
-           " & Seeds always successful \\\\", "\\hline"]
+           "Environment & Method & Episodes & Mean return & Success rate"
+           " & Seeds at 100\\% \\\\", "\\hline"]
   episodes = data["provenance"]["episodes"]
   for env in ENV_NAMES:
     if env != "frozenlake":
@@ -49,7 +49,7 @@ def make_table(data, chap02=None):
     if env == "taxi" and chap02:
       vi = next(r for r in chap02["results"]
                 if r["env"] == "taxi" and r["method"] == "Value iteration")
-      lines.append(f"Taxi & Value iteration (Chapter~\\ref{{chap:mdp}}) & -- &"
+      lines.append(f"Taxi & Value iteration (Ch.~\\ref{{chap:mdp}}) & -- &"
                    f" ${vi['mean_return']:.3f}$ & ${vi['success_rate']:.3f}$ & -- \\\\")
   lines += ["\\hline", "\\end{tabular}"]
   return "\n".join(lines) + "\n"
@@ -58,8 +58,10 @@ def make_table(data, chap02=None):
 if __name__ == "__main__":
   with open("results/td_results.json") as f:
     data = json.load(f)
-  with open(CHAP02) as f:
-    chap02 = json.load(f)
+  chap02 = None
+  if os.path.exists(CHAP02):         # value iteration row from Chapter 2
+    with open(CHAP02) as f:
+      chap02 = json.load(f)
   out = "../latex/tables/chap04_td.tex"
   with open(out, "w") as f:
     f.write(make_table(data, chap02))
