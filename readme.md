@@ -33,6 +33,7 @@ Needs NumPy, Matplotlib and Gymnasium 1.3 or later; no GPU. Run the scripts from
 
 * Estimating pi: `python estimate_pi.py`
 * The Blackjack environment: `python blackjack_demo.py`
+* Two example deals (Figure 3.2): `python draw_states.py`
 * Monte Carlo prediction: `python mc_prediction.py`
 * Monte Carlo control: `python mc_control.py`
 * Exact values from the rules (used only for checking): `blackjack_exact.py`
