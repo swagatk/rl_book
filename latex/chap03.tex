@@ -222,7 +222,7 @@ by the player is the tuple (player's sum, dealer's face-up card, usable
 ace), where the dealer's card is 1 for an ace.
 Listing~\ref{lst:bj_env} creates the environment, plays one step and
 prints what the environment returns. Figure~\ref{fig:bj_viz} shows two
-states of the game.
+opening deals and the states they produce.
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
@@ -249,13 +249,14 @@ env.close()
 
 \begin{figure}[htbp]
   \centering
-  \begin{tabular}{cc}
-  \includegraphics[scale=0.4]{./figures/chap03/blackjack_env.png} &
-  \includegraphics[scale=0.4]{./figures/chap03/blackjack_env_ace.png}\\
-  (a) & (b)
-\end{tabular}
-  \caption{Two states of the Blackjack environment, rendered with
-    Gymnasium. The state in (b) has a usable ace.}
+  \includegraphics[width=0.8\textwidth]{./figures/chap03/bj_states.png}
+  \caption{Two opening deals in the Blackjack environment and the states
+    the player observes, drawn from the cards the environment dealt.
+    The dealer's second card is face down. (a) The deal of Listing~\ref{lst:bj_env} (seed 1). (b) The first
+    seed whose opening hand has a usable ace and a sum below 21: the ace
+    counts as 11, so the sum is 18. The environment deals ranks only, so
+    every ten-valued card is shown as 10.
+    Drawn by \texttt{chap03/draw\_states.py}.}
   \label{fig:bj_viz}
 \end{figure}
 

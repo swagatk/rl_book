@@ -11,8 +11,8 @@ import pathlib
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
 SCRIPTS = ["mc_utils.py", "blackjack_exact.py", "estimate_pi.py", "blackjack_demo.py",
-           "mc_prediction.py", "mc_control.py", "plot_blackjack.py", "run_experiments.py",
-           "make_table.py", "make_figures.py", "test_mc.py"]
+           "mc_prediction.py", "mc_control.py", "plot_blackjack.py", "draw_states.py",
+           "run_experiments.py", "make_table.py", "make_figures.py", "test_mc.py"]
 OUTPUTS = ["chap03_pi.out", "chap03_blackjack.out", "chap03_prediction.out", "chap03_control.out"]
 
 

@@ -142,3 +142,16 @@ def test_control_seeds_see_different_deals():
     hands.append([env.reset()[0] for _ in range(50)])
   assert hands[0] != hands[1]
   assert hands[0][1:] != hands[1][:-1]
+
+
+def test_figure_deals_match_the_environment_and_the_rules():
+  from draw_states import deal, first_usable_ace_seed
+  player, dealer, state = deal(1)               # the deal of Listing 3.2
+  assert state == (20, 7, 0) and dealer[0] == 7
+  seed = first_usable_ace_seed()
+  player, dealer, state = deal(seed)
+  assert state[2] == 1 and state[0] < 21 and 1 in player
+  assert all(deal(s)[2][2] == 0 or deal(s)[2][0] == 21 for s in range(seed))
+  for s in [1, seed]:                           # cards agree with the state
+    player, dealer, state = deal(s)
+    assert state == bj.observation(sum(player), 1 in player, dealer[0])
