@@ -50,7 +50,7 @@ def unpack(batch):
 class SumTree:
   def __init__(self, capacity):
     self.capacity = capacity                 # n, the number of leaves
-    self.tree = np.zeros(2 * capacity - 1)   # priorities and their sums
+    self.tree = np.zeros(2 * capacity - 1)   # priorities and sums
     self.data = np.empty(capacity, dtype=object)
     self.pointer = 0             # where the next experience is stored
     self.full = False
@@ -69,7 +69,7 @@ class SumTree:
       self.tree[tree_index] = self.tree[left] + self.tree[left + 1]
 
   def get_leaf(self, v):
-    """Find the leaf whose segment of [0, total priority) contains v."""
+    """Find the leaf whose segment of the line contains v."""
     i = 0
     while i < self.capacity - 1:             # until i is a leaf
       left, right = 2 * i + 1, 2 * i + 2
@@ -112,7 +112,8 @@ class PrioritisedReplayBuffer:
     p = np.array(priorities) / self.tree.total_priority
     weights = (len(self) * p) ** (-self.b)
     self.b = min(1.0, self.b + self.b_increment)
-    return indices, batch, (weights / weights.max()).astype(np.float32)
+    weights = (weights / weights.max()).astype(np.float32)
+    return indices, batch, weights
 
   def update_priorities(self, indices, td_errors):
     priorities = (np.abs(td_errors) + self.e) ** self.a

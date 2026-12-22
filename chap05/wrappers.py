@@ -28,5 +28,6 @@ def make_atari(name="ALE/MsPacman-v5", clip_reward=True,
   env = AtariPreprocessing(env, frame_skip=4, screen_size=84)
   env = FrameStackObservation(env, 4)        # shape (4, 84, 84)
   space = gym.spaces.Box(0, 255, (84, 84, 4), np.uint8)
-  env = TransformObservation(env, lambda x: np.moveaxis(x, 0, -1), space)
+  env = TransformObservation(
+      env, lambda x: np.moveaxis(x, 0, -1), space)
   return ClipReward(env) if clip_reward else env

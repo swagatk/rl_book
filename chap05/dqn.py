@@ -98,8 +98,8 @@ class DQNPERAgent(DQNAgent):
 
 
 def train(env, agent, n_steps, seed=0):
-  """Train for n_steps environment steps. Returns the step at which each
-  episode ended, and the return of each episode."""
+  """Train for n_steps environment steps. Returns the step at which
+  each episode ended, and the return of each episode."""
   end_steps, returns = [], []
   state, _ = env.reset(seed=seed)
   score = 0.0

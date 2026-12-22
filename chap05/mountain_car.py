@@ -7,10 +7,10 @@ import numpy as np
 
 
 def energy(state):
-  """Energy of the car, scaled so that it is 0 at rest at the bottom of
-  the valley and 1 at rest at the flag (x = 0.5)."""
+  """Energy of the car, scaled so that it is 0 at rest at the bottom
+  of the valley and 1 at rest at the flag (x = 0.5)."""
   x, v = state
-  def raw(x, v):          # kinetic plus potential energy per unit mass
+  def raw(x, v):      # kinetic plus potential energy per unit mass
     return 0.5 * v**2 + 0.0025 / 3 * np.sin(3 * x)
   bottom, flag = raw(-np.pi / 6, 0.0), raw(0.5, 0.0)
   return (raw(x, v) - bottom) / (flag - bottom)

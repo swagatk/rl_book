@@ -18,6 +18,12 @@ def conv_q_network(n_actions, obs_shape=(84, 84, 4)):
       L.Dense(int(n_actions))])
 
 
+# settings for a short run; the original DQN used 50 million steps
+SETTINGS = dict(lr=1e-4, buffer_size=50_000, batch_size=32,
+                train_start=5000, train_every=4, target_every=2000,
+                eps_steps=50_000, eps_min=0.05)
+
+
 def dueling_q_network(n_actions, obs_shape=(84, 84, 4)):
   """Dueling architecture: Q(s, a) = V(s) + A(s, a) - mean_a A(s, a)."""
   body = conv_q_network(n_actions, obs_shape)
@@ -30,11 +36,6 @@ def dueling_q_network(n_actions, obs_shape=(84, 84, 4)):
   q = keras.layers.Subtract()([keras.layers.Add()([v, adv]), mean])
   return keras.Model(body.inputs[0], q)
 
-
-# settings for a short run; the original DQN used 50 million steps
-SETTINGS = dict(lr=1e-4, buffer_size=50_000, batch_size=32,
-                train_start=5000, train_every=4, target_every=2000,
-                eps_steps=50_000, eps_min=0.05)
 
 
 if __name__ == "__main__":

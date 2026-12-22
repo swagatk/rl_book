@@ -1,105 +1,94 @@
 """
-Monte-Carlo Policy Gradient
-REINFORCE algorithm
-Credits: Sthanikam Santosh
-URL: https://medium.com/@sthanikamsanthosh1994/reinforcement-learning-part-2-policy-gradient-reinforce-using-tensorflow2-a386a11e1dc6
+REINFORCE (Monte Carlo policy gradient) for discrete actions, with an
+optional learned baseline V(s).
 """
-
-import tensorflow as tf
-import tensorflow_probability as tfp
+import keras
 import numpy as np
+import tensorflow as tf
 
-class PolicyNetwork():
-    def __init__(self, obs_shape, n_actions, lr=0.0001, fc1_dim=256, fc2_dim=256):
-        self.fc1_dim = fc1_dim
-        self.fc2_dim = fc2_dim
-        self.n_actions = n_actions
-        self.obs_shape = obs_shape
-        self.lr = lr
-        self.model = self._build_model()
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
-        
-    def _build_model(self):
-        inputs = tf.keras.layers.Input(shape=self.obs_shape)
-        fc1 = tf.keras.layers.Dense(self.fc1_dim, activation='relu')(inputs)
-        fc2 = tf.keras.layers.Dense(self.fc2_dim, activation='relu')(fc1)
-        outputs = tf.keras.layers.Dense(self.n_actions, activation='softmax')(fc2)
-        model = tf.keras.models.Model(inputs, outputs, name='policy_network')
-        model.summary()
-        return model
-        
-    def __call__(self, state):
-        state = tf.expand_dims(tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        pi = tf.squeeze(self.model(state))
-        return pi
+from pg_utils import dense_network
+
+
+def discounted_returns(rewards, gamma):
+  """G_t = r_{t+1} + gamma * G_{t+1}, computed from the last step."""
+  returns = np.zeros(len(rewards), dtype=np.float32)
+  g = 0.0
+  for t in reversed(range(len(rewards))):
+    g = rewards[t] + gamma * g
+    returns[t] = g
+  return returns
 
 
 class REINFORCEAgent:
-    def __init__(self, obs_shape, n_actions, alpha=0.0005, gamma=0.99):
-        self.gamma = gamma
-        self.lr = alpha
-        self.n_actions = n_actions
-        self.states = []
-        self.actions = []
-        self.rewards = []
-        self.obs_shape = obs_shape
-        self.name = 'REINFORCE'
-        # create policy network
-        self.actor = PolicyNetwork(obs_shape, n_actions, lr=self.lr)
-            
-    def policy(self, state):
-        probs = self.actor(state)
-        action_probs = tfp.distributions.Categorical(probs=probs)
-        action = action_probs.sample()
-        return action.numpy()
-    
-    def store_transitions(self, state, action, reward):
-        self.states.append(state)
-        self.actions.append(action)
-        self.rewards.append(reward)
-        
-    def calculate_return(self, rewards):
-        G = np.zeros_like(rewards)
-        for t in range(len(rewards)):
-            G_sum = 0
-            for k in range(t, len(rewards)):
-                G_sum += rewards[k] * self.gamma
-            G[t] = G_sum
-        return G
-    
-    def train(self):
-        actions = tf.convert_to_tensor(self.actions, dtype=tf.float32)
-        rewards = np.array(self.rewards)
-        # compute returns
-        G = self.calculate_return(rewards)
-        # optimize with gradient ascent
-        with tf.GradientTape() as tape:
-            loss = 0
-            for idx, (g, state) in enumerate(zip(G, self.states)):
-                state = tf.convert_to_tensor(state, dtype=tf.float32)
-                probs = self.actor(state)
-                action_probs = tfp.distributions.Categorical(probs=probs)
-                log_prob = action_probs.log_prob(actions[idx])
-                loss += -g * tf.squeeze(log_prob)
-        trainable_params = self.policy.model.trainable_variables
-        gradient = tape.gradient(loss,  trainable_params)
-        self.policy.optimizer.apply_gradients(zip(gradient, trainable_params))
-        # empty the buffer
-        self.states = []
-        self.actions = []
-        self.rewards = []
-        
-        
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.actor.model.save_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.actor.model.load_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-    
+  def __init__(self, n_inputs, n_actions, hidden=(128, 128), lr=1e-3,
+               gamma=0.99, baseline=False, lr_baseline=1e-3, seed=0):
+    self.gamma = gamma
+    # the network outputs logits; softmax turns them into pi(a|s)
+    self.policy = dense_network(n_inputs, n_actions, hidden,
+                                last_scale=0.01)
+    self.optimizer = keras.optimizers.Adam(lr)
+    self.baseline = baseline
+    if baseline:
+      self.value = dense_network(n_inputs, 1, hidden)
+      self.value_optimizer = keras.optimizers.Adam(lr_baseline)
+    self.rng = np.random.default_rng(seed)
+    self.logits = tf.function(self.policy, jit_compile=True)
+
+  def choose_action(self, state):      # sample from pi(a|s)
+    logits = self.logits(state[None])[0].numpy()
+    # adding Gumbel noise and taking the maximum samples from softmax
+    return int(np.argmax(logits + self.rng.gumbel(size=len(logits))))
+
+  def greedy(self, state):
+    return int(np.argmax(self.logits(state[None])[0]))
+
+  @tf.function(reduce_retracing=True)
+  def update(self, states, actions, returns):
+    advantages = returns
+    if self.baseline:
+      with tf.GradientTape() as tape:
+        v = self.value(states)[:, 0]
+        value_loss = tf.reduce_mean((returns - v)**2)
+      grads = tape.gradient(value_loss,
+                            self.value.trainable_variables)
+      self.value_optimizer.apply_gradients(
+          zip(grads, self.value.trainable_variables))
+      advantages = returns - v         # v from before the update
+    with tf.GradientTape() as tape:
+      log_pi = tf.nn.log_softmax(self.policy(states))
+      log_pi_a = tf.gather(log_pi, actions, batch_dims=1)
+      # minus sign: the optimiser minimises, we want gradient ascent
+      loss = -tf.reduce_mean(advantages * log_pi_a)
+    grads = tape.gradient(loss, self.policy.trainable_variables)
+    self.optimizer.apply_gradients(
+        zip(grads, self.policy.trainable_variables))
+
+  def train(self, states, actions, rewards):    # one whole episode
+    returns = discounted_returns(rewards, self.gamma)
+    self.update(tf.constant(np.stack(states)), tf.constant(actions),
+                tf.constant(returns))
+
+
+def train_reinforce(env, agent, n_steps, seed=0):
+  """Train on whole episodes until n_steps environment steps have
+  been taken. Returns the step at which each episode ended, and its
+  return."""
+  end_steps, scores = [], []
+  state, _ = env.reset(seed=seed)
+  step = 0
+  while step < n_steps:
+    states, actions, rewards = [], [], []
+    done = False
+    while not done:
+      action = agent.choose_action(state)
+      states.append(state)
+      actions.append(action)
+      state, reward, terminated, truncated, _ = env.step(action)
+      rewards.append(float(reward))
+      done = terminated or truncated
+    agent.train(states, actions, rewards)
+    step += len(rewards)
+    end_steps.append(step)
+    scores.append(sum(rewards))
+    state, _ = env.reset()
+  return end_steps, scores
