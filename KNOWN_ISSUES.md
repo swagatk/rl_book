@@ -173,44 +173,46 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Minor] Printed "Test:Average…" does not match the code's print string.
 - No bootstrap after termination, but bootstrap after truncation; Taxi-v4; random tie-breaking. SARSA's results now come from the corrected code: on Taxi both algorithms deliver the passenger in every evaluation episode, and Q-learning matches value iteration's return. Both are trained with ten seeds and evaluated on the same 1000 seeded episodes as Chapter 2 (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap04/results/td_results.json`). Every listing is an excerpt of a script in `chap04/`.
 
-**Chapter 5**
-- [Breaks] 7 of 15 listings fail to parse:
+**Chapter 5** (revised on 2026-12-22; all items below are fixed)
+- **(fixed)** [Breaks] 7 of 15 listings fail to parse:
   - `class DQNAgent()` has no colon;
   - the CartPole main block is mis-indented;
   - `SumTree`, `STBuffer` and `DQNPERAgent` are flattened;
   - `super().__init__(...` has an unclosed parenthesis;
   - MountainCar `train` has an unterminated string at line 1080.
-- [Breaks] `get_target_q_value` uses `q_value_ns`, then `q_values_ns`, so the DQN branch raises `NameError`. `update_target_model` and `get_action` are `pass` stubs, and the Polyak update is never shown.
-- [Wrong] Eq. `target_q_value` uses $\arg\max_{a_t}Q(s_t,a_t)$; it should be $\arg\max_a Q(s_{t+1},a)$. Eq. `ddqn_loss` is missing the square. Polyak averaging is presented as part of Double DQN; van Hasselt et al. use periodic copies.
-- [Wrong] PER:
+- **(fixed)** [Breaks] `get_target_q_value` uses `q_value_ns`, then `q_values_ns`, so the DQN branch raises `NameError`. `update_target_model` and `get_action` are `pass` stubs, and the Polyak update is never shown.
+- **(fixed)** [Wrong] Eq. `target_q_value` uses $\arg\max_{a_t}Q(s_t,a_t)$; it should be $\arg\max_a Q(s_{t+1},a)$. Eq. `ddqn_loss` is missing the square. Polyak averaging is presented as part of Double DQN; van Hasselt et al. use periodic copies.
+- **(fixed)** [Wrong] PER:
   - "if $a=1$, samples with highest priorities are only selected": $a=1$ means proportional sampling.
   - **Importance-sampling weights are multiplied into the stored priorities** instead of scaling the loss, and they are computed from batch-only probabilities (`STBuffer.batch_update`; also `chap05/buffer.py:197–215`).
   - The weights are never applied to the TD loss.
-- [Wrong] MountainCar: actions are listed as "left (0), don't accelerate **(0)**, right (2)". The shaped reward *replaces* the environment reward with |Δx| and |v| and calls velocity "acceleration". CartPole's limit is "±2.4 **cm**" (the units are not cm).
-- [Results] The CartPole-v0 output exceeds the 200-step limit (see §3.1). The "avg ep reward" jumps from 31.9 at e80 to 235.5 at e100.
-- [Out of date] See §3.1: the Atari install line, `gym.spaces`, FrameStack and Keras `input_shape`. `numpy` is not imported in the FrameStack listing.
+- **(fixed)** [Wrong] MountainCar: actions are listed as "left (0), don't accelerate **(0)**, right (2)". The shaped reward *replaces* the environment reward with |Δx| and |v| and calls velocity "acceleration". CartPole's limit is "±2.4 **cm**" (the units are not cm).
+- **(fixed)** [Results] The CartPole-v0 output exceeds the 200-step limit (see §3.1). The "avg ep reward" jumps from 31.9 at e80 to 235.5 at e100.
+- **(fixed)** [Out of date] See §3.1: the Atari install line, `gym.spaces`, FrameStack and Keras `input_shape`. `numpy` is not imported in the FrameStack listing.
+- The chapter was rewritten. DQN now has a target network from the start, and Double DQN changes only the target. The code is new: transitions store `terminated` only, epsilon decays per step, and the networks are compiled. MountainCar uses potential-based reward shaping, which keeps the optimal policy, and results are reported with the original reward. Atari uses Gymnasium's own wrappers; the Ms. Pac-Man screenshot was removed because the art belongs to a third party. Results come from several training seeds, evaluated on 100 seeded episodes (30 for Atari) (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap05/results/dqn_results.json`). Every listing is an excerpt of a script in `chap05/`. `atari_d3qn.py` and `lunarlander_dqn.py` were brought up to date; the dueling network is described briefly in the text.
 
-**Chapter 6**
-- [Wrong] REINFORCE `calculate_return` multiplies every reward by a single γ, not $\gamma^{k-t}$. This is also in `chap06/reinforce.py:66`.
-- [Wrong] Derivation: eq. `grad_p` and eq. `p_grad_3` write $\nabla_\theta P$ where $\nabla_\theta\log P$ is meant. $G_t=\sum_{t'=t+1}^T$ has no summand. Discounting is $\gamma^{t'-1}$ (from episode start).
-- [Wrong] **DDPG critic target uses `actor(states, target=True)`; it should use `next_states`.** This is also in `chap06/ddpg.py:187`, so the Pendulum results come from this bug.
+**Chapter 6** (revised on 2026-12-22; all items below are fixed)
+- **(fixed)** [Wrong] REINFORCE `calculate_return` multiplies every reward by a single γ, not $\gamma^{k-t}$. This is also in `chap06/reinforce.py:66`.
+- **(fixed)** [Wrong] Derivation: eq. `grad_p` and eq. `p_grad_3` write $\nabla_\theta P$ where $\nabla_\theta\log P$ is meant. $G_t=\sum_{t'=t+1}^T$ has no summand. Discounting is $\gamma^{t'-1}$ (from episode start).
+- **(fixed)** [Wrong] **DDPG critic target uses `actor(states, target=True)`; it should use `next_states`.** This is also in `chap06/ddpg.py:187`, so the Pendulum results come from this bug.
   - The critic builds its input with the global `action_size`.
   - The actor optimiser ignores `learning_rate`.
   - The OU noise is hard-wired to 1-D.
   - The pendulum reward in Table `pendu_param` is missing the minus sign: it should be $-(\theta^2+0.1\dot\theta^2+0.001a^2)$.
   - Obs shape is given as "(3,1)"; it is (3,).
-- [Wrong] The TRPO motivation frames TRPO as *safe exploration* (autonomous-vehicle example). TRPO bounds the policy-update size for monotonic improvement. Also: "Kullbach", `$delta$`, `\tilde{pi}`, $\rho\theta_{\text{old}}$ (should be $\rho_{\theta_{\text{old}}}$), and $L_{\theta_{\text{old}}(\theta)}$.
-- [Wrong] PPO:
+- **(fixed)** [Wrong] The TRPO motivation frames TRPO as *safe exploration* (autonomous-vehicle example). TRPO bounds the policy-update size for monotonic improvement. Also: "Kullbach", `$delta$`, `\tilde{pi}`, $\rho\theta_{\text{old}}$ (should be $\rho_{\theta_{\text{old}}}$), and $L_{\theta_{\text{old}}(\theta)}$.
+- **(fixed)** [Wrong] PPO:
   - "penalty method updates the **entropy** coefficient β": β is the KL coefficient.
   - The text says PPO "converts the constraint into a penalty", which is true only of the KL variant.
   - The clip loss subtracts a numpy `c_loss` (no gradient).
   - Multi-dimensional ratios are averaged instead of summing log-probs.
   - Forced `done` at `max_steps` is not written to `dones`, so GAE leaks across episodes.
   - `logstd` is never trained (§3.1).
-- [Breaks] `def` is missing before `ppo_train(` (line 1997). `batch_size=200],` (line 2057). Leading space before `CFG` (2145). `ppo_agent` is undefined, and `epochs=CFG['batch_size']` gives 200 epochs (LunarLander listing). `REINFORCEAgent2` and `self.alpha` are undefined.
-- **(fixed: output removed)** [Results] **The PPO Pendulum output cannot come from the printed code.** It is called with `stop_score=200`; Pendulum returns are ≤ 0, so the stop condition can never trigger. Yet the output ends "Problem is solved in 15 seasons" at a season score of −224.16. The text says "average of last 100 episodes exceeds −200", which the output does not show.
-- [Results] The REINFORCE CartPole-v0 scores exceed the 200-step limit (§3.1).
-- [Minor] The LunarLander-PPO section has no prose. `\footnotetext` is used for the wandb URL. The summary references `eq:mcup2` for REINFORCE.
+- **(fixed)** [Breaks] `def` is missing before `ppo_train(` (line 1997). `batch_size=200],` (line 2057). Leading space before `CFG` (2145). `ppo_agent` is undefined, and `epochs=CFG['batch_size']` gives 200 epochs (LunarLander listing). `REINFORCEAgent2` and `self.alpha` are undefined.
+- **(fixed)** [Results] **The PPO Pendulum output cannot come from the printed code.** It is called with `stop_score=200`; Pendulum returns are ≤ 0, so the stop condition can never trigger. Yet the output ends "Problem is solved in 15 seasons" at a season score of −224.16. The text says "average of last 100 episodes exceeds −200", which the output does not show.
+- **(fixed)** [Results] The REINFORCE CartPole-v0 scores exceed the 200-step limit (§3.1).
+- **(fixed)** [Minor] The LunarLander-PPO section has no prose. `\footnotetext` is used for the wandb URL. The summary references `eq:mcup2` for REINFORCE.
+- The chapter was rewritten, with a corrected and shorter derivation of the policy gradient, baselines, and the time-limit handling in GAE. TensorFlow Probability is no longer needed. REINFORCE has an optional learned baseline. Environments are `CartPole-v1`, `Pendulum-v1` and `LunarLander-v3`. Every method gets a fixed number of environment steps, and results come from several training seeds (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap06/results/pg_results.json`). Tests check the gradients, the DDPG target, GAE, the KL divergence and the training of `log_std` against known answers. Every listing is an excerpt of a script in `chap06/`.
 
 **Chapter 7**
 - [Breaks] 6 of 14 listings fail:

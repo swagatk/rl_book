@@ -32,3 +32,4 @@ wandb/
 .venv/
 *.h5
 **checkpoints/
+runs/

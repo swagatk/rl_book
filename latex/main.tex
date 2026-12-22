@@ -17,6 +17,10 @@
 \usepackage{url}
 \usepackage{verbatim}
 \usepackage{listing}
+\makeatletter\@addtoreset{listing}{chapter}\makeatother  % number listings per chapter
+% do not draw the indentation guides of a listing over the program output below it
+\let\PlainVerbatimInput\VerbatimInput
+\def\VerbatimInput{\Lbegin\PlainVerbatimInput}
 \usepackage{framed}
 \usepackage{wrapfig}
 \graphicspath{ {./figures/}{./images/} }

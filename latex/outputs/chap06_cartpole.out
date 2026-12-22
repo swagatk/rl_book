@@ -1,0 +1,14 @@
+--- REINFORCE
+122 episodes, mean return   27.1
+122 episodes, mean return   48.3
+121 episodes, mean return  161.4
+121 episodes, mean return  250.8
+121 episodes, mean return  338.6
+Greedy policy: mean return 466.1
+--- REINFORCE with baseline
+94 episodes, mean return   33.8
+93 episodes, mean return  187.3
+93 episodes, mean return  130.6
+93 episodes, mean return  242.7
+93 episodes, mean return  482.9
+Greedy policy: mean return 500.0

@@ -1,0 +1,14 @@
+--- PPO (clip)
+101 episodes, mean return  -1083.3
+100 episodes, mean return   -342.8
+100 episodes, mean return   -190.1
+100 episodes, mean return   -211.4
+100 episodes, mean return   -168.1
+Greedy policy: mean return -173.0, policy std 0.35
+--- PPO (penalty)
+101 episodes, mean return  -1039.8
+100 episodes, mean return   -370.7
+100 episodes, mean return   -250.6
+100 episodes, mean return   -191.5
+100 episodes, mean return   -169.3
+Greedy policy: mean return -173.0, policy std 0.80
