@@ -99,7 +99,7 @@ def main():
       for order, (method, steps) in enumerate(methods):
         name = "".join(c for c in method if c.isalnum())
         out = args.runs / f"{experiment}_{name}_{seed}.json"
-        if not out.exists():
+        if not is_done(out, args.steps or steps):
           jobs.append((experiment, method, order, seed, args.steps or steps, out))
   print(len(jobs), "runs to do")
   if jobs:
@@ -113,6 +113,18 @@ def main():
   args.out.write_text(json.dumps({
       "runs": runs, "eval_seed": EVAL_SEED, "eval_episodes": EVAL_EPISODES}))
   print("Saved", args.out)
+
+
+def is_done(path, steps):
+  """True if this run has been saved; stops if it was saved for another
+  number of steps, so that trial runs never end up in the results."""
+  if not path.exists():
+    return False
+  saved = json.loads(path.read_text())["steps"]
+  if saved != steps:
+    raise SystemExit(f"{path} was made with {saved} steps, not {steps}. "
+                     "Delete it or choose another --runs folder.")
+  return True
 
 
 if __name__ == "__main__":

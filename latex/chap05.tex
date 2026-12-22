@@ -817,9 +817,11 @@ Reward shaping makes the difference between failure and success. Without
 it, the agent with uniform replay fails in every evaluation episode with
 all five seeds. In three of the five runs it never reached the flag
 during training, so there was nothing to learn from, and in the other two
-it did so only once or twice. Prioritised replay makes better use of such
-rare successes. Four of its five agents reached the flag repeatedly
-during training (17 to 82 times), but the learning was not stable: only
+it did so only once or twice. With prioritised replay, four of the five
+agents reached the flag repeatedly during training (17 to 82 times). This
+suggests that it makes better use of rare successes, although with so few
+seeds some of the difference may be due to luck in finding the flag at
+all. The learning was also not stable: only
 two of the final policies still reach the flag, in 30\% and 53\% of the
 episodes. The fifth agent never found the flag, and prioritised replay
 cannot help when there is no success to replay. With shaping, every agent reaches the flag in at least 94\%
@@ -829,8 +831,14 @@ improvement here.
 
 None of these agents reaches a mean return of $-110$, the value at which
 Gymnasium regards the problem as solved. They reach the flag, but not in
-the shortest time. The results are for a short training
-run, and we have not tuned the settings of each method separately.
+the shortest time.
+
+A word on how the settings were chosen. We tried a few values in short
+preliminary runs for all the experiments in this chapter and the next,
+including the scale $c=30$ of the shaping reward. These runs used other training seeds than the
+reported ones, but they were evaluated on some of the same episodes, so the
+reported results may be slightly optimistic. We did not search
+systematically for the best settings of each method.
 
 \begin{table}[htbp]
   \centering
@@ -886,6 +894,11 @@ mostly with wrappers that are part of Gymnasium
     similar size in every game. The score of the game is still used to
     report results.
 \end{itemize}
+We keep one default setting of this environment that makes the game
+harder: with a probability of 0.25, the emulator ignores the new action in a frame and
+repeats the previous one (\emph{sticky actions}). The game is then no longer
+deterministic, so the agent cannot simply memorise a sequence of actions.
+The original DQN experiments did not use sticky actions.
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}

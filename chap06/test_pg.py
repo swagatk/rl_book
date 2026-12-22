@@ -213,3 +213,13 @@ def test_validate_helper_used_by_chapter_7(capsys):
     policy = staticmethod(lambda s: 0)
   validate(gym.make("CartPole-v1", max_episode_steps=5), Agent(), 2)
   assert "Average episodic steps:  5.0" in capsys.readouterr().out
+
+
+def test_runs_with_another_number_of_steps_are_refused(tmp_path):
+  import run_experiments
+  path = tmp_path / "run.json"
+  assert not run_experiments.is_done(path, 100)
+  path.write_text('{"steps": 100}')
+  assert run_experiments.is_done(path, 100)
+  with pytest.raises(SystemExit):
+    run_experiments.is_done(path, 200)

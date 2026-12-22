@@ -100,9 +100,9 @@ def main():
     for seed in range(args.seeds or SEEDS[experiment]):
       for method in METHODS[experiment]:
         out = args.runs / f"{experiment}_{method.replace(' ', '')}_{seed}.json"
-        if not out.exists():
-          jobs.append((experiment, method, seed,
-                       args.steps or STEPS[experiment], args.threads, out))
+        steps = args.steps or STEPS[experiment]
+        if not is_done(out, steps):
+          jobs.append((experiment, method, seed, steps, args.threads, out))
   print(len(jobs), "runs to do")
   if jobs:
     # a new process for every run: nothing is shared between runs
@@ -115,6 +115,18 @@ def main():
   args.out.write_text(json.dumps({
       "runs": runs, "eval_seed": EVAL_SEED, "eval_episodes": EVAL_EPISODES}))
   print("Saved", args.out)
+
+
+def is_done(path, steps):
+  """True if this run has been saved; stops if it was saved for another
+  number of steps, so that trial runs never end up in the results."""
+  if not path.exists():
+    return False
+  saved = json.loads(path.read_text())["steps"]
+  if saved != steps:
+    raise SystemExit(f"{path} was made with {saved} steps, not {steps}. "
+                     "Delete it or choose another --runs folder.")
+  return True
 
 
 if __name__ == "__main__":

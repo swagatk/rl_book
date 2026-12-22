@@ -189,6 +189,13 @@ the \emph{current} policy, so each episode is used once and then thrown
 away. There is no replay buffer, and there is no need for
 $\epsilon$-greedy exploration either, because the policy itself is random.
 
+Our implementation makes one simplification. If an episode is truncated by
+a time limit, the rewards that would have followed are unknown, and the
+returns are computed as if the episode had ended there. The returns of the
+last steps of such an episode are therefore too small. The methods in the
+rest of the chapter avoid this error by using the estimated value of the
+last state.
+
 \subsection{Python Implementation of REINFORCE}
 The networks in this chapter are all created by the helper function in
 Listing~\ref{lst:policy_net}. The argument \texttt{last\_scale} makes the
@@ -368,9 +375,9 @@ the baseline, every one of the five agents balances the pole for all 500
 steps in all 100 evaluation episodes. Without it, the mean return is only
 223, and it varies greatly from seed to seed: one agent reaches 466, and
 the other four stay between 149 and 179. All agents had the same number of
-steps and the same learning rate for the policy. The noise in the
-gradient is what makes plain REINFORCE slow, and the baseline removes much
-of it.
+steps and the same learning rate for the policy. The likely
+reason is the one given in Section~\ref{sec:baseline}: the baseline
+reduces the variance of the gradient estimate.
 
 \begin{figure}[htbp]
   \centering
@@ -1030,7 +1037,7 @@ The policy for continuous actions is a normal distribution
 (Listing~\ref{lst:ppo_policy}). Its mean is computed by a network, and the
 logarithm of its standard deviation is a separate trained parameter for
 each component of the action. The network starts with a standard deviation
-of 1, and usually reduces it as it learns which actions are good. For an action
+of 1, and can reduce it as it learns which actions are good. For an action
 with several components, the log-probability is the \emph{sum} of the
 log-probabilities of the components. The KL divergence between two normal
 distributions has a simple formula, also given in the listing.
@@ -1240,9 +1247,8 @@ def train_ppo(env, agent, n_steps, horizon=2048, seed=0):
 
 \subsection{Solving the Pendulum Problem with PPO}
 Listing~\ref{lst:ppo_pendu} applies both versions of PPO to the Pendulum
-problem, with 100\,000 steps of training and $\gamma=0.9$. The smaller
-discount factor suits this problem, in which the effect of an action is
-felt within a few steps.
+problem, with 100\,000 steps of training. We use $\gamma=0.9$, which worked
+well in preliminary runs, whereas DDPG was trained with $\gamma=0.99$.
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
@@ -1274,7 +1280,7 @@ for method in ["clip", "penalty"]:
 
 Figure~\ref{fig:pg_pendu} and Table~\ref{tab:pg_results} compare the
 three methods over five training seeds. All of them learn to swing the
-pendulum up and hold it. DDPG gets the best result, a mean return of about
+pendulum up and hold it in almost all evaluation episodes. DDPG gets the best result, a mean return of about
 $-139$, with 20\,000 steps, a fifth of what PPO was given. This is the
 advantage of an off-policy method: every transition stays in the replay
 buffer and is used many times, whereas PPO discards its data after each
@@ -1282,6 +1288,11 @@ iteration. PPO needs more steps, but each step costs less computation:
 in our implementation, 100\,000 steps of PPO took about as long as
 20\,000 steps of DDPG. The two versions of PPO do equally well here: the
 difference between their means is smaller than the range over the seeds.
+In a typical episode, all three methods are close: the median return is
+between $-139$ and $-123$ for every agent. PPO's lower mean comes largely
+from a few bad episodes, the worst with a return of $-1495$. As the
+discount factors differ too, this is a comparison of two working
+configurations and not a general ranking of the algorithms.
 
 \begin{figure}[htbp]
   \centering
@@ -1300,7 +1311,8 @@ difference between their means is smaller than the range over the seeds.
   \caption{Results of the policy gradient methods. Each trained policy was
     evaluated without exploration on the same 100 episodes; the mean
     return is averaged over the training seeds, with the lowest and the
-    highest seed in brackets.}
+    highest seed in brackets. The numbers of steps are rounded: training ends
+    with a complete episode (REINFORCE) or batch (PPO).}
   \label{tab:pg_results}
 \end{table}
 
@@ -1310,14 +1322,18 @@ two numbers between $-1$ and 1, for the main engine and for the side
 engines. We trained PPO with the clipped objective for 300\,000 steps
 with three seeds (\texttt{chap06/lunarlander\_ppo.py}). We set
 $\gamma=0.999$, since the reward for landing comes hundreds of steps
-after the first actions, and collected 4096 steps for each update.
+after the first actions, and collected 4096 steps for each update. The
+other settings that differ from Listing~\ref{lst:ppo_agent} are
+$\lambda=0.98$, 4 epochs for each batch, and a weight of $c_2=0.01$ for the
+entropy bonus.
 
 Two of the three agents solve the problem, with mean returns of 261 and
 246, and both score at least 200 in 99\% of the evaluation episodes. The
-third reaches only 40. The training curves in Figure~\ref{fig:ppo_ll}
-do not show this failure clearly, because at the end of training all
-three agents have similar returns: the actions are random during
-training, but not in the evaluation. The results of deep
+third reaches only 40, with a negative return in 51\% of the episodes. Its
+return in training collapsed from about 120 to below zero between
+200\,000 and 260\,000 steps, which is the dip in the lower edge of the band
+in Figure~\ref{fig:ppo_ll}. By the end it had recovered to almost the level of the
+others, but its policy without random actions remained much worse. The results of deep
 reinforcement learning can depend strongly on the seed, and a single
 successful run would have hidden this. Note that this result cannot be
 compared directly with that of REINFORCE above, which used discrete

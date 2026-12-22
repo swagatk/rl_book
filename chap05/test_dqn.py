@@ -242,3 +242,13 @@ def test_dueling_network_mean_advantage_is_removed():
   import keras
   v = keras.Model(net.inputs[0], value_layer.output)(x)
   assert np.allclose(np.mean(net(x), axis=1), np.array(v)[:, 0], atol=1e-4)
+
+
+def test_runs_with_another_number_of_steps_are_refused(tmp_path):
+  import run_experiments
+  path = tmp_path / "run.json"
+  assert not run_experiments.is_done(path, 100)
+  path.write_text('{"steps": 100}')
+  assert run_experiments.is_done(path, 100)
+  with pytest.raises(SystemExit):
+    run_experiments.is_done(path, 200)
