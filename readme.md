@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 4 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 6 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,11 +8,11 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 --appendices 1 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 --appendices 1 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
-- Tensorflow Probability
+- Tensorflow Probability (Chapters 7 and 8 only)
 - Gymnasium
 
 ## Chapter 02: Markov Decision Process (revised)
@@ -53,49 +53,31 @@ Needs NumPy, Matplotlib and Gymnasium 1.3 or later; no GPU. Run the scripts from
 * Colab notebook: `chap04_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap04`
 
-## Chapter 05: Deep Q Networks
+## Chapter 05: Deep Q Network (revised)
+Needs TensorFlow 2.x with Keras 3, Matplotlib and Gymnasium 1.3 or later, and for Atari `pip install ale-py opencv-python`. A GPU helps only for Atari. Run the scripts from the `chap05` folder:
 
-* Dependencies
-    - `pip install gymnasium[atari], gymnasium[accept-rom-license], gymnasium[classic-control]`
+* DQN, Double DQN and prioritised replay: `dqn.py`, `buffer.py`
+* Listings shown in the book: `dqn_cp.py` (CartPole), `mc_dqn.py` (MountainCar, with the reward shaping of `mountain_car.py`)
+* Atari Ms. Pac-Man: `python atari_dqn.py` (add `--dueling` for D3QN); preprocessing in `wrappers.py`
+* A further example: `python lunarlander_dqn.py`
+* Results: `python run_experiments.py --experiments cartpole mountaincar`, then `--experiments atari --threads 2 --jobs 4`, then `python make_table.py && python make_figures.py`. Finished runs are kept in `runs/`, so an interrupted batch can be continued.
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap05_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap05` (add `-m "not slow"` to skip the slow tests)
 
-* DQN/DDQN/PER
-    - `./chap05/dqn.py`
-    
-* Replay Buffers
-    - `./chap05/buffer.py`
+## Chapter 06: Policy Gradient Methods (revised)
+Needs the same packages as Chapter 5 and `pip install "gymnasium[box2d]"`; no GPU. Run the scripts from the `chap06` folder:
 
-* Gym Wrapper
-    - `./chap05/wrappers.py`
-
-* Problems
-    - `./chap05/dqn_cp.py` (CartPole Environment)
-    - `./chap05/mc_dqn.py` (MountainCar Environment)
-    - `./chap05/atari_dqn.py` (Atari Environments)
-
-
-## Chapter 06: Policy Gradient Methods
-
-* Dependencies:
-    - `pip install gymnasium[box2d], swig`
-
-* Monte-Carlo Policy Gradient
-    - `./chap06/reinforce.py`
-
-* Deep Deterministic Policy Gradient (DDPG)
-    - `./chap06/ddpg.py`
-
-* Proximal Policy Optimization (PPO)
-    - `./chap06/ppo.py`
-
-* Utilities
-    - `./chap06/utils.py` 
-
-* Problems
-    - `./chap06/cp_reinforce.py` (CartPole-v0)
-    - `./chap06/lunarlander_reinforce.py` (LunarLander-v2)
-    - `./chap06/pendu_ddpg.py` (Pendulum-v1)
-    - `./chap06/pendu_ppo.py` (Pendulum-v1)
-    - `./chap06/lunarlander_ppo.py` (LunarLander-v2-Continuous)
+* REINFORCE, with or without a baseline: `reinforce.py`
+* DDPG: `ddpg.py`
+* PPO (clipped objective or KL penalty): `ppo.py`
+* Listings shown in the book: `cp_reinforce.py` (CartPole), `pendu_ddpg.py` and `pendu_ppo.py` (Pendulum)
+* Lunar Lander: `python lunarlander_reinforce.py`, `python lunarlander_ppo.py` (continuous actions)
+* Results: `python run_experiments.py && python make_table.py && python make_figures.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap06_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap06` (add `-m "not slow"` to skip the slow tests)
+* `utils.py` contains helpers that the Chapter 7 scripts use
 
 ## Chapter 07: Actor-Critic Models
 

@@ -1,0 +1,6 @@
+steps      0- 10000:  484 episodes, mean return   20.6
+steps  10000- 20000:  128 episodes, mean return   77.8
+steps  20000- 30000:   51 episodes, mean return  192.9
+steps  30000- 40000:   40 episodes, mean return  253.4
+steps  40000- 50000:   20 episodes, mean return  479.5
+Greedy policy: mean return 496.6

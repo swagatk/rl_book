@@ -1,1563 +1,982 @@
 \chapter{Deep Q Network}\label{chap:dqn}
 \index{DQN!Deep Q Network}
 \section{Introduction}
-Let's recap what we have studied so far about Q function. Q function,
-also known as state-action value function, is the cumulative future
-reward that an agent can obtain by taking an action $a$ at state $s$
-through a policy $\pi$. In other words, Q function specifies how good
-is an action $a$ at state $s$. The values of all possible actions for
-all states are stored in matrix called Q-table. A \emph{greedy} policy
-selects an action that results in maximum Q value at a given state. In
-the previous chapter, we studied two algorithms namely, Q-learning and
-SARSA to estimate the Q function using temporal difference
-learning. These algorithms are applicable only to problems with
-discrete state and action spaces and suffer from
-\emph{curse-of-dimensionality} with exponentially increasing
-computational cost as the number of states or actions increase.
+In the previous chapter, we learned the action-value function $Q(s,a)$
+with two temporal-difference algorithms, Q-learning and SARSA. Both store
+$Q$ in a table with one entry for every state-action pair. This works for
+the 500 states of Taxi, but not for larger problems. The number of states
+grows exponentially with the number of variables that describe them (the
+\emph{curse of dimensionality}), and when the variables are continuous,
+as positions and velocities are, there are infinitely many states and
+the agent almost never sees the same one twice.
 
-\gls{dqn} solves the problem associated with discrete states by using
-a deep network to estimate the Q function which can take any arbitrary
-input observation (including continuous, image or text observations). This
-parametric Q function is called a deep Q network (DQN) and is denoted
-by $Q(s,a;\theta)$.  This network is trained by minimizing a loss
-function between predicted value $Q(s,a; \theta)$ and a target
-value as will be discussed in the next section.  
+A \gls{dqn} \cite{mnih2015human} replaces the table with a neural
+network $Q(s,a;\theta)$, where $\theta$ stands for the weights of the
+network. The network takes the state as its input, which can be a vector
+of measurements or an image, and gives one output for each action.
+Because similar states give similar outputs, what the agent learns in one
+state carries over to others that it has never visited. The actions must
+still be discrete, since the agent chooses among them by comparing the
+outputs; continuous actions are the subject of
+Chapter~\ref{chap:pgm}.
 
-
+This chapter explains how such a network can be trained, and why two
+additions, \emph{experience replay} and a \emph{target network}, are
+needed. We then study two improvements, Double DQN and prioritised
+experience replay, implement everything with TensorFlow, and apply it to
+CartPole, MountainCar and the Atari game Ms.~Pac-Man.
 
 \section{DQN Algorithm}\label{sec:dqn_algo}
-The Q-learning update equation from the last chapter is given by:
+Recall the Q-learning update \eqref{eq:qlearn}:
 \begin{equation}
-  Q(s_t,a_t) = Q(s_t,a_t) + \alpha [r + \gamma \max_{a_{t+1}}
-  Q(s_{t+1}, a_{t+1}) - Q(s_t,a_t)]
+  Q(s,a) \leftarrow Q(s,a) + \alpha\,[\,\underbrace{r + \gamma
+  \max_{a'} Q(s', a')}_{\text{target}} - Q(s,a)\,]
   \label{eq:q_update}
 \end{equation}
-where $Q(s_t,a_t)$ is the predicted value and $r+\gamma
-\max_{a_{t+1}}Q(s_{t+1}, a_{t+1})$ is the target value. This target value can be used to create a
-loss function that can be minimized to learn the network parameters
-$\theta$. This loss function for iteration step $t$ is given by: 
+It moves $Q(s,a)$ a small step towards the target. With a network we
+cannot change a single entry, but we can change the weights so that the
+output moves towards the target. This is a regression problem, solved by
+minimising the mean squared error
 \begin{equation}
-  L_t(\theta_t) = \mathbb{E}_{(s,a)\sim P(s,a)}[y_t - Q(s_t,a_t;\theta_t)]^2
+  L(\theta) = \mathbb{E}_{(s,a,r,s')}\left[\left(y -
+  Q(s,a;\theta)\right)^2\right]
   \label{eq:dqn_loss}
 \end{equation}
-where $y_t=r + \gamma \max_{a'}Q(s', a';\theta_t)$ is the target
-value for iteration step $t$. For a non-deterministic
-system, the loss function is computed as the expected value over a
-batch of experiences $\{(s_t, a_t, r_t, s_{t+1})\cdots\}$ taken from the
-state-action probability distribution $P(s,a)$. This is achieved by
-storing experience tuples $<s_t,a_t,r_t,s_{t+1}>$ in a replay buffer and
-sampling a batch of experiences for each training step. This form of
-training is known as \emph{experience replay}. The overall scheme of
-DQN learning architecture is shown in Figure
-\ref{fig:dqn_scheme}. It is shown that \emph{batch training}, where the
-network parameters are updated only once for each batch of samples,
-provides faster convergence compared to incremental learning where the
-parameters are updated after every sample in the batch.  The complete
-DQN algorithm is provided in Algorithm \ref{algo:dqn}. 
+where $y$ is the target. If $s'$ is a terminal state, nothing follows it
+and $y = r$, exactly as in Chapter~\ref{chap:tdl}.
+
+There are two important differences from ordinary supervised learning,
+and each needs its own remedy.
+
+\subsubsection{Experience replay}
+\index{Experience Replay}
+Gradient descent works best when the samples in a batch are independent.
+Successive steps of an episode are not: each state is close to the one
+before. If the network were trained on them as they arrive, it would fit
+the most recent part of the state space and forget the rest. The remedy is \emph{experience
+replay} \cite{lin1992self}: every transition $(s,a,r,s')$ is stored in a
+\emph{replay buffer}, and each training step uses a batch drawn at random
+from the buffer. This mixes old and new experience, and lets every
+transition be used many times. Replay is possible because Q-learning is
+off-policy: the stored transitions were generated by older policies, but
+the target in \eqref{eq:q_update} does not depend on the policy that
+chose $a$.
+
+\subsubsection{Target network}
+\index{DQN!Target Network}
+In supervised learning the targets are fixed. Here they are computed with
+the same network that is being trained, so every update also moves the
+targets, and errors can feed on themselves until the values diverge. The
+remedy is to compute the targets with a second network, the
+\emph{target network}, which has the same structure but older weights
+$\theta'$:
+\begin{equation}
+  y = r + \gamma \max_{a'} Q(s', a';\theta')
+  \label{eq:dqn_target}
+\end{equation}
+The weights $\theta'$ are held fixed, and replaced by a copy of $\theta$
+every $C$ steps. Between copies, the targets do not move. The target is
+treated as a constant when the gradient of \eqref{eq:dqn_loss} is
+computed.
+
+Figure~\ref{fig:dqn_scheme} shows how the parts fit together, and
+Algorithm~\ref{algo:dqn} gives the complete algorithm.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[scale=0.5]{./figures/chap05/dqn_scheme.pdf}
-  \caption{Schematic of DQN Learning Algorithm}
+  \caption{The DQN learning loop. The agent acts on the environment (the
+    ``system'') with an $\epsilon$-greedy policy derived from the
+    Q-network. The transitions are stored in the replay memory, from
+    which random batches are drawn to train the network.}
   \label{fig:dqn_scheme}
 \end{figure}
 
-\begin{algorithm}
-  \caption{DQN Algorithm}
+\begin{algorithm}[htbp]
+  \caption{DQN}
   \label{algo:dqn}
   \begin{algorithmic}[1]
-    \State Initialize Replay memory $R$ to capacity $N$.
-    \State Initialize the Q-network $Q(s,a;\theta)$ with random
-    weights $\theta$.
-    \For{$i=1$ to max\_iteration}
-      \State Observe state $s_t$
-      \State Select action using \emph{epsilon-greedy} policy 
-      \State Transition to next state and collect rewards
-      \State Store $(s_i,a_i,r_i,s_{i+1})$ into replay buffer
-      $R$.
-      \For{each update step}
-         \State Randomly sample a batch $B$ of transitions from $R$.
-         \If{done $=$ True} \Comment{terminal state}
-            \State $y_i=r_i$
-         \Else
-            \State $\displaystyle y_i = r_i + \gamma \max_a Q(s_{i+1},a; \theta_i)$
-         \EndIf
-         \State Perform gradient descent to minimize error: 
-         $L_i(\theta_i) = \sum_{i}^{|B|}[y_i - Q(s_i, a_i;\theta_i)]^2$
-       \EndFor
+    \State Initialise the network $Q(s,a;\theta)$ with random weights,
+    and set $\theta' \leftarrow \theta$.
+    \State Initialise an empty replay buffer $\mathscr{D}$.
+    \State Observe the initial state $s$.
+    \For{each environment step}
+      \State Choose $a$ with the $\epsilon$-greedy policy derived from
+      $Q(s,\cdot;\theta)$.
+      \State Take $a$, and observe the reward $r$ and the next state $s'$.
+      \State Store $(s,a,r,s',d)$ in $\mathscr{D}$, where $d=1$ if $s'$
+      is terminal and $d=0$ otherwise.
+      \State Sample a random batch $B$ of transitions from $\mathscr{D}$.
+      \State For each transition in $B$, compute
+      $y = r + \gamma\,(1-d)\max_{a'} Q(s',a';\theta')$.
+      \State Take a gradient descent step on
+      $\frac{1}{|B|}\sum_{B} \left(y - Q(s,a;\theta)\right)^2$ with
+      respect to $\theta$.
+      \State Every $C$ steps, set $\theta' \leftarrow \theta$.
+      \State Set $s \leftarrow s'$, or start a new episode if the episode
+      has ended.
     \EndFor
   \end{algorithmic}
 \end{algorithm}
 
 \section{Double DQN Algorithm}\label{sec:ddqn}
 \index{DQN!Double DQN (DDQN)}
-The loss function used for training a DQN is given by:
+Section~\ref{sec:ql} introduced Q-learning, and we noted at the end of
+that chapter that its target suffers from \emph{maximisation bias}. The
+values $Q(s',a')$ are estimates that contain errors. The maximum picks
+out the action whose error happens to be the most positive, so the
+maximum of the estimates tends to be larger than the true maximum. The
+target passes this overestimate on to $Q(s,a)$, and from there to earlier
+states.
 
+The bias arises because the same estimates are used twice: to select the
+best action and to evaluate it. To make this visible, we can write the
+target \eqref{eq:dqn_target} as
 \begin{equation}
-  L(\theta) = [\underbrace{r + \gamma \max_{a_{t+1}}Q(s_{t+1}, a_{t+1};
-  \theta)}_{\text{target}} -
-  Q(s_t,a_t;\theta)]^2
-  \label{eq:dqn_loss_1}
+  y = r + \gamma\, Q\bigl(s', \arg\max_{a'} Q(s',a';\theta');\,
+  \theta'\bigr)
+  \label{eq:dqn_target_2}
 \end{equation}
-where the target value uses the maximum of estimated values
-of Q function. This introduces a \emph{maximization bias} as Q
-learning algorithm uses \emph{bootstrapping} - learning estimates from
-previous estimates. Such overestimation can be problematic. This
-overestimation can be solved by double Q learning \cite{van2016deep}
-where two separate Q-value estimators are used to update each other.
-The modified loss function for double Q learning is given by:
+\emph{Double DQN} \cite{van2016deep} separates the two roles. DQN already
+has two networks, so it uses the online network to select the action and
+the target network to evaluate it:
 \begin{equation}
-  L(\theta) = [\underbrace{r + \gamma \max_{a_{t+1}} Q'(s_{t+1},
-  a_{t+1};\theta')}_{\text{target}} - Q(s_t, a_t; \theta)]
-  \label{eq:ddqn_loss}
-\end{equation} 
-where the target uses a different network $Q'$ with parameters
-$\theta'$ which is different from the main value estimator $Q$ with
-parameters $\theta$. The model $Q$ and $Q'$ share weights at regular
-interval. One of the models, say, $Q$ is used for \emph{action
-selection} and the other model, say, $Q'$ is used for \emph{action
-evaluation} while computing the target Q value as shown below:
-\begin{equation}
-  Q^*(s_t, a_t) = y_t \approx r_t + \gamma \underbrace{Q'(s_{t+1},
-  \underbrace{\arg \max_{a_t}
-Q(s_t, a_t)}_{\text{action selection}})}_{\text{action evaluation}} 
+  y = r + \gamma\, \underbrace{Q\bigl(s', \overbrace{\arg\max_{a'}
+  Q(s',a';\theta)}^{\text{action selection}};\,
+  \theta'\bigr)}_{\text{action evaluation}}
   \label{eq:target_q_value}
 \end{equation}
-The error arising from the difference between $Q$ and $Q'$ is
-minimized by slowly copying the parameters of $Q$ to $Q'$ through
-\emph{Polyak averaging} given by
-\begin{equation}
-  \theta' = \tau \theta + (1 - \tau) \theta'
-  \label{eq:polyak}
-\end{equation}
-where $\tau \in(0,1)$ is the averaging factor. The steps to implement
-double DQN (DDQN) algorithm is provided in Algorithm \ref{algo:ddqn}. 
+An action that the online network overrates by chance is now evaluated by
+a network whose errors are different, which reduces the overestimation.
+The two networks are not independent, since one is an older copy of the
+other, so the bias is reduced rather than removed. Everything else in
+Algorithm~\ref{algo:dqn} stays the same: only the line that computes $y$
+changes.
 
-\begin{algorithm}
-  \caption{Double DQN (DDQN) Algorithm}
-  \label{algo:ddqn}
-  \begin{algorithmic}[1]
-    \State Initialize primary network $Q_\theta$ and target network
-    $Q_{\theta'}$, replay buffer $R$ and $\tau << 1$.
-    \For{each iteration}
-      \State Observe the state $s_t$ and take action $a_t$ using
-      epsilon-greedy policy.
-      \State Transition to next state $s_{t+1}$ and collect reward
-      $r_t$
-      \State Store $(s_t, a_t, r_t, s_{t+1})$ in replay buffer
-      $R$.
-      \For{each update step}
-         \State sample a batch $B$ of episodes from replay buffer
-         $R$.
-         \State Compute target Q value using equation
-         \eqref{eq:target_q_value}.
-         \State Perform gradient descent step to minimize
-         $\sum_{|B|}(Q^*(s_t,a_t) - Q_\theta(s_t, a_t))^2$.
-         \State Update target network parameters using equation
-         \eqref{eq:polyak}
-      \EndFor 
-    \EndFor 
-  \end{algorithmic}
-\end{algorithm}
-
-\section{Python implementation of DQN Algorithm}
-\index{DQN!Replay Buffer}
-\index{Replay Buffer}
+\section{Python Implementation of DQN}
 
 \subsection{Replay Buffer} \label{sec:replay_buffer}
-As mentioned before, the experience tuple $(s_t, a_t, r_t, s_{t+1},
-d)$ generated using behavioural policy is stored in a buffer. A batch
-of these experiences are sampled randomly from the buffer during each
-training step. This form of training is called \emph{experience
-replay}. A Python class for implementing this replay buffer is
-provided in the code Listing \ref{lst:replay_buffer}. The replay
-buffer has a fixed size. When the buffer is full, the data is
-overwritten from the beginning of the buffer by using circular
-indexing. 
+\index{DQN!Replay Buffer}
+\index{Replay Buffer}
+Listing~\ref{lst:replay_buffer} implements the replay buffer. It has a
+fixed capacity. When it is full, new experiences overwrite the oldest
+ones, by letting the index wrap around to the start. The function
+\texttt{unpack()} (Listing~\ref{lst:unpack}) turns a batch of experience tuples into arrays that can
+be passed to the network.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import numpy as np
-class ReplayBuffer():
-    def __init__(self, capacity):
-        self.capacity = capacity
-        self.buffer = np.zeros(self.capacity, dtype=object)
-        self.idx = 0
-        self.full = False
-        
-    def add(self, experience:tuple):
-        self.buffer[self.idx] = experience
-        self.idx = (self.idx + 1) % self.capacity 
-        # set this flag if buffer is full
-        self.full = self.full or self.idx == 0 
-        
-    def sample(self, batch_size=24):
-        indices = np.random.randint(0, self.capacity \
-                                    if self.full else self.idx, 
-                                    size=batch_size)
-        batch = self.buffer[indices]
-        return batch
-    
-    def __getitem__(self, index):
-        if index >= 0 and index < self.capacity \
-                        if self.full else self.idx: # sanity check 
-            return self.buffer[index]
-        else:
-            raise ValueError('Index is out of range')
-    
-    def __len__(self):
-        # return the current length of buffer
-        return self.capacity if self.full else self.idx 
-  \end{pygments}
-  \caption{Python class for implementing Replay Buffer.}
+\begin{pygments}[frame=single,indent=L]{python}
+class ReplayBuffer:
+  def __init__(self, capacity, seed=None):
+    self.capacity = capacity
+    self.buffer = np.empty(capacity, dtype=object)
+    self.idx = 0            # where the next experience is stored
+    self.full = False
+    self.rng = np.random.default_rng(seed)
+
+  def add(self, experience):
+    self.buffer[self.idx] = experience
+    self.idx = (self.idx + 1) % self.capacity
+    self.full = self.full or self.idx == 0
+
+  def sample(self, batch_size=24):
+    indices = self.rng.integers(len(self), size=batch_size)
+    return self.buffer[indices]
+
+  def __len__(self):
+    return self.capacity if self.full else self.idx
+
+  def __getitem__(self, index):
+    if not 0 <= index < len(self):
+      raise IndexError("index out of range")
+    return self.buffer[index]
+\end{pygments}
+  \caption{The replay buffer (\texttt{chap05/buffer.py}).}
   \label{lst:replay_buffer}
 \end{listing}
 
-\subsection{The DQN Class}
-The Python code for implementing a DQN agent class is provided in the
-code Listing \ref{lst:ddqn}. It provides an option to select between
-DQN and Double DQN architecture. It also allows passing a deep network
-model created externally. It creates a replay buffer memory by
-instantiating the \texttt{ReplayBuffer} class provided in code Listing
-\ref{lst:replay_buffer}. The experiences can be stored using the class
-method \texttt{store\_experience()}. The class provides methods to save
-and load Q network parameters.  
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def unpack(batch):
+  """Turn a batch of (s, a, r, s', terminated) tuples into arrays."""
+  s, a, r, s_next, terminated = zip(*batch)
+  return (np.stack(s), np.array(a), np.array(r, dtype=np.float32),
+          np.stack(s_next), np.array(terminated, dtype=np.float32))
+\end{pygments}
+  \caption{Turning a batch of experiences into arrays
+    (\texttt{chap05/buffer.py}).}
+  \label{lst:unpack}
+\end{listing}
+
+\subsection{The DQN Agent}
+The Q-network for a state given by a vector is a small fully connected
+network (Listing~\ref{lst:q_network}). Its last layer is linear, because
+Q values can be any real number.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import sys
-import os
-import random
-import tensorflow as tf
-import keras
-from keras.layers import Dense
-from keras.optimizers import Adam
-from keras.models import Sequential
+\begin{pygments}[frame=single,indent=L]{python}
+def dense_q_network(obs_shape, n_actions, hidden=(120, 84)):
+  layers = [keras.layers.Input(shape=obs_shape)]
+  layers += [keras.layers.Dense(n, activation="relu") for n in hidden]
+  layers += [keras.layers.Dense(int(n_actions))]   # one Q per action
+  return keras.Sequential(layers)
+\end{pygments}
+  \caption{A fully connected Q-network (\texttt{chap05/dqn.py}).}
+  \label{lst:q_network}
+\end{listing}
 
+Listing~\ref{lst:ddqn} shows how the agent is set up and how it chooses
+actions. The network is passed in from outside, so that the same agent
+can be used with vectors and with images. As in Chapter~\ref{chap:tdl},
+the behaviour policy is $\epsilon$-greedy. Here $\epsilon$ decreases
+linearly from 1 to \texttt{eps\_min} during the first \texttt{eps\_steps}
+steps, and stays there. The function that computes the Q values is
+compiled with \texttt{tf.function}, which makes it much faster than
+calling the Keras model directly.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
 class DQNAgent:
-    def __init__(self, obs_shape: tuple, n_actions: int, 
-                buffer_size=2000, batch_size=24,
-                ddqn_flag=True, model=None):
-        
-        self.obs_shape = obs_shape
-        self.action_size = n_actions   # number discrete actions
-        self.ddqn = ddqn_flag   # choose between DQN & DDQN
-        
-        # hyper-parameters for DQN
-        self.gamma = 0.99    # discount factor 
-        self.epsilon = 1.0    # exploration rate - epsilon-greedy policy
-        self.epsilon_decay = 0.999 
-        self.epsilon_min = 0.01 
-        self.batch_size = batch_size 
-        self.buffer_size = buffer_size
-        self.train_start = 1000  # minimum buffer size to start training
-        self.learning_rate = 0.001 # learning rate for the Deep Network
-        
-        # create a replay buffer to store experiences
-        self.memory = ReplayBuffer(self.buffer_size)
-        
-        # create main model & target model   - DDQN Architecture
-        if model is None:
-            self.model = self._build_model()
-            self.target_model = self._build_model()
-        else:
-            self.model = model
-            self.target_model = tf.keras.models.clone_model(model)  
-                        
-        # initialize target model
-        self.target_model.set_weights(self.model.get_weights())
-        
-    
-    def _build_model(self):
-        model = keras.Sequential([
-            keras.layers.Dense(24, input_shape=self.obs_shape, 
-                              activation='relu',
-                              kernel_initializer='he_uniform'),
-            keras.layers.Dense(24, activation='relu', 
-                              kernel_initializer='he_uniform'),
-            keras.layers.Dense(self.action_size, activation='linear',
-                              kernel_initializer='he_uniform')  
-        ])
-        model.summary()
-        model.compile(loss='mse', optimizer=Adam(
-                                 learning_rate=self.learning_rate))
-        return model
+  def __init__(self, model, double=True, lr=2.5e-4, gamma=0.99,
+               eps_min=0.05, eps_steps=25_000, buffer_size=10_000,
+               batch_size=128, train_start=1000, train_every=10,
+               target_every=500, seed=0):
+    self.model = model                              # Q(s, a; theta)
+    self.target = keras.models.clone_model(model)   # Q(s, a; theta')
+    self.target.set_weights(model.get_weights())
+    self.n_actions = model.output_shape[-1]
+    self.double, self.gamma = double, gamma
+    self.eps_min, self.eps_steps = eps_min, eps_steps
+    self.batch_size, self.train_start = batch_size, train_start
+    self.train_every, self.target_every = train_every, target_every
+    self.optimizer = keras.optimizers.Adam(lr, clipnorm=10.0)
+    self.memory = ReplayBuffer(buffer_size, seed=seed)
+    self.rng = np.random.default_rng(seed)
+    self.steps = 0                      # environment steps so far
+    # compiled with XLA: much faster, above all for single images
+    self.q_values = tf.function(self.model, jit_compile=True)
 
-    def update_target_model(self, tau):
-        pass
-    
-    def get_action(self, state):
-        pass
-    
-    def store_experience(self, state, action, reward, next_state, done):
-        self.memory.add((state, action, reward, next_state, done))
-    
-    def get_target_q_value(self, s_next):
-        pass
-    
-    def experience_replay(self):
-        pass
-    
-    def update_epsilon(self):
-        pass 
-    
-    def save_model(self, filename):
-        self.model.save_weights(filename)
-    
-    def load_model(self, filename):
-        self.model.load_weights(filename)
-  \end{pygments}
-  \caption{(Double) DQN agent class template}
+  @property
+  def epsilon(self):     # decays linearly from 1 to eps_min
+    fraction = min(1.0, self.steps / self.eps_steps)
+    return 1.0 + fraction * (self.eps_min - 1.0)
+
+  def greedy(self, state):
+    return int(np.argmax(self.q_values(state[None])[0]))
+
+  def epsilon_greedy(self, state):
+    if self.rng.random() < self.epsilon:
+      return int(self.rng.integers(self.n_actions))
+    return self.greedy(state)
+\end{pygments}
+  \caption{The DQN agent: networks, settings and action selection
+    (\texttt{chap05/dqn.py}).}
   \label{lst:ddqn}
 \end{listing}
 
-\subsection{Epsilon-Greedy Policy}
-The class method \texttt{get\_action()} implements the
-\emph{epsilon-greedy} policy to solve the exploration vs exploitation
-dilemma during the learning process. The hyperparameter $\epsilon \in
-(0,1)$ controls the exploration rate. A uniform random number is generated
-between 0 and 1. The agent takes random action (explore) if this
-random number is less than $\epsilon$. Otherwise, it takes a
-\emph{greedy} action (action resulting in maximum Q value) based on
-past experience. The training starts with $\epsilon=1$ resulting in
-high exploration. The exploration rate is gradually reduced over
-time by using the class method \texttt{update\_epsilon()} thereby
-allowing the agent to exploit the past knowledge. During the testing
-phase, exploration rate is set to 0 making the agent to take actions
-based only on a greedy policy. The definitions for the above two
-methods are provided in the code Listing \ref{lst:ddqn_egp}. 
+The training step is given in Listing~\ref{lst:ddqn_exprep}. The method
+\texttt{gradient\_step()} computes the targets, with
+\eqref{eq:target_q_value} for Double DQN or \eqref{eq:dqn_target} for
+DQN, and then takes one step of gradient descent on the loss
+\eqref{eq:dqn_loss}. The targets are computed outside the
+\texttt{GradientTape}, so no gradient flows through them. The argument
+\texttt{weights} is one for every sample here; we will need it for
+prioritised replay in Section~\ref{sec:per}. The method
+\texttt{observe()} is called after every step in the environment. It
+stores the transition, trains the network every \texttt{train\_every}
+steps, and copies the weights to the target network every
+\texttt{target\_every} steps.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-class DQNAgent()
-    def get_action(self, state, epsilon=None):  
-        # epsilon-greedy policy
-        if epsilon is None:
-            epsilon = self.epsilon   # decaying epsilon
-        if np.random.rand() <= epsilon: # explore
-            return random.randrange(self.action_size)  
-        else:
-            q_value = self.model.predict(state, verbose=0)  
-            return np.argmax(q_value[0])
-            
-  \end{pygments}
-  \caption{Code for DQN Class: epsilon-greedy policy}
-  \label{lst:ddqn_egp}
-\end{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+  @tf.function(jit_compile=True)
+  def gradient_step(self, s, a, r, s_next, terminated, weights):
+    q_next = self.target(s_next)
+    if self.double:      # the online network chooses the action
+      best = tf.argmax(self.model(s_next), axis=1)
+    else:                # the target network chooses the action
+      best = tf.argmax(q_next, axis=1)
+    future = tf.gather(q_next, best, batch_dims=1)
+    y = r + self.gamma * (1.0 - terminated) * future
+    with tf.GradientTape() as tape:
+      q = tf.gather(self.model(s), a, batch_dims=1)
+      loss = tf.reduce_mean(weights * (y - q)**2)
+    grads = tape.gradient(loss, self.model.trainable_variables)
+    self.optimizer.apply_gradients(
+        zip(grads, self.model.trainable_variables))
+    return y - q         # the TD errors
 
-\subsection{Experience Replay}
-The code for training a DQN is provided in the code Listing
-\ref{lst:ddqn_exprep}. The training is carried out by a method called
-\emph{experience replay} where the experiences are first stored in a
-replay buffer and then used during the training phase through random
-sampling. This is
-implemented by the class method
-\texttt{experience\_replay()}. A batch of experiences is sampled from
-the replay buffer. Target Q values is computed for this batch using
-equation \eqref{eq:target_q_value}. Gradient descent is applied to
-minimize the error between the predicted Q values and target Q values
-during each iteration step. The exploration rate $\epsilon$ is reduced
-after each training step.   
+  def experience_replay(self):
+    batch = unpack(self.memory.sample(self.batch_size))
+    weights = np.ones(self.batch_size, dtype=np.float32)
+    self.gradient_step(*batch, weights)
 
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-class DQNAgent():
-    def get_target_q_value(self, next_states): # batch input
-        q_value_ns = self.model.predict(next_states, verbose=0)  # Q(s', :)
-        if self.ddqn: ## DDQN algorithm
-            # primary model is used for action selection: a = arg max Q(s,a)
-            max_actions = np.argmax(q_value_ns, axis=1)
-            # use target model for action evaluation: Q'(s',:) 
-            target_q_values_ns = self.target_model.predict(
-                                             next_states, verbose=0)  
-            # Q'(s', argmax(Q(s,a)))
-            max_q_values = target_q_values_ns[
-                        range(len(target_q_values_ns)), max_actions] 
-        else: # DQN 
-            max_q_values = np.amax(q_values_ns, axis=1)
-        return max_q_values
-    
-    def experience_replay(self):
-        if len(self.memory) < self.train_start:
-            return        
-        # sample experiences from replay buffer
-        batch_size = min(self.batch_size, len(self.memory))
-        mini_batch = self.memory.sample(self.batch_size)
-        
-        # unwrapping mini_batch tuple
-        states = np.zeros((self.batch_size, *self.obs_shape))
-        next_states = np.zeros((self.batch_size, *self.obs_shape))
-        actions = np.zeros((self.batch_size, 1))
-        rewards = np.zeros((self.batch_size, 1))
-        dones = np.zeros((self.batch_size, 1))
-        for i in range(len(mini_batch)):  
-            states[i] = mini_batch[i][0]
-            actions[i] = mini_batch[i][1]
-            rewards[i] = mini_batch[i][2]
-            next_states[i] = mini_batch[i][3]
-            dones[i] = mini_batch[i][4]
-            
-        q_values_cs = self.model.predict(states, verbose=0)
-        max_q_values_ns = self.get_target_q_value(next_states)
-        
-        # compute target q value
-        for i in range(len(q_values_cs)):
-            action = actions[i].astype(int)[0]
-            done = dones[i].astype(bool)[0]
-            reward = rewards[i][0]
-            if done: # terminal state
-                q_values_cs[i][action] = reward
-            else:
-                q_values_cs[i][action] = reward + \
-                              self.gamma * max_q_values_ns[i] 
-                
-        # train the Q network
-        self.model.fit(np.array(states), np.array(q_values_cs),
-                      batch_size=batch_size,
-                      epochs=1,
-                      verbose=0)
-        
-        # decay epsilon over time
-        self.update_epsilon()
-
-    def update_epsilon(self):
-        if self.epsilon > self.epsilon_min:
-            self.epsilon *= self.epsilon_decay
-    
-  \end{pygments}
-  \caption{Code for DQN class: experience replay class}
+  def observe(self, s, a, r, s_next, terminated):
+    """Store one transition, and train and update the target network
+    when it is time to do so."""
+    self.memory.add((s, a, r, s_next, terminated))
+    self.steps += 1
+    if self.steps >= self.train_start:
+      if self.steps % self.train_every == 0:
+        self.experience_replay()
+      if self.steps % self.target_every == 0:
+        self.target.set_weights(self.model.get_weights())
+\end{pygments}
+  \caption{The DQN agent: training (\texttt{chap05/dqn.py}).}
   \label{lst:ddqn_exprep}
 \end{listing}
 
-
-\subsection{Training an agent for solving a Gym Problem}
-The code for training a DQN agent for a given problem environment is
-provided in the code Listing \ref{lst:ddqn_train}. The
-\texttt{train()} function primarily takes two arguments, one
-environment object and a RL agent.  The 
-\texttt{train()} method iterates over a number of episodes. For each
-iterative step, the agent observes  the environment ($s_t$), takes an
-action $a_t$ based on $\epsilon-$greedy policy and then, transitions to the next
-state ($s_{t+1}$) while collecting reward $r_t$. The end of episode is
-indicated setting the \texttt{done} flag to \texttt{True}. The experience tuple
-($s_t, a_t, r_t, s_{t+1}, done$) is stored in the agent's replay
-buffer. These experiences are then sampled to train the agent during
-each iterative step. The weights of the main model is copied at
-regular intervals into the target model.  The frequency of training
-updates and target updates is controlled by the arguments
-\texttt{train\_freq} and \texttt{copy\_freq} respectively. In many
-case, \emph{reward engineering} must be carried out to allow the agent
-to solve the problem effectively in a reasonable time. For example, in case of
-\texttt{Cartpole-v0} environment, the agent is penalized when the
-episode terminates.             
+\subsection{The Training Loop}
+Listing~\ref{lst:ddqn_train} connects an agent to an environment. Note
+what is stored in the buffer: \texttt{terminated}, and not whether the
+episode ended. As we saw in Chapter~\ref{chap:tdl}, an episode that is
+\emph{truncated} by a time limit has not reached a terminal state, so its
+last state still has a value, and the target must include it. An agent
+that is told that time limits are terminal states learns that good states
+are worthless whenever the clock happens to run out. We measure training
+in environment steps instead of episodes, because episodes differ in
+length: a good CartPole policy survives much longer than a bad one, and
+so sees much more experience per episode.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-def train(env, agent, max_episodes=300, train_freq=1, 
-                        copy_freq=1, filename=None):
-    if filename is not None:
-        file = open(filename, 'w')
-    #averaging factor - choose between soft & hard update
-    tau = 0.1 if copy_freq < 10 else 1.0  
-    best_score = 0
-    scores = []
-    avg_score, avg100_score = [], []
-  global_step_cnt = 0  
-    for e in range(max_episodes):
-        state = env.reset()[0]
-        state = np.expand_dims(state, axis=0)  
-        done = False
-        ep_reward = 0
-        t = 0
-        while not done:
-            global_step_cnt += 1
-            # take action
-            action = agent.get_action(state)
-            # collect reward & transition to next state
-            next_state, reward, done, _, _ = env.step(action)
-            next_state = np.expand_dims(next_state, axis=0)  
-            
-            # reward engineering 
-            # discourages premature termination
-            reward = reward if not done else -100  
-            
-            #store experience
-            agent.store_experience(state, action, \
-                                 reward, next_state, done)
-            
-            state = next_state
-            ep_reward += reward
-            t += 1
-            
-            # train
-            if global_step_cnt % train_freq == 0:
-                agent.experience_replay()
-                
-            # update the target model
-            if global_step_cnt % copy_freq == 0:
-                agent.update_target_model(tau=tau)
-        # while loop ends here
-        if e > 100 and t > best_score: 
-            agent.save_model('best_model.weights.h5')
-            best_score=t
-        scores.append(t)
-        avg_score.append(np.mean(scores))
-        avg100_score.append(np.mean(scores[-100:]))
-        if filename is not None:
-            file.write(f'{e}\t{t}\t{np.mean(scores)}\
-                              \t{np.mean(scores[-100:])}\n')
-            file.flush()
-            os.fsync(file.fileno())
-        if e % 20 == 0:
-            print(f'e:{e}, ep_reward:{t}, avg_ep_reward: \
-                                      {np.mean(scores):.2f}')
-    # end of for loop
-    print('end of training')
-    file.close() 
-  \end{pygments}
-  \caption{Python code for training a DQN for a given Gym Environment}
+\begin{pygments}[frame=single,indent=L]{python}
+def train(env, agent, n_steps, seed=0):
+  """Train for n_steps environment steps. Returns the step at which
+  each episode ended, and the return of each episode."""
+  end_steps, returns = [], []
+  state, _ = env.reset(seed=seed)
+  score = 0.0
+  for step in range(1, n_steps + 1):
+    action = agent.epsilon_greedy(state)
+    next_state, reward, terminated, truncated, info = env.step(action)
+    agent.observe(state, action, reward, next_state, terminated)
+    # a reward-shaping wrapper reports the original reward in info
+    score += info.get("original_reward", reward)
+    state = next_state
+    if terminated or truncated:
+      end_steps.append(step)
+      returns.append(score)
+      state, _ = env.reset()
+      score = 0.0
+  return end_steps, returns
+\end{pygments}
+  \caption{The training loop (\texttt{chap05/dqn.py}).}
   \label{lst:ddqn_train}
 \end{listing}
 
-\subsection{Solving the CartPole problem using DQN algorithm}
+\subsection{Solving the CartPole Problem}
 \index{Environment!Gym!CartPole}
-We will now use the DQN class created above to solve the CartPole-v0
-problem. Few snapshots of the simulation environment is shown in
-Figure \ref{fig:cartpole}.  It consists of a cart
-   (shown in black color) and a vertical bar attached to the cart
-   using passive pivot joint.  The cart can move left or right. The
-   problem is to prevent the vertical bar from falling by moving the
-   car left or right. The state vector for this system $\mathbf{x}$ is
-   a four dimensional vector having components $\{x,\dot{x}, \theta,
-   \dot{\theta}\}$. The action has two states: left (0) and right (1).
-   The episode terminates if (1) the pole angle is more than $\pm
-   12^{\circ}$ from the vertical axis, or (2) the cart position is
-   more than $\pm 2.4$ cm from the centre, or (3) the episode length
-   is greater than 200 (for v0) and 500 (for v1). The agent receives a
-   reward of 1 for every step taken including the termination step.
-   The problem is considered solved, if the average reward is greater
-   than or equal to 195 over 100 consecutive episodes.     
-                      
-\begin{figure}[!t] \centering \begin{tabular}{ccc}
-    \includegraphics[scale=0.5]{./figures/chap05/cartpole2.png} &
-    \includegraphics[scale=0.2]{./figures/chap05/cartpole.png} &
-    \includegraphics[scale=0.5]{./figures/chap05/cartpole3.png} \\
-    \footnotesize{(a)} & \footnotesize{(b)} & \footnotesize{(c)}
-  \end{tabular} \caption{Visualization of CartPole environment. The
-    task is to balance the pole in the vertical position by
-    controlling the motion of the cart.} \label{fig:cartpole}
-  \end{figure}
-
-The complete code for training a DQN agent to solve Gym's CartPole
-problem is provided in the code Listing \ref{lst:dqn_cp_train} along
-with the program output. The performance of DDQN algorithm is shown in
-Figure \ref{fig:dqn_cp}.  As can be seen, the problem is solved in
-about 100 episodes. 
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    import gymnasium as gym
-
-    if __name__ == '__main__':    
-    # create gym environment
-    env = gym.make('CartPole-v0')
-    obs_shape = env.observation_space.shape
-    n_actions = env.action_space.n 
-
-    # create DQN Agent
-    agent = DQNAgent(obs_shape, n_actions,
-    buffer_size=2000,
-    batch_size=24)
-    # train the agent
-    train(env, agent, max_episodes=200, copy_freq=100, 
-    filename='cp_dqn.txt')
-  \end{pygments}
-  \begin{framed}
-    \begin{verbatim}
-    e:0, ep reward:24, avg ep reward:24.00
-    e:20, ep reward:30, avg ep reward:23.05
-    e:40, ep reward:17, avg ep reward:21.27
-    e:60, ep reward:29, avg ep reward:21.56
-    e:80, ep reward:72, avg ep reward:31.91
-    e:100, ep reward:10, avg ep reward:235.54
-    e:120, ep reward:210, avg ep reward:210.24
-    e:140, ep reward:726, avg exp reward:222.46
-    e:160, ep reward:152, avg ep reward:479.54
-    e:180, ep reward:479, avg ep reward:458.39
-    end of training
-    \end{verbatim}
-  \end{framed}
-  \caption{Python code for training a DQN agent and its console output}
-  \label{lst:dqn_cp_train}
-\end{listing}
+CartPole, shown in Figure~\ref{fig:cartpole}, is a classic control
+problem. A pole is attached by a passive joint to a cart, which moves
+along a track. The agent must keep the pole upright by pushing the cart
+to the left (action 0) or to the right (action 1). The state has four
+continuous components: the position and velocity of the cart, and the
+angle and angular velocity of the pole. The reward is $+1$ for every
+step. An episode terminates when the pole leans more than $12^{\circ}$
+from the vertical or the cart moves more than 2.4 units from the centre,
+and \texttt{CartPole-v1} truncates it after 500 steps. The largest
+possible return is therefore 500, and Gymnasium regards the problem as
+solved when the mean return over 100 episodes reaches 475.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.5]{./figures/chap05/cp_dqn_2.png}
-  \caption{Performance of DDQN algorithm in solving the CartPole
-  problem}
+  \includegraphics[scale=0.5]{./figures/chap05/cartpole2.png}
+  \caption{The CartPole environment. The task is to keep the pole
+    upright by pushing the cart to the left or to the right.}
+  \label{fig:cartpole}
+\end{figure}
+
+Listing~\ref{lst:dqn_cp_train} trains a Double DQN agent for 50\,000
+steps and then evaluates its greedy policy on 100 new episodes. At first
+the agent acts almost at random and the pole falls after about 20 steps.
+As the agent improves, episodes become longer, so there are fewer of them
+in each block of 10\,000 steps.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+import gymnasium as gym
+import numpy as np
+from dqn_utils import evaluate, seed_everything
+from dqn import DQNAgent, dense_q_network, train
+
+seed_everything(0)
+env = gym.make("CartPole-v1")
+agent = DQNAgent(dense_q_network(obs_shape=(4,), n_actions=2), seed=0)
+end_steps, returns = train(env, agent, n_steps=50_000)
+for i in range(5):       # progress in blocks of 10,000 steps
+  block = [r for t, r in zip(end_steps, returns)
+           if i * 10_000 < t <= (i + 1) * 10_000]
+  print(f"steps {i * 10_000:6d}-{(i + 1) * 10_000:6d}: "
+        f"{len(block):4d} episodes, "
+        f"mean return {np.mean(block):6.1f}")
+result = evaluate(env, agent.greedy, n_episodes=100)
+print(f"Greedy policy: mean return {result['mean_return']:.1f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap05_cartpole.out}
+\end{framed}
+  \caption{Training a Double DQN agent on CartPole
+    (\texttt{chap05/dqn\_cp.py}).}
+  \label{lst:dqn_cp_train}
+\end{listing}
+
+A single run says little, because deep reinforcement learning depends
+strongly on the random seed. Table~\ref{tab:dqn_cartpole} and
+Figure~\ref{fig:dqn_cp} therefore repeat the experiment with five
+training seeds, for DQN and for Double DQN. Both learn to balance the
+pole for almost the whole 500 steps, and with four of the five seeds each
+passes the threshold of 475. The difference between the two methods is
+smaller than the difference between seeds, so this experiment does not
+show that one is better than the other. CartPole has only two actions
+and no noise in its rewards, which leaves little room for the
+overestimation that Double DQN is designed to reduce; van Hasselt et al.\
+\cite{van2016deep} demonstrated its benefits on Atari games.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap05_cartpole}
+  \caption{Greedy policies learned on CartPole in 50\,000 steps. Each policy
+    was evaluated on the same 100 episodes; the mean return is averaged
+    over the training seeds, with the lowest and the highest seed in
+    brackets. The largest possible return is 500.}
+  \label{tab:dqn_cartpole}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap05/cartpole_curves.png}
+  \caption{Training curves on CartPole: the return of the training
+    episodes, averaged over the last 20 episodes. The line is the mean
+    over five seeds and the band the range from the lowest to the highest
+    seed. The agents still explore, with $\epsilon=0.05$ at the end.}
   \label{fig:dqn_cp}
 \end{figure}
 
-\section{Priority Experience Replay (PER)}\label{sec:per}
-\index{DQN!Priority Experience Replay (PER)}
-In \emph{experience replay}, the experiences are randomly sampled from
-the replay buffer. All the experiences (transitions) are treated
-equally during the sampling process. However, some experiences could
-be more informative for learning than others even when they occur less
-frequently. Priority experience
-replay (PER) aims to solve this problem by prioritizing these
-informative experience tuples (or state transitions). It assigns a
-priority score to each transition, with higher scores for transitions
-with larger \gls{td} errors. During sample, the transitions (or
-experience tuples) are chosen with a probability based on their
-priority scores. The priority score assigned to each sample is given
-by 
+\section{Prioritised Experience Replay (PER)}\label{sec:per}
+\index{DQN!Prioritised Experience Replay (PER)}
+Experience replay treats all stored transitions equally. Yet some teach
+the agent more than others. If the reward is rare, for example, the few
+transitions that lead to it carry almost all of the information, and
+sampling at random will seldom find them. \emph{Prioritised experience
+replay} \cite{schaul2015prioritized} samples transitions more often when
+their \gls{td} error $\delta_i = y_i - Q(s_i,a_i;\theta)$ is large, that
+is, when the network predicted them badly. The priority of transition
+$i$ is
 \begin{equation}
   p_i = |\delta_i| + e
   \label{eq:p_score}
 \end{equation}
-where $\delta_i$ is the magnitude of \gls{td} error associated with
-the sample $i$ and $e$ is a
-constant value that is added so that no experience is assigned a zero
-value. So, the experiences along with their priorities are stored in
-the replay buffer. However, sampling experiences based on priority may
-lead to \emph{prioritization bias} leading to loss of experience
-diversity as the high-priority samples will dominate the training
-process thereby potentially hindering the agent's ability to
-generalize to unseen situations. This can be solved by using
-\emph{stochastic prioritization} which introduces a randomization
-factor during experience sampling to ensure a balance between
-prioritizing informative transitions and maintaining exploration of
-the entire replay buffer.  This is achieved by selecting the samples
-with a probability given by: 
+where $e$ is a small positive constant, which ensures that a transition
+with zero error can still be sampled. The probability of sampling it is
 \begin{equation}
-  P(i) = \frac{p_i^a}{\sum_k^N p_k^a} 
+  P(i) = \frac{p_i^a}{\sum_k p_k^a}
   \label{eq:p_prob}
 \end{equation}
-where $a$ is hyperparameter to introduce randomness in the experience
-selection for the replay buffer. $N$ is the total number of samples in
-the replay buffer. If $a=0$, samples are selected with
-equal probability (uniform randomness) and if $a=1$, samples with
-highest priorities are only selected.  
+The exponent $a$ controls how strong the prioritisation is. With $a=0$
+all transitions are equally likely, as before; with $a=1$ they are
+sampled in proportion to their priorities. We use $a=0.6$. The \gls{td} error
+of a transition is known only when it is used for training, so the
+priority of a transition is updated each time it is sampled. New
+transitions are given the highest priority seen so far, so that they are likely to
+be used soon.
 
-The non-uniform sampling introduced by stochastic prioritization does
-not completely solve this bias and may still lead to overfitting.  To
-compensate this bias, we use \emph{importance sampling (IS)}
-\index{Importance Sampling} weights
-that are inversely proportional to its sampling probability $P(i)$
-given by eqn. \eqref{eq:p_prob}. So, the higher priority experiences
-will have lower weights. This will effectively reduce their influence
-on the training. The weights for each sample is given by:
+Prioritised sampling changes the problem that is being solved. The loss
+\eqref{eq:dqn_loss} is an average over the transitions in the buffer, and
+if some of them are sampled more often than others, the network is
+trained on a different average. \emph{Importance sampling}
+\index{Importance Sampling} corrects this by giving each sample a weight
+in the loss:
 \begin{equation}
-  w_i = \left(\frac{1}{N}\frac{1}{P(i)}\right)^b
+  w_i = \left(\frac{1}{N\,P(i)}\right)^b, \qquad
+  L(\theta) = \frac{1}{|B|}\sum_{i\in B} \frac{w_i}{\max_j w_j}\,
+  \delta_i^2
   \label{eq:isw}
 \end{equation}
-The role of $b$ is to control how much these importance sampling
-weights affect the learning. We will use a binary sum tree to store 
-priority experiences providing a $O(\log n)$ time complexity
-in storing and retrieving samples.
+where $N$ is the number of transitions in the buffer. Transitions that
+are sampled often get small weights. With $b=1$ the correction is
+complete, and with $b=0$ there is none. Because the bias matters most near the
+end of training, when the values should converge, $b$ is increased from
+0.4 to 1 during training. Dividing by the largest weight in the batch
+ensures that the weights only ever make an update smaller.
 
-\subsection{Sum-Tree Data Structure for Priority Replay Buffer}
+\subsection{Sum-Tree Data Structure}
 \label{sec:sumtree}
 \index{Sum-Tree}
+Sampling from \eqref{eq:p_prob} directly would mean computing a sum over
+the whole buffer for every batch, as the priorities change all the time.
+A \emph{sum-tree} makes both sampling and updating fast. It is a binary
+tree in which the value of each node is the sum of the values of its two
+children. The priorities $p_i^a$ are stored in the $n$ leaves, where $n$
+is the capacity of the buffer, and the root therefore contains the total
+priority. The tree has $2n-1$ nodes. They are stored in one array, in
+which the children of node $i$ are nodes $2i+1$ and $2i+2$, and the
+leaves are nodes $n-1$ to $2n-2$. Changing a priority affects only the
+nodes on the path from the leaf to the root, which takes $O(\log n)$
+operations.
 
-\begin{figure}[!t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.5]{./figures/chap05/sum-tree-1.pdf}  
-  \caption{Adding samples with priority to a sum-tree replay buffer}
+  \includegraphics[scale=0.5]{./figures/chap05/sum-tree-1.pdf}
+  \caption{Adding four experiences to a sum-tree with four leaves. Each
+    colour shows one addition and the sums it changes.}
   \label{fig:st_add}
 \end{figure}
 
-A Sum-tree is a binary tree where the value at each node is the sum of
-the values of its children. In a binary tree, each node has at most
-two child nodes. If $n$ is the replay buffer size then, the
-total number of nodes in the tree will be $2n-1$ which can be
-considered as the length of tree. The data (or the experiences) are
-stored in the $n$ leaf nodes of the sum-tree. The index of leaf node
-is ${i+n-1,\; i=0,1,2,\cdots,n-1}$. Each leaf node stores both data
-(experience tuple) and priority while other nodes only store priority.
-Initially, all data and priorities are set to $0$. The root
-node stores the total priority. 
+\subsubsection{Adding experiences}
+Figure~\ref{fig:st_add} shows a tree with $n=4$ leaves, which are nodes 3
+to 6. Four experiences with data 1, 2, 3, 4 and priorities 0.5, 0.3, 0.7
+and 0.2 are added one after the other. After each addition, the sums are
+updated up to the root. At the end, node 1 contains $0.5+0.3=0.8$, node 2
+contains $0.7+0.2=0.9$, and the root contains the total, 1.7.
 
-\subsubsection{Adding experience to the replay buffer}
-\label{sec:add_sample}
-The process of adding experiences to the sum-tree can be better
-understood by analysing the Figure \ref{fig:st_add} that shows a
-sum-tree buffer with a capacity to store only 4 samples ($n=4$). The
-leaf indices of this tree are 3, 4, 5 and 6 respectively. Whenever a
-data is added to the leaf node, the change in priority is propagated
-upwards until the root node. Let's assume that the data and priority
-being added to each of the leaf nodes are (1,0.5), (2, 0.3), (3, 0.7)
-and (4, 0.2) respectively. The priority of the non-leaf nodes are 0.8
-at node 1, 0.9 at node 2 and 1.7 at node 0. The total priority (TP) in
-this case is 1.7. The updates occurring at each instance of sample
-adding is shown in different colors. 
+\subsubsection{Retrieving experiences}
+Imagine the priorities laid end to end on a line from 0 to the total
+priority. If we draw a random number $v$ uniformly from this line, it
+falls into the segment of leaf $i$ with exactly the probability
+\eqref{eq:p_prob}. The tree finds that leaf quickly. Starting at the
+root, compare $v$ with the value of the left child. If $v$ is smaller, go
+to the left child. Otherwise, subtract the value of the left child from
+$v$ and go to the right child. Repeat until a leaf is reached.
 
+Figure~\ref{fig:st_retr} shows this for $v_1=0.7$ and $v_2=1.2$. For
+$v_1$, we have $0.7<0.8$, so we go left to node 1. There, $0.7>0.5$, so we
+subtract, giving $0.7-0.5=0.2$, and go right to node 4, a leaf that
+holds the experience 2. For $v_2$, we have $1.2>0.8$, so we go right to
+node 2 with $1.2-0.8=0.4$. There, $0.4<0.7$, so we go left to node 5,
+which holds the experience 3. To draw a batch of $m$ experiences, we
+divide the line into $m$ equal parts and draw one number from each, which
+spreads the batch over the whole range of priorities.
 
-\subsubsection{Retrieving samples from the buffer}
-\label{sec:retr_sample}
-While retrieving $m$ samples ($m \le n$), we
-divide the range between 0 and total priority (TP) into $m$ segments
-and then select one sample uniformly from each segment. The process of
-retrieving samples with a given priority value $v$ is demonstrated in Figure
-\ref{fig:st_retr}. Let us assume that we want to retrieve 2 samples
-($m=2$) having priority values $v_1=0.7$ and $v_2=1.2$ from the
-sum-tree created above. The colored arrows show the process flow
-during the retrieval process starting from the root node. The data points
-retrieved are  $D1=2$  and $D2=3$ respectively. Let's understand the
-process by considering the priority value $v_1=0.7$ first. It starts
-by comparing $v_1$ with the root node value which is the total priority
-(TP=1.7). The value being less, $v_1$ is now compared with the left
-child node with index 1 having a priority value of 0.8. The value
-being less again, it moves to the next left
-child node with index 3 whose priority value is 0.5. Here $v_1 > 0.5$
-and hence, the right child node with index 4 is selected for the next
-step. Also, the priority of the left child node is updated to have new
-priority value = 0.7 - 0.5 = 0.3. The right child node with index 4
-being a leaf node, the data point D1=2 is retrieved (shown in
-green color). The violet arrow shows the steps involved in retrieving
-the second data sample with priority value of 1.2. 
-
-
-\begin{figure}[!t]
+\begin{figure}[htbp]
   \centering
   \includegraphics[scale=0.5]{./figures/chap05/sum-tree-2.pdf}
-  \caption{Retrieving samples with priority from a sum-tree replay
-  buffer}
+  \caption{Retrieving two experiences from the sum-tree of
+    Figure~\ref{fig:st_add}, for $v_1=0.7$ (red) and $v_2=1.2$ (violet).}
   \label{fig:st_retr}
 \end{figure}
 
-
-\subsection{Python Implementation of Sum-Tree class}
-
-The Python code for implementing a Sum-tree class is provided
-in the code Listing \ref{lst:st_class}. It uses two arrays - one for
-storing data and other for storing priorities. The \texttt{self.data} buffer has a
-length $n$ which is the maximum capacity of the replay buffer. The
-size of the \texttt{self.tree} buffer is $2n-1$. The data buffer is
-overwritten starting from the beginning when it is full indicated by
-the \texttt{self.full} flag. The priority stored in \texttt{self.tree}
-buffer is updated whenever a data is added at a leaf node. The root
-node stores the total priority. 
+\subsection{Python Implementation}
+Listing~\ref{lst:st_class} implements the sum-tree. In
+\texttt{update()}, the sums are recomputed from the two children, and not
+adjusted by the change in priority, so that rounding errors do not build
+up over many updates. The second condition in \texttt{get\_leaf()} makes
+sure that the search never ends in an empty leaf.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    class SumTree(object):
-    # Here we initialize the tree with all nodes = 0, 
-    # and initialize the data with all values = 0
-    def __init__(self, capacity):
-    # Number of leaf nodes (final nodes) that contains experiences
-    self.capacity = capacity
-    self.data_pointer = 0
-    self.full = False   # indicates if the buffer is full
-    self.tree = np.zeros(2 * capacity - 1)  # contains priorities
-    # Contains the experiences (so the size of data is capacity)
-    self.data = np.zeros(capacity, dtype=object)
+\begin{pygments}[frame=single,indent=L]{python}
+class SumTree:
+  def __init__(self, capacity):
+    self.capacity = capacity                 # n, the number of leaves
+    self.tree = np.zeros(2 * capacity - 1)   # priorities and sums
+    self.data = np.empty(capacity, dtype=object)
+    self.pointer = 0             # where the next experience is stored
+    self.full = False
 
-    def add(self, priority, data):
-    # data is stored at the leaf of the tree from index: n-1 to 2*n-1
-    tree_index = self.data_pointer + self.capacity - 1
-    # Update data frame
-    self.data[self.data_pointer] = data
-    # Update the leaf
-    self.update(tree_index, priority)
-    # Add 1 to data_pointer
-    self.data_pointer += 1
-    # If above capacity, go back to first index to overwrite 
-    if self.data_pointer >= self.capacity:  
-    self.data_pointer = 0
-    self.full = True
+  def add(self, priority, experience):
+    self.data[self.pointer] = experience
+    self.update(self.pointer + self.capacity - 1, priority)
+    self.pointer = (self.pointer + 1) % self.capacity
+    self.full = self.full or self.pointer == 0
 
-    def __len__(self):  # returns the size of data buffer only
-    return self.capacity if self.full else self.data_pointer
-
-    def __getitem__(self, index):
-    # return data and priority at index i
-    if index >= 0 and index < self.capacity \
-    if self.full else self.data_pointer:
-    tree_idx = index + self.capacity - 1
-    return self.data[index], self.tree[tree_idx]
-    else:
-    raise ValueError('index out of range')
-
-
-    def update(self, tree_index, priority):
-    # Change = new priority score - former priority score
-    change = priority - self.tree[tree_index]
+  def update(self, tree_index, priority):
     self.tree[tree_index] = priority
+    while tree_index > 0:        # recompute the sums up to the root
+      tree_index = (tree_index - 1) // 2
+      left = 2 * tree_index + 1
+      self.tree[tree_index] = self.tree[left] + self.tree[left + 1]
 
-    # then propagate the change through tree
-    # this method is faster than the recursive loop
-    while tree_index != 0:
-    tree_index = (tree_index - 1) // 2
-    self.tree[tree_index] += change
+  def get_leaf(self, v):
+    """Find the leaf whose segment of the line contains v."""
+    i = 0
+    while i < self.capacity - 1:             # until i is a leaf
+      left, right = 2 * i + 1, 2 * i + 2
+      if v < self.tree[left] or self.tree[right] == 0:
+        i = left
+      else:
+        v -= self.tree[left]
+        i = right
+    return i, self.tree[i], self.data[i - self.capacity + 1]
 
-    def get_leaf(self, v):
-    parent_index = 0
-    while True:
-    left_child_index = 2 * parent_index + 1
-    right_child_index = left_child_index + 1
+  @property
+  def total_priority(self):
+    return self.tree[0]
 
-    # If we reach bottom, end the search
-    if left_child_index >= len(self.tree):
-    leaf_index = parent_index
-    break
-    else: # downward search, always search for a higher priority node
-    if v <= self.tree[left_child_index]:
-    parent_index = left_child_index
-    else:
-    v -= self.tree[left_child_index]
-    parent_index = right_child_index
-
-    data_index = leaf_index - self.capacity + 1
-    return leaf_index, self.tree[leaf_index], self.data[data_index]
-
-    @property
-    def total_priority(self):
-    return self.tree[0] # Returns the root node
-  \end{pygments}
-  \caption{Python implementation of Sum-tree class}
+  def __len__(self):
+    return self.capacity if self.full else self.pointer
+\end{pygments}
+  \caption{The sum-tree (\texttt{chap05/buffer.py}).}
   \label{lst:st_class}
 \end{listing}
 
-\subsection{Python implementation of Priority Replay Buffer using
-Sum-Tree}
-The python code for the replay buffer that uses sum-tree class defined
-in the previous sub-section is provided in the code Listing
-\ref{lst:st_buffer}. The hyper-parameter \texttt{PER\_e} ensures
-that none of the experiences are assigned zero priority as defined in
-equation \eqref{eq:p_score}. The hyper-parameter \texttt{PER\_a} is
-used in the stochastic prioritization probability equation
-\eqref{eq:p_prob} to balance between selecting high priority
-experiences and exploring other experiences in the replay buffer. The
-hyper-parameter \texttt{PER\_b} is used in equation \eqref{eq:isw} to
-control how much importance sampling affects the learning process. The
-class method \texttt{STBuffer.add()} updates the priority of tree as the
-samples are added one by one. The class method
-\texttt{STBuffer.sample()} selects a given number of samples from the
-replay buffer.  The class method \texttt{STBuffer.batch\_update()}
-updates the priority of the samples in the replay buffer based on the
-TD error. 
-
+The prioritised buffer in Listing~\ref{lst:st_buffer} uses the tree to
+sample experiences, and returns their importance weights \eqref{eq:isw}
+with them. After the training step, \texttt{update\_priorities()} stores
+the new priorities.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    class STBuffer(object):
-    # stored as ( state, action, reward, next_state ) in SumTree
-    PER_e = 0.01  # avoid some experiences to have 0 probability 
-    PER_a = 0.6  #  control randomness in stochastic prioritization
-    PER_b = 0.4  # importance-sampling, from initial value increasing to 1
-    PER_b_increment_per_sampling = 0.001
-    absolute_error_upper = 1.  # clipped abs error
-
-    def __init__(self, capacity):
-    # Making the tree
+\begin{pygments}[frame=single,indent=L]{python}
+class PrioritisedReplayBuffer:
+  def __init__(self, capacity, a=0.6, b=0.4, b_steps=50_000, e=0.01,
+               seed=None):
     self.tree = SumTree(capacity)
+    self.a, self.b, self.e = a, b, e
+    self.b_increment = (1.0 - b) / b_steps   # b reaches 1 at the end
+    self.max_priority = 1.0
+    self.rng = np.random.default_rng(seed)
 
-    def add(self, experience):
-    # Find the max priority of leaf nodes
-    max_priority = np.max(self.tree.tree[-self.tree.capacity:])
-    # If the max priority = 0 we can't put priority = 0 
-    # since this experience will never have a chance to be selected
-    # So we use a minimum priority
-    if max_priority == 0:
-    max_priority = self.absolute_error_upper
-    # set the priority for new experience
-    self.tree.add(max_priority, experience)   
+  def add(self, experience):
+    # new experiences get the highest priority seen so far, so that
+    # each one is likely to be replayed soon
+    self.tree.add(self.max_priority, experience)
 
-    def sample(self, n):
-    # Create a minibatch array that will contains the minibatch
-    minibatch = []
-    b_idx = np.empty((n,), dtype=np.int32)
-    # array to store sample priorities
-    priorities = np.empty((n,), dtype=np.float32)  
-    # Calculate the priority segment
-    # we divide the Range[0, ptotal] into n ranges
-    priority_segment = self.tree.total_priority / n  # priority segment
-    for i in range(n):
-    # A value is uniformly sample from each range
-    a, b = priority_segment * i, priority_segment * (i + 1)
-    value = np.random.uniform(a, b)
-    # Experience that correspond to each value is retrieved
-    index, priority, data = self.tree.get_leaf(value)
-    b_idx[i]= index
-    priorities[i] = priority   # experimental 
-    minibatch.append([data[0],data[1],data[2],data[3],data[4]])
-    return b_idx, minibatch, 
+  def sample(self, batch_size):
+    """Return leaf indices, experiences and importance weights."""
+    segment = self.tree.total_priority / batch_size
+    values = segment * (np.arange(batch_size)
+                        + self.rng.random(batch_size))
+    leaves = [self.tree.get_leaf(v) for v in values]
+    indices, priorities, batch = zip(*leaves)
+    p = np.array(priorities) / self.tree.total_priority
+    weights = (len(self) * p) ** (-self.b)
+    self.b = min(1.0, self.b + self.b_increment)
+    weights = (weights / weights.max()).astype(np.float32)
+    return indices, batch, weights
 
-    def batch_update(self, tree_idx, abs_errors):
-    abs_errors += self.PER_e  # convert to abs and avoid 0
-    clipped_errors = np.minimum(abs_errors, self.absolute_error_upper) 
-    # stochastic prioritization
-    ps = np.power(clipped_errors, self.PER_a)  # values between 0 and 1
-    # convert priorities into probabilities
-    prob = ps / np.sum(ps) # experimental
-    # importance sampling weights: iw = [1 / ( N * P)]^b
-    is_wts = np.power(len(prob) * prob, -self.PER_b) 
-    for ti, p, iw in zip(tree_idx, ps, is_wts):
-    new_p = p * iw
-    self.tree.update(ti, new_p)
-    # gradually increase PER_b for more focus on high-error experience
-    self.PER_b = min(1.0, self.PER_b + \
-    self.PER_b_increment_per_sampling)
+  def update_priorities(self, indices, td_errors):
+    priorities = (np.abs(td_errors) + self.e) ** self.a
+    self.max_priority = max(self.max_priority, priorities.max())
+    for i, p in zip(indices, priorities):
+      self.tree.update(i, p)
 
-    def __len__(self):
-    return len(self.tree) 
-
-    def __getitem__(self, index):
-    return self.tree[index]
-  \end{pygments}
-  \caption{Python implementation of Priority Replay Buffer}
+  def __len__(self):
+    return len(self.tree)
+\end{pygments}
+  \caption{The prioritised replay buffer (\texttt{chap05/buffer.py}).}
   \label{lst:st_buffer}
 \end{listing}
 
-\subsection{Python code for DQN Agent with PER}
-The Python code for implementing a DQN Agent with PER buffer is
-provide in the code Listing \ref{lst:dqn_per}. The class
-\texttt{DQNPERAgent} inherits most of its properties from the
-\texttt{DQNAgent} class. Please note that here \texttt{STBuffer} is
-used to create the memory replay buffer called \texttt{self.memory}
-instead of the simple instead of the simple \texttt{ReplayBuffer}.
-This child class overrides the \texttt{experience\_replay()}  function
-of the parent class. 
+An agent with prioritised replay (Listing~\ref{lst:dqn_per}) differs from
+\texttt{DQNAgent} only in its memory and in the method
+\texttt{experience\_replay()}, which passes the weights to the gradient
+step and the new \gls{td} errors back to the buffer.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    class DQNPERAgent(DQNAgent):
-    def __init__(self, obs_shape: tuple, n_actions: int,
-    buffer_size=2000, batch_size=24,
-    ddqn_flag=True, model=None):
-    super().__init__(obs_shape, n_actions, buffer_size,
-    # uses a sumtree Buffer
-    self.memory = STBuffer(capacity=buffer_size)
+\begin{pygments}[frame=single,indent=L]{python}
+class DQNPERAgent(DQNAgent):
+  def __init__(self, model, buffer_size=10_000, b_steps=5000,
+               seed=0, **kwargs):
+    super().__init__(model, buffer_size=1, seed=seed, **kwargs)
+    self.memory = PrioritisedReplayBuffer(buffer_size,
+                                          b_steps=b_steps, seed=seed)
 
-
-    def experience_replay(self):
-    if len(self.memory) < self.train_start:
-    return
-    batch_size = min(self.batch_size, len(self.memory))
-    tree_idx, mini_batch = self.memory.sample(self.batch_size)
-    states = np.zeros((self.batch_size, *self.obs_shape))
-    next_states = np.zeros((self.batch_size, *self.obs_shape))
-    actions = np.zeros((self.batch_size, 1))
-    rewards = np.zeros((self.batch_size, 1))
-    dones = np.zeros((self.batch_size, 1))
-    for i in range(len(mini_batch)):
-    states[i] = mini_batch[i][0]
-    actions[i] = mini_batch[i][1]
-    rewards[i] = mini_batch[i][2]
-    next_states[i] = mini_batch[i][3]
-    dones[i]  = mini_batch[i][4]
-    q_values_cs = self.model.predict(states, verbose=0)
-    q_values_cs_old = np.array(q_values_cs).copy() # deep copy
-    max_q_values_ns = self.get_target_q_value(next_states)
-    # Q-learning updates
-    for i in range(len(q_values_cs)):
-    action = actions[i].astype(int)[0] # check
-    done = dones[i].astype(bool)[0] # check
-    reward = rewards[i][0] # check
-    if done:
-    q_values_cs[i][action] = reward
-    else:
-    q_values_cs[i][action] = reward + \
-    self.gamma * max_q_values_ns[i]
-    # update experience priorities
-    indices = np.arange(self.batch_size, dtype=np.int32)
-    actions = actions[:,0].astype(int)
-    absolute_errors = np.abs(q_values_cs_old[indices, actions] - \
-    q_values_cs[indices, actions])
-    # update sample priorities
-    self.memory.batch_update(tree_idx, absolute_errors)
-    # train the Q network
-    self.model.fit(np.array(states),
-    np.array(q_values_cs),
-    batch_size = batch_size,
-    epochs = 1,
-    verbose = 0)
-    # decay epsilon over time
-    self.update_epsilon()
-  \end{pygments}
-  \caption{Python Code for implementing DQN with PER}
+  def experience_replay(self):
+    indices, batch, weights = self.memory.sample(self.batch_size)
+    td_errors = self.gradient_step(*unpack(batch), weights)
+    self.memory.update_priorities(indices, td_errors.numpy())
+\end{pygments}
+  \caption{The DQN agent with prioritised replay
+    (\texttt{chap05/dqn.py}).}
   \label{lst:dqn_per}
 \end{listing}
 
-\subsection{Solving MountainCar Problem using DQN with PER} 
-The Mountain Car Problem involves a car moving in 1D environment. It
-has two states, namely, position ($x$) and velocity ($\dot{x}$) of the
-car. The car can take three discrete actions - accelerate left (0),
-don't accelerate (0) and accelerate right (2). The goal is to reach
-the flag placed on the top of the right hill ($x\ge 0.5)$) as quickly as possible.
-The agent receives a reward of -1 every time it fails to reach the
-goal. Each episode consists of 200 steps leading to a total reward of
--200 in the beginning. The initial and desired final state of the
-environment is shown in Figure \ref{fig:gym_mc}. The problem is
-considered solved if the car can reach the flag pole in less than 200
-steps. 
+\section{Solving the MountainCar Problem}
+\index{Environment!Gym!MountainCar}
+In \texttt{MountainCar-v0} (Figure~\ref{fig:gym_mc}), a car stands in a
+valley and must reach a flag at the top of the hill on the right, at
+position $x \ge 0.5$. The state consists of the position $x$ and the velocity
+$v$. The actions are to accelerate to the left (0), not to accelerate
+(1), and to accelerate to the right (2). The engine is too weak to drive
+straight up the hill, so the car must first move away from the goal, up
+the left slope, to gain speed. The reward is $-1$ for every step, and an
+episode is truncated after 200 steps. The return is therefore $-200$
+unless the car reaches the flag.
 
-
-\begin{figure}[!t]
+\begin{figure}[htbp]
   \centering
   \begin{tabular}{cc}
     \includegraphics[scale=0.4]{./figures/chap05/mountain_car.png}  &
     \includegraphics[scale=0.4]{./figures/chap05/mc_final_state.png} \\
-    \small{(a) Initial random state} & \small{(b) Desired final state}
+    \small{(a) Start} & \small{(b) Goal}
   \end{tabular}
-  \caption{Gym's Mountain Car Problem. The goal is to reach the top of
-  the hill as soon as possible.}
+  \caption{The MountainCar environment. The car must swing back and forth
+    to gain enough energy to reach the flag.}
   \label{fig:gym_mc}
 \end{figure}
 
-\subsubsection{Training the agent}
-The training function used for solving this problem is provided in the
-code Listing \ref{lst:mc_train}. Reward engineering is an important
-step towards solving this problem. In this case, the agent is
-given an  additional reward of +200 whenever it reaches to the top
-and reward proportional to its change in position and acceleration
-applied for other positions. This encourages the agent to learn
-faster. The problem is considered solved if the car reaches the flag
-pole indicated by \texttt{done=True} in less than 200 steps.
+This problem is hard because of \emph{exploration}. Every step gives the
+same reward until the car reaches the flag for the first time, and random
+actions almost never get it there. Until then, there is nothing to tell
+the agent that one state is better than another.
 
+\subsection{Reward Shaping}\label{sec:shaping}
+\index{Reward Shaping}
+A common remedy is to add a second reward that guides the agent, called
+\emph{reward shaping}. This must be done with care. If we simply reward
+speed, for example, the best policy for the new reward may be to swing
+back and forth for ever and never reach the flag. Ng et al.\
+\cite{ng1999policy} showed how to avoid this. Choose any function
+$\Phi(s)$, called a \emph{potential}, and use the reward
+\begin{equation}
+  \tilde{r} = r + \gamma\,\Phi(s') - \Phi(s)
+  \label{eq:shaping}
+\end{equation}
+Over an episode, the added terms form a telescoping sum: with
+discounting, everything cancels except the potentials of the first and
+the last state. With $\Phi = 0$ in terminal states, all policies from a given start state gain or
+lose the same amount, so the policy that is optimal for $\tilde{r}$ is also
+optimal for the original reward $r$.
+
+For MountainCar, physics suggests a good potential: the mechanical energy
+of the car, which it must increase to climb the hill. We use
+$\Phi(s) = c\,(E(s) - 1)$, where $E(s)$ is the sum of the kinetic and
+potential energy, scaled to be 0 for a car at rest at the bottom of the
+valley and 1 for a car at rest at the flag, and $c = 30$.
+Listing~\ref{lst:shaping} implements this as a Gymnasium wrapper. The
+wrapper reports the original reward as well, and all the results below
+are given in terms of the original reward.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    def train(env, agent, max_episodes=300,
-    train_freq=1, copy_freq=10, filename=None, wtfile_prefix=None):
-    if filename is not None:
-    file = open(filename, 'w')
-    if wtfile_prefix is not None:
-    wt_filename = wtfile_prefix + '_best_model.weights.h5'
-    else:
-    wt_filename = 'best_model.weights.h5'
+\begin{pygments}[frame=single,indent=L]{python}
+def energy(state):
+  """Energy of the car, scaled so that it is 0 at rest at the bottom
+  of the valley and 1 at rest at the flag (x = 0.5)."""
+  x, v = state
+  def raw(x, v):      # kinetic plus potential energy per unit mass
+    return 0.5 * v**2 + 0.0025 / 3 * np.sin(3 * x)
+  bottom, flag = raw(-np.pi / 6, 0.0), raw(0.5, 0.0)
+  return (raw(x, v) - bottom) / (flag - bottom)
 
-    # choose between soft & hard target update 
-    tau = 0.1 if copy_freq < 10 else 1.0
-    max_steps = 200
-    car_positions = []
-    scores, avg_scores = [], []
-    global_step_cnt = 0
-    for e in range(max_episodes):
-    # make observation
-    state = env.reset()[0]
-    state = np.expand_dims(state, axis=0)
-    done = False
-    ep_reward = 0
-    t = 0
-    max_pos = -99.0
-    while not done:
-    global_step_cnt += 1
-    # take action using epsilon-greedy policy
-    action = agent.get_action(state)
-    # transition to next state
-    # and collect reward from the environment
-    next_state, reward, done, _, _ = env.step(action)
-    next_state = np.expand_dims(next_state, axis=0) # (-1, 4)
-    # reward engineering - important step
-    if next_state[0][0] >= 0.5: 
-    reward += 200
-    else:
-    reward = 5*abs(next_state[0][0] - state[0][0])\
-    + 3*abs(state[0][1])
 
-    # track maximum car position
-    if next_state[0][0] > max_pos:
-    max_pos = next_state[0][0]
+class EnergyShaping(gym.Wrapper):
+  """Adds gamma * phi(s') - phi(s) to the reward, with the potential
+  phi(s) = scale * (energy(s) - 1) and phi = 0 in terminal states."""
+  def __init__(self, env, gamma=0.99, scale=10.0):
+    super().__init__(env)
+    self.gamma, self.scale = gamma, scale
 
-    # store experience in replay buffer
-    agent.store_experience(state, action, reward, next_state, done)
-    state = next_state
-    ep_reward += reward
-    t += 1
+  def potential(self, state):
+    return self.scale * (energy(state) - 1.0)
 
-    # train
-    if global_step_cnt % train_freq == 0:
-    agent.experience_replay()
+  def reset(self, **kwargs):
+    state, info = self.env.reset(**kwargs)
+    self.phi = self.potential(state)
+    return state, info
 
-    # update target model
-    if global_step_cnt % copy_freq == 0:
-    agent.update_target_model(tau=tau)
-    if done and t < max_steps:
-    print('\nSuccessfully solved the problem in {} episodes. \   
-    max_pos:{:.2f}, steps: {}\n'.format(e, max_pos, t))
-    agent.save_model(wt_filename)
-
-    if t >= max_steps:
-    break
-    # episode ends here
-    car_positions.append(state[0][0])
-    scores.append(ep_reward)
-    avg_scores.append(np.mean(scores))
-    if filename is not None:
-    file.write(f'{e}\t{ep_reward}\t{np.mean(scores)}\
-    \t{max_pos}\t{t}\n' )
-    file.flush()
-    os.fsync(file.fileno()) # write to the file immediately
-    #print on console
-    print(f'\re:{e}, ep_reward: {ep_reward:.2f}, avg_ep_reward: \
-    {np.mean(scores):.2f}, ep_steps: {t}, max_pos: {max_pos:.2f}', end="")
-    sys.stdout.flush()
-    print('End of training')
-    file.close()    
-  \end{pygments}
-  \caption{Training function used for solving the Mountain Car
-  Problem.}
-  \label{lst:mc_train}
+  def step(self, action):
+    state, reward, terminated, truncated, info = self.env.step(action)
+    phi = 0.0 if terminated else self.potential(state)
+    info["original_reward"] = reward
+    reward += self.gamma * phi - self.phi
+    self.phi = phi
+    return state, float(reward), terminated, truncated, info
+\end{pygments}
+  \caption{Reward shaping with the energy of the car
+    (\texttt{chap05/mountain\_car.py}).}
+  \label{lst:shaping}
 \end{listing}
 
-\subsubsection{Main Code for creating and training agent}
-The main Python code for creating and training an agent is provided in
-the code Listing \ref{lst:mc_dqn_per}. An instance of gym environment
-for Mountain Car problem is created. A sequential deep network is
-created and passed to the \texttt{DQNPERAgent} and then the
-\texttt{train()} function is called. The corresponding console output
-is also shown in this list. The model training performance is shown in
-Figure \ref{fig:mc_dqn_per}. It is seen that the average episodic
-reward increases overtime. The problem is solved for episodes where
-the episodic reward reaches 200, car position reaches 0.5 in less than
-200 steps. 
+Listing~\ref{lst:mc_dqn_per} combines reward shaping, prioritised replay
+and Double DQN.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-    import matplotlib.pyplot as plt
-    import gymnasium as gym
-    import keras
+\begin{pygments}[frame=single,indent=L]{python}
+import gymnasium as gym
+from dqn_utils import evaluate, seed_everything
+from dqn import DQNPERAgent, dense_q_network, train
+from mountain_car import EnergyShaping
 
-    # create a gym environment
-    env = gym.make('MountainCar-v0', render_mode='rgb_array')
-    obs_shape = env.observation_space.shape
-    action_shape = env.action_space.shape
-    n_actions = env.action_space.n
-    print('Observation shape: ', obs_shape)
-    print('Action shape: ', action_shape)
-    print('Action size: ', n_actions)
-    print('Max episodic steps: ', env.spec.max_episode_steps)
-
-    # Create a model
-    model = keras.Sequential([
-      keras.layers.Dense(30, input_shape=obs_shape, activation='relu'),
-      keras.layers.Dense(60, activation='relu'),
-      keras.layers.Dense(n_actions, activation='linear')
-    ])
-    model.compile(loss='mse',  \
-    optimizer=keras.optimizers.Adam(learning_rate=0.001))
-
-
-    # create a DQN PER Agent
-    agent = DQNPERAgent(obs_shape, n_actions,
-    buffer_size=20000,
-    batch_size=64,
-    model=model)
-
-    # train the agent
-    train(env, agent, max_episodes=200, copy_freq=200, \
-    filename='mc_dqn_per.txt') 
-  \end{pygments}
-  \begin{framed}
-    \begin{small}
-      \begin{verbatim}
-      e:10, ep_reward: 25.87, avg_ep_reward: 16.28, ep_steps: 200, max_pos: -0.08
-      Successfully solved the problem in 11 episodes. max_pos:0.53, steps: 138
-
-      e:11, ep_reward: 223.93, avg_ep_reward: 33.59, ep_steps: 138, max_pos: 0.53
-      Successfully solved the problem in 12 episodes. max_pos:0.51, steps: 152
-
-      e:13, ep_reward: 15.08, avg_ep_reward: 45.95, ep_steps: 200, max_pos: -0.05
-      Successfully solved the problem in 14 episodes. max_pos:0.50, steps: 174
-
-      e:14, ep_reward: 224.50, avg_ep_reward: 57.85, ep_steps: 174, max_pos: 0.50
-      Successfully solved the problem in 15 episodes. max_pos:0.52, steps: 163
-
-      e:16, ep_reward: 31.26, avg_ep_reward: 66.23, ep_steps: 200, max_pos: 0.252
-      Successfully solved the problem in 17 episodes. max_pos:0.54, steps: 159
-
-      e:17, ep_reward: 229.82, avg_ep_reward: 75.32, ep_steps: 159, max_pos: 0.54
-      Successfully solved the problem in 18 episodes. max_pos:0.51, steps: 136
-
-      e:18, ep_reward: 219.73, avg_ep_reward: 82.92, ep_steps: 136, max_pos: 0.51
-      Successfully solved the problem in 19 episodes. max_pos:0.51, steps: 145
-
-      e:19, ep_reward: 219.61, avg_ep_reward: 89.75, ep_steps: 145, max_pos: 0.51
-      Successfully solved the problem in 20 episodes. max_pos:0.51, steps: 150 
-      \end{verbatim}
-    \end{small}
-  \end{framed}
-  \caption{Solving the Mountain Car Problem with DQN and PER}
+seed_everything(0)
+env = EnergyShaping(gym.make("MountainCar-v0"), scale=30.0)
+agent = DQNPERAgent(dense_q_network(obs_shape=(2,), n_actions=3),
+                    lr=1e-3, train_every=4, b_steps=12_500, seed=0)
+end_steps, returns = train(env, agent, n_steps=50_000)
+successes = [t for t, r in zip(end_steps, returns) if r > -200]
+print("First success after", successes[0], "steps")
+result = evaluate(gym.make("MountainCar-v0"), agent.greedy, 100)
+print(f"Greedy policy: mean return {result['mean_return']:.1f}, "
+      f"flag reached in {result['terminated_rate']:.0%} of episodes")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap05_mountaincar.out}
+\end{framed}
+  \caption{Double DQN with prioritised replay and reward shaping on
+    MountainCar (\texttt{chap05/mc\_dqn.py}).}
   \label{lst:mc_dqn_per}
 \end{listing}
 
+\subsection{Results}
+Table~\ref{tab:mc_results} and Figure~\ref{fig:mc_dqn_per} compare
+Double DQN with uniform and with prioritised replay, each with and
+without reward shaping. All four use the same settings, five training seeds
+and 50\,000 steps, and all returns are in terms of the original reward.
+
+Reward shaping makes the difference between failure and success. Without
+it, the agent with uniform replay fails in every evaluation episode with
+all five seeds. In three of the five runs it never reached the flag
+during training, so there was nothing to learn from, and in the other two
+it did so only once or twice. Prioritised replay makes better use of such
+rare successes. Four of its five agents reached the flag repeatedly
+during training (17 to 82 times), but the learning was not stable: only
+two of the final policies still reach the flag, in 30\% and 53\% of the
+episodes. The fifth agent never found the flag, and prioritised replay
+cannot help when there is no success to replay. With shaping, every agent reaches the flag in at least 94\%
+of the episodes, with either kind of replay. Once shaping has made
+the rewards informative, prioritised replay brings no further
+improvement here.
+
+None of these agents reaches a mean return of $-110$, the value at which
+Gymnasium regards the problem as solved. They reach the flag, but not in
+the shortest time. The results are for a short training
+run, and we have not tuned the settings of each method separately.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap05_mountaincar}
+  \caption{Double DQN on MountainCar after 50\,000 steps, evaluated on
+    the same 100 episodes with the original reward. ``Flag reached'' is
+    the fraction of episodes in which the car reached the flag. Values are
+    averaged over the training seeds, with the lowest and the highest
+    seed in brackets.}
+  \label{tab:mc_results}
+\end{table}
+
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.5]{./figures/chap05/mc_dqn_per.png}
-  \caption{Training performance of the DQN PER Agent used for solving
-    the Mountain Car Problem. The problem is considered solved if the
-    car position reaches 0.5, episodic reward reaches 200 in less than 200
-  steps.}
+  \includegraphics[width=0.85\textwidth]{./figures/chap05/mountaincar_curves.png}
+  \caption{Training curves on MountainCar in terms of the original
+    reward, averaged over the last 20 episodes. The line is the mean over
+    five seeds and the band the range from the lowest to the highest
+    seed.}
   \label{fig:mc_dqn_per}
 \end{figure}
 
-\section{Solving Atari Games using DQN}     
+\section{Playing Atari Games}
 \index{Environment!Gym!Atari}
-The Atari 2600, also known as the Atari VCS, was a hugely popular game
-console released in 1977.  It helped usher in the home video game
-revolution\footnote{\url{https://en.wikipedia.org/wiki/Atari_2600}}.
-Atari environments are simulated via the Arcade Learning Environment
-(ALE) through the Stella emulator. You are required to install Atari
-ROMs separately to make atari environments using gymnasium. Please
-install the following packages on your system:
+DQN became famous for learning to play Atari 2600 games directly from the
+images on the screen, with the same network and settings for 49 games
+\cite{mnih2015human}. The games are available through the Arcade Learning
+Environment \cite{bellemare2013arcade}, which works with Gymnasium. The
+package \texttt{ale-py} includes the games:
 
 \begin{mdframed}[backgroundcolor=black!10]
-  \begin{verbatim}
-  pip install gymnasium[atari]                                     
-  pip install gymnasium[accept-rom-license]
-  \end{verbatim}
+\begin{verbatim}
+pip install "gymnasium>=1.3" ale-py opencv-python
+\end{verbatim}
 \end{mdframed}
 
-In atari environments, the observation is available in the form of
-color or grayscale images. The code listing \ref{lst:atari} shows how
-one can make a gym environment for \texttt{PacMan} atari game and
-visualize its observation. The corresponding observation in shown in
-Figure \ref{fig:pc_obs}. 
+\subsection{Preprocessing}
+\index{Environment!Gym!Atari!Ms. Pac-Man}
+We use the game Ms.~Pac-Man, with nine actions (the directions of the
+joystick). The raw observation is a colour image of $210\times160$
+pixels, 60 times per second. As is usual, we simplify it in four ways,
+mostly with wrappers that are part of Gymnasium
+(Listing~\ref{lst:atari}):
+\begin{itemize}
+  \item each action is repeated for four frames, so that the agent makes
+    15 decisions per second;
+  \item the image is converted to grey-scale and reduced to
+    $84\times84$ pixels;
+  \item the last four images are stacked, because a single image does not
+    show in which direction things are moving;
+  \item the reward is replaced by its sign, so that the errors have a
+    similar size in every game. The score of the game is still used to
+    report results.
+\end{itemize}
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-import matplotlib.pyplot as plt 
-import numpy as np
-# create an atari environment
-env = gym.make('ALE/MsPacman-v5', obs_type="grayscale", 
-               render_mode='rgb_array')
-obs_shape = env.observation_space.shape + (1,)
-print('shape of action space: ', env.action_space.n)
-print('shape of observation space: ', env.observation_space.shape)
-x = env.reset()[0]  # initialize environment and make observation
-print('shape of x: ', np.shape(x))
-plt.imshow(x)   # visualize observation
-plt.axis('off')
-print('obs_shape: ', obs_shape)
-print('Max Environment Steps:', env.spec.max_episode_steps)
-print('Observation space low: ', env.observation_space.low[0][0])
-print('Observation space high:', env.observation_space.high[0][0])
-  \end{pygments}
-  \begin{framed}
-    \begin{verbatim}
-A.L.E: Arcade Learning Environment (version 0.8.1+53f58b7)
-[Powered by Stella]
-shape of action space:  9
-shape of observation space:  (210, 160)
-shape of x:  (210, 160)
-obs_shape:  (210, 160, 1)
-Max Environment Steps: None
-Observation space low:  0
-Observation space high: 255
-    \end{verbatim}
-  \end{framed}
-  \caption{Python code for creating an atari environment and
-  visualizing state observation.} 
+\begin{pygments}[frame=single,indent=L]{python}
+gym.register_envs(ale_py)      # makes the ALE/... names available
+
+
+class ClipReward(gym.Wrapper):
+  """The agent learns from the sign of the reward: -1, 0 or +1. The
+  score of the game is reported in info."""
+  def step(self, action):
+    state, reward, terminated, truncated, info = self.env.step(action)
+    info["original_reward"] = float(reward)
+    return state, float(np.sign(reward)), terminated, truncated, info
+
+
+def make_atari(name="ALE/MsPacman-v5", clip_reward=True,
+               render_mode=None):
+  # the wrapper repeats each action for four frames, so that must not
+  # happen in the emulator as well
+  env = gym.make(name, frameskip=1, render_mode=render_mode)
+  env = AtariPreprocessing(env, frame_skip=4, screen_size=84)
+  env = FrameStackObservation(env, 4)        # shape (4, 84, 84)
+  space = gym.spaces.Box(0, 255, (84, 84, 4), np.uint8)
+  env = TransformObservation(
+      env, lambda x: np.moveaxis(x, 0, -1), space)
+  return ClipReward(env) if clip_reward else env
+\end{pygments}
+  \caption{An Atari environment with preprocessing
+    (\texttt{chap05/wrappers.py}).}
   \label{lst:atari}
 \end{listing}
 
-\begin{figure}[!t]
-  \centering
-  \includegraphics[scale=0.5]{./figures/chap05/atari-pacman.png}
-  \caption{A PacMan Atari Environment Observation}
-  \label{fig:pc_obs}
-\end{figure}
-
-\subsection{Image Stacking Wrapper}
-
-Observation images are stacked along the depth channel to incorporate
-temporal information into the training process. The code listing
-\ref{lst:stack_frames} provides python code for creating a wrapper
-class to stack frames in Gym environments. 
-
+\subsection{Convolutional Q-Network}
+The agent and the training loop are the ones we used for CartPole. Only
+the network changes: the convolutional network of
+Listing~\ref{lst:dqn_atari} has the layers used by Mnih et al.\
+\cite{mnih2015human}. It takes the four stacked images and gives the Q
+values of the nine actions.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-from collections import deque
-import gymnasium as gym
-from gym.spaces import Box
+\begin{pygments}[frame=single,indent=L]{python}
+def conv_q_network(n_actions, obs_shape=(84, 84, 4)):
+  L = keras.layers
+  return keras.Sequential([
+      L.Input(shape=obs_shape),
+      L.Rescaling(1.0 / 255),            # pixel values to [0, 1]
+      L.Conv2D(32, 8, strides=4, activation="relu"),
+      L.Conv2D(64, 4, strides=2, activation="relu"),
+      L.Conv2D(64, 3, strides=1, activation="relu"),
+      L.Flatten(),
+      L.Dense(512, activation="relu"),
+      L.Dense(int(n_actions))])
 
-class FrameStack(gym.Wrapper):
-    """
-    Wrapper that stacks observations from the environment 
-    into a single observation. This wrapper keeps a rolling buffer 
-    of the most recent frames and stacks them
-    together as a new observation.
-    """
-    def __init__(self, env, num_stacked_frames):
-        """
-        Args:
-          env: The environment to wrap.
-          num_stacked_frames: The number of frames to stack.
-        """
-        super(FrameStack, self).__init__(env)
-        self.num_stacked_frames = num_stacked_frames
-        self.frames = deque([], maxlen=num_stacked_frames)
-        obs_shape = env.observation_space.shape
-        if len(obs_shape) == 2: # convert (H, W) to (H, W, D)
-            obs_shape = obs_shape + (1,)
-        # Modify the observation space to accommodate stacked frames
-        self.observation_space = Box(
-            low=0, high=255,
-            shape=(obs_shape[0], obs_shape[1], 
-                     obs_shape[2] * self.num_stacked_frames),
-            dtype=self.env.observation_space.dtype
-        )
 
-    def reset(self):
-        """
-        Resets the environment and fills the frame buffer
-        with initial observations.
-        """
-        observation = self.env.reset()[0]
-        if len(np.shape(observation)) == 2: # convert (H, W) to (H, W, D)
-            observation = np.expand_dims(observation, axis=2) 
-        for _ in range(self.num_stacked_frames):
-            self.frames.append(observation)
-        return self._stack_frames()
-
-    def step(self, action):
-        """ Steps through the environment and stacks 
-            the new observation with previous ones.
-        """
-        observation, reward, done, info, _ = self.env.step(action)
-        if len(np.shape(observation)) == 2: # convert (H, W) to (H, W, D)
-            observation = np.expand_dims(observation, axis=2) 
-        self.frames.append(observation)
-        return self._stack_frames(), reward, done, info
-
-    def _stack_frames(self):
-        """ Stacks frames from the buffer into a single observation.
-        """
-        return np.concatenate(self.frames, axis=2)
-    
-  \end{pygments}
-  \caption{A wrapper class to stack frames in Gym environment }
-  \label{lst:stack_frames}
-\end{listing}
-
-\subsection{DQN Agent for Atari Environments}
-The code listing \ref{lst:dqn_atari} provides the
-\texttt{DQNAtariAgent} class definition
-for applying DQN algorithm to atari problems. It inherits attributes from
-both \texttt{DQNAgent} and \texttt{DQNPERAgent} classes defined
-earlier. The selection between these two agents is facilitated by the
-class attribute \texttt{self.per\_flag}. The class provides
-\texttt{preprocess()} method to resize input frames. It also includes
-a \texttt{train()} function to allow agent training on a given
-environment. 
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import cv2
-import sys
-
-class DQNAtariAgent(DQNPERAgent):
-    def __init__(self, obs_shape: tuple, n_actions: int,
-                        buffer_size=2000, batch_size=24,
-                        ddqn_flag=True, model=None, per_flag=True):
-        self.per_flag = per_flag
-        
-        if self.per_flag:
-            super().__init__(obs_shape, n_actions, buffer_size,
-                        batch_size, ddqn_flag, model)
-        else:
-            DQNAgent.__init__(self, obs_shape, n_actions, buffer_size, 
-                              batch_size, ddqn_flag, model)
-        
-    def experience_replay(self):
-        if self.per_flag:
-            super().experience_replay()
-        else:
-            DQNAgent.experience_replay(self)
-            
-
-    def preprocess(self, observation, x_crop=(1, 172), y_crop=None):
-        assert len(self.obs_shape) == 3, \
-                      "Observation must have 3 dimension (H, W, C)"
-        output_shape = self.obs_shape[:-1] # all but last (H, W)
-        # crop image
-        if x_crop is not None and y_crop is not None:
-            xlow, xhigh = x_crop
-            ylow, yhigh = y_crop
-            observation = observation[xlow:xhigh, ylow:yhigh]
-        elif x_crop is not None and y_crop is None:
-            xlow, xhigh = x_crop
-            observation = observation[xlow:xhigh, :]
-        elif x_crop is None and y_crop is not None:
-                ylow, yhigh = y_crop
-                observation = observation[:, ylow:yhigh]
-        else:
-            observation = observation
-            
-        # resize image
-        observation = cv2.resize(observation, output_shape)
-        
-        # normalize image
-        observation = observation / 255.  # normalize between 0 & 1
-        return observation
-            
-    def train(self, env, max_episodes=300, 
-          train_freq=1, copy_freq=1, filename=None, wtfile_prefix=None):
-    
-        if filename is not None:
-            file = open(filename, 'w')
-            
-        if wtfile_prefix is not None:
-            wt_filename = wtfile_prefix + '_best_model.weights.h5'
-        else:
-            wt_filename = 'best_model.weights.h5'
-
-        tau = 0.01 if copy_freq < 10 else 1.0
-
-        best_score, global_step_cnt = 0, 0
-        scores, avg_scores, avg100_scores = [], [], []
-        global_step_cnt = 0
-        for e in range(max_episodes):
-            state = env.reset() # with framestack wrapper
-            #state = env.reset()[0] # without framestack wrapper
-            state = self.preprocess(state)
-            state = np.expand_dims(state, axis=0)
-            done = False
-            ep_reward = 0
-            while not done:
-                global_step_cnt += 1
-                # take action
-                action = self.get_action(state)
-                # collect reward
-                next_state, reward, done, _ = env.step(action) 
-                next_state = self.preprocess(next_state) # (H, W, C)
-                next_state = np.expand_dims(next_state, axis=0) # (B, H, W, C)
-                # store experiences in eplay buffer
-                self.store_experience(state, action, reward, 
-                                          next_state, done)
-                state = next_state
-                ep_reward += reward
-                # train
-                if global_step_cnt % train_freq == 0:
-                    self.experience_replay()
-
-                # update target model
-                if global_step_cnt % copy_freq == 0:
-                    self.update_target_model(tau=tau)
-                # end of while-loop
-            if ep_reward > best_score:
-                self.save_model(wt_filename)
-                best_score = ep_reward
-            scores.append(ep_reward)
-            avg_scores.append(np.mean(scores))
-            avg100_scores.append(np.mean(scores[-100:]))
-            if filename is not None:
-                file.write(f'{e}\t{ep_reward}\t{np.mean(scores)}\
-                                 \t{np.mean(scores[-100:])}\n')
-                file.flush()
-                os.fsync(file.fileno())
-            print(f'\re:{e}, ep_reward: {ep_reward}, \
-                        avg_ep_reward: {np.mean(scores):.2f}', end="")
-            sys.stdout.flush()
-        # end of for loop
-        print('\nEnd of training')
-        if filename is not None:
-            file.close()
-  \end{pygments}
-  \caption{Python class for applying DQN algorithm to Atari
-  environments. It inherits attributes from DQN and DQNPERAgent}
+# settings for a short run; the original DQN used 50 million steps
+SETTINGS = dict(lr=1e-4, buffer_size=50_000, batch_size=32,
+                train_start=5000, train_every=4, target_every=2000,
+                eps_steps=50_000, eps_min=0.05)
+\end{pygments}
+  \caption{Q-network and settings for Atari games
+    (\texttt{chap05/atari\_dqn.py}).}
   \label{lst:dqn_atari}
 \end{listing}
 
-\subsection{Training agent on Atari PacMan Environment}
-\index{Environment!Gym!Atari!PacMan}
-The main code for creating and training a DQN agent for PacMan
-environment is provided in the code listing \ref{lst:dqn_pacman}. The
-wrapper class \texttt{FrameStack} is used to stack observation frames
-along the depth channel. A sequential model created externally is
-passed to the \texttt{DQNAtariAgent} for creating the Q network. The
-performance of DQN and DQN+PER algorithm for this environment is shown
-in Figure \ref{fig:pc_dqn_comp}. Both of these algorithms implement
-double DQN algorithm by default. It is seen in this figure that PER
-provides some improvement in training performance over the standard
-DQN algorithm. 
+The code repository also contains a \emph{dueling} network
+\cite{wang2016dueling}\index{DQN!Dueling Network}, which has two outputs,
+the value $V(s)$ of the state and the advantage $A(s,a)$ of each action,
+and combines them into
+$Q(s,a) = V(s) + A(s,a) - \frac{1}{|\mathscr{A}|}\sum_{a'}A(s,a')$. It
+lets the network learn the value of a state without having to learn the
+effect of each action in it. With Double DQN, this gives the \gls{d3qn}.
 
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-# create an instance of gym environment
-import gymnasium as gym
-env = gym.make('ALE/MsPacman-v5', obs_type="grayscale", 
-                              render_mode='rgb_array')
-
-# Stack the frames using Wrapper
-env = FrameStack(env, num_stacked_frames=4)
-print('observation shape: ', env.observation_space.shape)
-
-n_actions = env.action_space.n 
-print('Action space dimension: ', n_actions)
-
-# All images will be resized to this size
-obs_shape = (84, 84, 4) 
-
-# create a sequential model for Q Network
-model = keras.Sequential([
-      keras.layers.Conv2D(32, kernel_size=8, strides=4, padding='same',
-               activation='relu', kernel_initializer='he_uniform',
-                          input_shape=obs_shape),
-      keras.layers.MaxPooling2D(pool_size=(2,2)),
-      keras.layers.Conv2D(64, kernel_size=2, strides=1, padding='same',
-               activation='relu', kernel_initializer='he_uniform'),
-      keras.layers.MaxPooling2D(pool_size=(2,2)),
-      keras.layers.Flatten(),
-      keras.layers.Dense(128, activation='relu', 
-                        kernel_initializer='he_uniform'),
-      keras.layers.Dense(n_actions, activation='linear')
-  ])
-model.compile(loss='mse', optimizer="adam")
-
-# Create DQN PER Agent
-agent = DQNAtariAgent(obs_shape, n_actions, 
-                      buffer_size=60000,
-                      batch_size=64,  
-                      model=model, per_flag=True)
-# Train the agent
-agent.train(env, max_episodes=400, train_freq=5, 
-               copy_freq=50, filename='pacman_dqn_per.txt')
-  \end{pygments}
-  \caption{Python code for creating and training a DQN agent for Atari
-  PacMan environment.}
-  \label{lst:dqn_pacman}
-\end{listing}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[scale=0.5]{./figures/chap05/pacman_dqn_per.png}
-  \caption{Training performance of DQN and DQN+PER algorithm for
-  PacMan Environment}
-  \label{fig:pc_dqn_comp}
-\end{figure}
+\subsection{A Short Training Run}
+@@ATARI@@
 
 \section{Summary}
-In this chapter, we saw how Q-learning algorithm could be extended to
-solve complex problems by using a deep network to approximate the Q
-function. This network can take any arbitrary observation input
-thereby greatly expanding the capabilities of DQN. Then we talked
-about several improvements to overcome the limitation of the standard
-DQN architecture. Some of these improvements include using an
-additional target Q network to stabilize the learning process and
-using experience replay to improve the training performance. Finally,
-we discussed priority experience replay that samples experiences based
-on their priorities. Finally, we demonstrate the performance of DQN
-architectures in solving several problems such as \texttt{CartPole},
-\texttt{MountainCar} and Atari problems. 
+In this chapter, we replaced the table of Q-learning with a neural
+network, which makes it possible to work with continuous states and with
+images. Two additions make the training stable enough to be useful:
+experience replay, which breaks up the correlation between successive
+samples, and a target network, which keeps the targets fixed for a while.
+Double DQN reduces the overestimation caused by the maximum in the target
+by selecting and evaluating actions with different networks. Prioritised
+replay samples surprising transitions more often, uses importance weights
+to correct the resulting bias, and relies on a sum-tree to do so
+efficiently.
+Our experiments also showed what these methods cannot do. When the
+reward is so rare that the agent never finds it, better use of the stored
+experience does not help, whereas a well-chosen shaping reward does.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+All the methods of this chapter learn a value function and derive the
+policy from it by taking a maximum over the actions. This is not possible
+when the actions are continuous. The next chapter takes a different
+approach, and learns the policy directly.

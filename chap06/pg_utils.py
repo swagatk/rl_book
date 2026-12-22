@@ -16,9 +16,8 @@ import keras  # noqa: E402
 
 def dense_network(n_inputs, n_outputs, hidden, activation="relu",
                   last_scale=1.0):
-  """Fully connected network with linear outputs. last_scale scales
-  the initial weights of the last layer (small: outputs start near
-  0)."""
+  """Fully connected network with linear outputs. A small last_scale
+  makes the initial outputs close to 0."""
   last = keras.initializers.VarianceScaling(last_scale)
   layers = [keras.layers.Input(shape=(int(n_inputs),))]
   layers += [keras.layers.Dense(n, activation=activation)
