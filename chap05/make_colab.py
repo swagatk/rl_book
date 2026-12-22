@@ -48,8 +48,8 @@ training run on the Atari game Ms. Pac-Man.
 **Runtime:** choose a GPU (*Runtime → Change runtime type → T4 GPU*). Only the Atari part uses
 it. Without a GPU, set `RUN_ATARI = False` below. Then use *Runtime → Run all*.
 
-**Time:** with the settings below, roughly 45 to 75 minutes on a free GPU machine. This is an
-estimate; it has not been measured on Colab.
+**Time:** with the settings below, the experiments took about 26 minutes on a Colab GPU machine
+(11 of them for Atari). The tests and the example programs come on top of that.
 
 **If the session is interrupted:** every finished run is saved, and running the experiment
 cell again continues with the runs that are missing. The files are lost when Colab deletes

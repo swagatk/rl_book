@@ -813,19 +813,28 @@ Double DQN with uniform and with prioritised replay, each with and
 without reward shaping. All four use the same settings, five training seeds
 and 50\,000 steps, and all returns are in terms of the original reward.
 
-Reward shaping makes the difference between failure and success. Without
+Reward shaping makes learning reliable. Without
 it, the agent with uniform replay fails in every evaluation episode with
 all five seeds. In three of the five runs it never reached the flag
 during training, so there was nothing to learn from, and in the other two
 it did so only once or twice. With prioritised replay, four of the five
-agents reached the flag repeatedly during training (17 to 82 times). This
-suggests that it makes better use of rare successes, although with so few
-seeds some of the difference may be due to luck in finding the flag at
-all. The learning was also not stable: only
-two of the final policies still reach the flag, in 30\% and 53\% of the
+agents reached the flag repeatedly during training (17 to 82 times), but
+only two of the final policies still reach it, in 30\% and 53\% of the
 episodes. The fifth agent never found the flag, and prioritised replay
-cannot help when there is no success to replay. With shaping, every agent reaches the flag in at least 94\%
-of the episodes, with either kind of replay. Once shaping has made
+cannot help when there is no success to replay.
+
+Without shaping, much depends on luck. We repeated the runs with the first
+two seeds on Google Colab. Small rounding differences between the
+computers soon lead to different actions, and so to different experience.
+There, one of the two agents with prioritised replay reached the flag in 94\% of the
+episodes and the other in none, whereas with the same seeds the table contains 0\% and
+30\%. The agents with uniform replay failed again in every episode,
+although one of them had reached the flag 17 times during training. This
+suggests that prioritised replay makes better use of rare successes, but
+not reliably.
+
+With shaping, every agent reaches the flag in at least 94\%
+of the episodes, with either kind of replay, and this was also true on Colab. Once shaping has made
 the rewards informative, prioritised replay brings no further
 improvement here.
 
