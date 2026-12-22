@@ -1,0 +1,8 @@
+Observation space: Box([-1. -1. -8.], [1. 1. 8.], (3,), float32)
+Action space: Box(-2.0, 2.0, (1,), float32)
+episodes  0-19: mean return  -1109.0
+episodes 20-39: mean return   -267.7
+episodes 40-59: mean return   -279.9
+episodes 60-79: mean return   -341.7
+episodes 80-99: mean return   -224.3
+Without exploration noise: mean return -141.6

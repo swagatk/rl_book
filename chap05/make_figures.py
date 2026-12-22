@@ -24,7 +24,7 @@ def make_figure(runs, experiment):
   groups = [(name, [r for r in runs if r["method"] == method])
             for method, name in ROWS[experiment] if method != "random"]
   fig, ax = plt.subplots(figsize=(6.5, 3.8))
-  plot_curves(ax, groups, runs[0]["steps"], WINDOW[experiment])
+  plot_curves(ax, groups, WINDOW[experiment])
   if experiment == "atari":
     scores = [r["mean_return"] for r in runs if r["method"] == "random"]
     ax.axhline(np.mean(scores), c="0.4", ls="--", label="Random policy")

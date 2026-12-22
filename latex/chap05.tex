@@ -444,7 +444,7 @@ overestimation that Double DQN is designed to reduce; van Hasselt et al.\
   \label{tab:dqn_cartpole}
 \end{table}
 
-\begin{figure}[htbp]
+\begin{figure}[!htb]
   \centering
   \includegraphics[width=0.85\textwidth]{./figures/chap05/cartpole_curves.png}
   \caption{Training curves on CartPole: the return of the training
@@ -959,7 +959,36 @@ lets the network learn the value of a state without having to learn the
 effect of each action in it. With Double DQN, this gives the \gls{d3qn}.
 
 \subsection{A Short Training Run}
-@@ATARI@@
+Learning to play an Atari game well takes far more experience than is
+practical here: Mnih et al.\ \cite{mnih2015human} trained each agent for
+50 million steps. We train for only 100\,000 steps, a five-hundredth of
+that, to show that the same agent also learns from images.
+Table~\ref{tab:atari} and Figure~\ref{fig:atari} give the results for
+three training seeds. The score rises from about 260 points for random
+play to about 920 points, and each of the three agents scores at least
+three times as much as the random policy. This is a demonstration and not
+a solution of the game. The scores of single
+evaluation episodes vary widely, from 200 to 2110 points.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap05_atari}
+  \caption{Ms.\ Pac-Man after 100\,000 training steps, compared with a
+    policy that chooses random actions. Each value is based on 30 episodes
+    for each seed; the brackets give the lowest and the highest seed.}
+  \label{tab:atari}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap05/atari_curves.png}
+  \caption{Training curve on Ms.\ Pac-Man: the score of the training
+    episodes, averaged over the last 20 episodes. The line is the mean
+    over three seeds and the band the range from the lowest to the highest
+    seed.}
+  \label{fig:atari}
+\end{figure}
 
 \section{Summary}
 In this chapter, we replaced the table of Q-learning with a neural

@@ -362,7 +362,24 @@ for baseline in [False, True]:
   \label{lst:pg_cp}
 \end{listing}
 
-@@CARTPOLE@@
+Figure~\ref{fig:pg_cp} and the first rows of
+Table~\ref{tab:pg_results} show the results for five training seeds. With
+the baseline, every one of the five agents balances the pole for all 500
+steps in all 100 evaluation episodes. Without it, the mean return is only
+223, and it varies greatly from seed to seed: one agent reaches 466, and
+the other four stay between 149 and 179. All agents had the same number of
+steps and the same learning rate for the policy. The noise in the
+gradient is what makes plain REINFORCE slow, and the baseline removes much
+of it.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap06/cartpole_curves.png}
+  \caption{REINFORCE on CartPole: the return of the training episodes,
+    averaged over the last 20 episodes. The line is the mean over five
+    seeds and the band the range from the lowest to the highest seed.}
+  \label{fig:pg_cp}
+\end{figure}
 
 \subsection{Solving the Lunar Lander Problem}
 \index{Environment!Gym!LunarLander}
@@ -387,7 +404,26 @@ regards a mean return of 200 as solving the problem.
   \label{fig:ll_img}
 \end{figure}
 
-@@LUNARLANDER@@
+The script \texttt{chap06/lunarlander\_reinforce.py} trains REINFORCE
+with a baseline. We ran it for 500\,000 steps with three seeds.
+Figure~\ref{fig:pg_ll} shows that the return improves from about $-190$ to
+about 30, but the problem is far from solved. The evaluation without random actions is
+worse, with a mean return of about $-56$. In every one of these
+episodes, the lander had neither crashed nor come to rest when the time
+limit of 1000 steps was reached: the agents learned to avoid the crash but
+not to complete the landing. A return summed over hundreds of steps says
+little about which action was good, and each episode is used for a single
+update. The methods in the rest of the chapter address both weaknesses.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap06/lunarlander_curves.png}
+  \caption{REINFORCE with a baseline on Lunar Lander: the return of the
+    training episodes, averaged over the last 50 episodes. The line is the
+    mean over three seeds and the band the range from the lowest to the
+    highest seed.}
+  \label{fig:pg_ll}
+\end{figure}
 
 \section{Actor-Critic Model} \label{sec:ac_model}
 \index{Actor-Critic Architecture}
@@ -1236,10 +1272,66 @@ for method in ["clip", "penalty"]:
   \label{lst:ppo_pendu}
 \end{listing}
 
-@@PENDULUM@@
+Figure~\ref{fig:pg_pendu} and Table~\ref{tab:pg_results} compare the
+three methods over five training seeds. All of them learn to swing the
+pendulum up and hold it. DDPG gets the best result, a mean return of about
+$-139$, with 20\,000 steps, a fifth of what PPO was given. This is the
+advantage of an off-policy method: every transition stays in the replay
+buffer and is used many times, whereas PPO discards its data after each
+iteration. PPO needs more steps, but each step costs less computation:
+in our implementation, 100\,000 steps of PPO took about as long as
+20\,000 steps of DDPG. The two versions of PPO do equally well here: the
+difference between their means is smaller than the range over the seeds.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap06/pendulum_curves.png}
+  \caption{DDPG and PPO on Pendulum: the return of the training episodes,
+    averaged over the last 20 episodes. The line is the mean over five
+    seeds and the band the range from the lowest to the highest seed. DDPG
+    was trained for 20\,000 steps only.}
+  \label{fig:pg_pendu}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap06_pg}
+  \caption{Results of the policy gradient methods. Each trained policy was
+    evaluated without exploration on the same 100 episodes; the mean
+    return is averaged over the training seeds, with the lowest and the
+    highest seed in brackets.}
+  \label{tab:pg_results}
+\end{table}
 
 \subsection{Lunar Lander with Continuous Actions}
-@@LUNARCONT@@
+With \texttt{continuous=True}, the action of Lunar Lander is a vector of
+two numbers between $-1$ and 1, for the main engine and for the side
+engines. We trained PPO with the clipped objective for 300\,000 steps
+with three seeds (\texttt{chap06/lunarlander\_ppo.py}). We set
+$\gamma=0.999$, since the reward for landing comes hundreds of steps
+after the first actions, and collected 4096 steps for each update.
+
+Two of the three agents solve the problem, with mean returns of 261 and
+246, and both score at least 200 in 99\% of the evaluation episodes. The
+third reaches only 40. The training curves in Figure~\ref{fig:ppo_ll}
+do not show this failure clearly, because at the end of training all
+three agents have similar returns: the actions are random during
+training, but not in the evaluation. The results of deep
+reinforcement learning can depend strongly on the seed, and a single
+successful run would have hidden this. Note that this result cannot be
+compared directly with that of REINFORCE above, which used discrete
+actions and a different number of steps.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.85\textwidth]{./figures/chap06/lunarlander_cont_curves.png}
+  \caption{PPO on Lunar Lander with continuous actions: the return of the
+    training episodes, averaged over the last 50 episodes. The line is the
+    mean over three seeds and the band the range from the lowest to the
+    highest seed.}
+  \label{fig:ppo_ll}
+\end{figure}
 
 \section{Summary}
 Policy gradient methods adjust the parameters of a policy directly, in
@@ -1256,5 +1348,7 @@ networks, and so carries the ideas of DQN over to continuous actions. TRPO
 limits how much the policy may change in each update, measured by the KL
 divergence, and PPO achieves a similar effect with a clipped objective or
 an adaptive penalty.
-@@SUMMARY@@
+In our experiments, the baseline made the difference between an unreliable
+and a perfect agent on CartPole, DDPG needed the fewest steps on Pendulum,
+and PPO landed the lunar lander with two of three training seeds.
 The next chapter looks more closely at actor-critic methods.

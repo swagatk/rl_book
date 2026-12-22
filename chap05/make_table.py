@@ -21,8 +21,9 @@ ROWS = {
 
 
 def cell(values, digits=1):
-  return (f"{np.mean(values):.{digits}f} "
+  text = (f"{np.mean(values):.{digits}f} "
           f"[{min(values):.{digits}f}, {max(values):.{digits}f}]")
+  return text.replace("-", "$-$")        # minus sign, not a hyphen
 
 
 def header(runs):

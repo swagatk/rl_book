@@ -18,7 +18,8 @@ ENVS = {"cartpole": "CartPole-v1", "pendulum": "Pendulum-v1",
 
 
 def cell(values):
-  return f"{np.mean(values):.1f} [{min(values):.1f}, {max(values):.1f}]"
+  text = f"{np.mean(values):.1f} [{min(values):.1f}, {max(values):.1f}]"
+  return text.replace("-", "$-$")        # minus sign, not a hyphen
 
 
 def make_table(runs):

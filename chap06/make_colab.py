@@ -48,7 +48,8 @@ CartPole, DDPG and PPO on Pendulum, and REINFORCE and PPO on Lunar Lander.
 **Runtime:** CPU is enough (*Runtime → Change runtime type → CPU*). The networks are small, and
 a GPU would not make them faster. Then use *Runtime → Run all*.
 
-**Time:** TIME6
+**Time:** with the settings below, roughly 60 to 100 minutes on a free CPU machine. This is an
+estimate; it has not been measured on Colab. The Lunar Lander runs take about half of it.
 
 **If the session is interrupted:** every finished run is saved, and running the experiment
 cell again continues with the runs that are missing. The files are lost when Colab deletes

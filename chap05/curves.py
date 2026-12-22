@@ -16,11 +16,12 @@ def smooth(end_steps, returns, grid, window):
   return out
 
 
-def plot_curves(ax, groups, n_steps, window):
+def plot_curves(ax, groups, window):
   """groups: list of (label, runs); a line for the mean over the seeds and
-  a band from the lowest to the highest seed."""
-  grid = np.linspace(0, n_steps, 201)
+  a band from the lowest to the highest seed. Each method is drawn up to
+  its own number of training steps."""
   for colour, (label, runs) in zip(COLOURS, groups):
+    grid = np.linspace(0, runs[0]["steps"], 201)
     y = np.array([smooth(r["end_steps"], r["train_returns"], grid, window)
                   for r in runs])
     ok = ~np.isnan(y).any(axis=0)        # where every seed has a value
@@ -31,4 +32,5 @@ def plot_curves(ax, groups, n_steps, window):
   ax.set_xlabel("Environment steps (thousands)")
   ax.set_ylabel(f"Return (mean of last {window} episodes)")
   ax.grid(alpha=0.3)
-  ax.legend()
+  ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=2,
+            frameon=False)

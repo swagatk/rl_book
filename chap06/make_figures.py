@@ -28,7 +28,7 @@ def training_figure(runs, experiment):
   groups = [(m, [r for r in runs if r["method"] == m])
             for m in dict.fromkeys(r["method"] for r in runs)]
   fig, ax = plt.subplots(figsize=(6.5, 3.8))
-  plot_curves(ax, groups, runs[0]["steps"], WINDOW[experiment])
+  plot_curves(ax, groups, WINDOW[experiment])
   return fig
 
 
