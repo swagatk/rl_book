@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 6 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 7 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,11 +8,11 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 --appendices 1 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 --appendices 1 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
-- Tensorflow Probability (Chapters 7 and 8 only)
+- Tensorflow Probability (Chapter 8 only)
 - Gymnasium
 
 ## Chapter 02: Markov Decision Process (revised)
@@ -77,24 +77,20 @@ Needs the same packages as Chapter 5 and `pip install "gymnasium[box2d]"`; no GP
 * Refresh the book's listings from the scripts: `python update_listings.py`
 * Colab notebook: `chap06_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap06` (add `-m "not slow"` to skip the slow tests)
-* `utils.py` contains helpers that the Chapter 7 scripts use
+* `utils.py` contains older helpers that no other script uses any more
 
-## Chapter 07: Actor-Critic Models
+## Chapter 07: Actor-Critic Models (revised)
+Needs the same packages as Chapter 6; no GPU. Run the scripts from the `chap07` folder:
 
-* Naive Actor-Critic Algorithm
-    - `./chap07/actor_critic.py`
-* A2C Algorithm
-    - `./chap07/a2c.py` : Uses discounted return to compute advantage
-    - `./chap07/a2c_v2.py` : uses standard bellman equation to compute advantage
-* A3C Algorithm
-    - `./chap07/a3c.py` : uses `a2c.py`
-    - `./chap07/a3c_v2.py`: uses `a2c_v2.py`
-* Problems:
-    - `./chap07/cp_ac.py` (CartPole-v1)
-    - `./chap07/cp_a2c.py`
-    - `./chap07/ll_ac.py` (LunarLander-v3)
-    - `./chap07/ll_a2c.py`
-    - `./chap07/ll_a3c.py`
+* One-step actor-critic: `actor_critic.py`
+* A2C with several environments and n-step returns: `a2c.py`
+* A3C with worker processes and weights in shared memory: `a3c.py`
+* Listings shown in the book: `cp_ac.py` (CartPole), `ll_a2c.py` and `ll_a3c.py` (Lunar Lander)
+* Settings of the experiments: `settings.py`
+* Results: `python run_experiments.py && python make_table.py && python make_figures.py`. Each A3C run starts four worker processes, so A3C runs are done one at a time (`--a3c-jobs`).
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap07_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap07` (add `-m "not slow"` to skip the slow tests)
 
 ## Chapter 08: Soft Actor-Critic Model
 * Dependencies:

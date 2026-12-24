@@ -1,259 +1,142 @@
-'''
-A2C implementation with a single worker.
-- In this case, discounted returns is used as the target value for computing TD error. 
-- the advantage is estimated using the TD error.
-- It has same performance as the other a2c implementation that computes advantages 
-    using rewards, values, next_values, and dones.
-- It provides slightly better performance than the other implementation.
-'''
-
-import tensorflow as tf
+"""
+Advantage actor-critic (A2C) for discrete actions: several copies of
+the environment, n-step returns and an entropy bonus.
+"""
+import keras
 import numpy as np
-import tensorflow_probability as tfp
+import tensorflow as tf
+
+from ac_utils import dense_network
 
 
-#########################
-
-######################
-class Actor():
-    def __init__(self, obs_shape, action_size, lr=1e-4, entropy_beta=0.0001, model=None):
-        self.obs_shape = obs_shape
-        self.action_size = action_size
-        self.lr = lr
-        self.entropy_beta = entropy_beta
-        if model is None:
-            self.model = self._build_model()
-        else:
-            self.model = model 
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
-
-
-    def _build_model(self): # outputs action probabilities
-        sinput = tf.keras.layers.Input(shape=self.obs_shape)
-        x = tf.keras.layers.Dense(512, activation='relu',
-                                 kernel_initializer=tf.keras.initializers.HeUniform())(sinput)
-        x = tf.keras.layers.Dense(512, activation='relu',
-                                 kernel_initializer=tf.keras.initializers.HeUniform())(x)
-        aout = tf.keras.layers.Dense(self.action_size, activation='softmax',
-                                    kernel_initializer=tf.keras.initializers.HeUniform())(x)
-        model = tf.keras.models.Model(sinput, aout, name='actor')
-        model.summary()
-        return model
-
-    def __call__(self, states):
-        # returns action probabilities for each state
-        pi = tf.squeeze(self.model(states))
-        return pi
-    
+def n_step_returns(rewards, next_values, terminated, ended, gamma):
+  """Targets for V(s), for arrays of shape (steps, environments).
+  The sum of rewards stops at the end of an episode or of the batch.
+  Unless the last state is terminal, its value is added."""
+  returns = np.zeros_like(rewards)
+  last = len(rewards) - 1
+  for t in reversed(range(len(rewards))):
+    bootstrap = (1.0 - terminated[t]) * next_values[t]
+    if t == last:
+      future = bootstrap
+    else:
+      future = np.where(ended[t] > 0, bootstrap, returns[t + 1])
+    returns[t] = rewards[t] + gamma * future
+  return returns
 
 
-    def compute_actor_loss(self, states, actions, td_error):
-        probs = self.model(states)
-        probability = []
-        log_probability = []
-        for pb, a in zip(probs, actions):
-            dist = tfp.distributions.Categorical(probs=pb, dtype=tf.float32)
-            log_prob = dist.log_prob(a)
-            prob = dist.prob(a)
-            probability.append(prob)
-            log_probability.append(log_prob)
-
-        td_error = td_error.numpy()
-        p_loss = []
-        e_loss = []
-        for pb, t, lpb in zip(probability, td_error, log_probability):
-            t = tf.constant(t, dtype=tf.float32)
-            policy_loss = tf.math.multiply(lpb, t)
-            entropy_loss = tf.math.negative(tf.math.multiply(pb, lpb))
-            p_loss.append(policy_loss)
-            e_loss.append(entropy_loss)
-
-        p_loss = tf.stack(p_loss)
-        e_loss = tf.stack(e_loss)
-        p_loss = tf.reduce_mean(p_loss)
-        e_loss = tf.reduce_mean(e_loss)
-
-        actor_loss = -p_loss - self.entropy_beta * e_loss
-        return actor_loss
-
-
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.save_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.load_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-
-###################
-class Critic():
-    def __init__(self, obs_shape,
-                lr = 1e-4, gamma=0.99, model=None):
-        self.obs_shape = obs_shape
-        self.gamma = gamma
-        self.lr = lr
-        if model is None:
-            self.model = self._build_model()
-        else:
-            self.model = model
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
-
-
-    def _build_model(self): # returns V(s)
-        sinput = tf.keras.layers.Input(shape=self.obs_shape)
-        x = tf.keras.layers.Dense(512, activation='relu')(sinput)
-        x = tf.keras.layers.Dense(256, activation='relu')(x)
-        x = tf.keras.layers.Dense(128, activation='relu')(x)
-        vout = tf.keras.layers.Dense(1, activation='relu')(x) # scalar output
-        model = tf.keras.models.Model(inputs= sinput, outputs=vout, 
-                                      name='critic')
-        model.summary()
-        return model
-
-    def __call__(self, states):
-        # returns V(s) for each state
-        value = tf.squeeze(self.model(states))
-        return value
-    
-
-
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.save_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.load_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-
-##############
 class A2CAgent:
-    def __init__(self, obs_shape, action_size, 
-                 lr_a=1e-4, lr_c=1e-4, gamma=0.99,
-                 grad_clip_norm=5.0, entropy_beta=0.001,
-                 a_model=None, c_model=None):
-        self.lr_a = lr_a
-        self.lr_c = lr_c
-        
-        self.gamma = gamma
-        self.action_size = action_size
-        self.obs_shape = obs_shape
-        self.name = 'A2C_v1'
-        self.grad_clip_norm = grad_clip_norm
-        self.entropy_beta = entropy_beta
+  def __init__(self, n_inputs, n_actions, hidden=(128, 128), lr=1e-3,
+               lr_critic=5e-3, gamma=0.99, entropy_coeff=0.01,
+               max_grad_norm=10.0, seed=0):
+    self.gamma = gamma
+    self.entropy_coeff = entropy_coeff
+    self.max_grad_norm = max_grad_norm
+    self.actor = dense_network(n_inputs, n_actions, hidden,
+                               last_scale=0.01)
+    self.critic = dense_network(n_inputs, 1, hidden)
+    self.weights = (self.actor.trainable_variables
+                    + self.critic.trainable_variables)
+    self.lr, self.lr_critic = lr, lr_critic
+    self.actor_optimizer = keras.optimizers.Adam(lr)
+    self.critic_optimizer = keras.optimizers.Adam(lr_critic)
+    self.rng = np.random.default_rng(seed)
+    self.logits = tf.function(self.actor, jit_compile=True)
+    self.v = tf.function(self.critic, jit_compile=True)
 
-        # create actor and critic networks
-        self.actor = Actor(obs_shape, action_size, lr=self.lr_a,
-                           entropy_beta=self.entropy_beta,
-                           model=a_model)
-        self.critic = Critic(obs_shape, lr=self.lr_c,
-                             gamma=self.gamma, model=c_model)
+  def choose_actions(self, states):    # one action for each state
+    logits = self.logits(states).numpy()
+    noise = self.rng.gumbel(size=logits.shape)
+    return np.argmax(logits + noise, axis=1)
 
-    def policy(self, state):
-        state = tf.expand_dims(tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        pi = self.actor(state)
-        action_probs = tfp.distributions.Categorical(probs=pi)
-        action = action_probs.sample()
-        return action.numpy()
-    
-    def compute_discounted_rewards(self, states, actions, rewards):
-        discounted_rewards = []
-        sum_rewards = 0
-        for r in reversed(rewards):
-            sum_rewards = r + self.gamma * sum_rewards
-            discounted_rewards.insert(0, sum_rewards)
-        discounted_rewards = np.array(discounted_rewards)
-        states = np.array(states, dtype=np.float32)
-        actions = np.array(actions, dtype=np.int32)
-        return states, actions, discounted_rewards
+  def greedy(self, state):
+    return int(np.argmax(self.logits(state[None])[0]))
 
-    def compute_actor_loss(self, states, actions, td_error):
-        probs = self.actor(states)
-        action_dist = tfp.distributions.Categorical(probs=probs, dtype=tf.float32)
-        log_probs = action_dist.log_prob(actions)
-        actor_loss = -tf.reduce_mean(log_probs * td_error)
-        # entropy regularization
-        entropy = action_dist.entropy() 
-        actor_loss -= self.entropy_beta * tf.reduce_mean(entropy)
-        return actor_loss
+  @tf.function(jit_compile=True)
+  def compute_gradients(self, s, a, returns):
+    with tf.GradientTape() as tape:
+      v = self.critic(s)[:, 0]
+      # the actor must not change the critic
+      advantages = tf.stop_gradient(returns - v)
+      log_pi = tf.nn.log_softmax(self.actor(s))
+      log_pi_a = tf.gather(log_pi, a, batch_dims=1)
+      entropy = -tf.reduce_sum(tf.exp(log_pi) * log_pi, axis=1)
+      loss = (-tf.reduce_mean(advantages * log_pi_a)
+              - self.entropy_coeff * tf.reduce_mean(entropy)
+              + tf.reduce_mean((returns - v)**2))
+    grads = tape.gradient(loss, self.weights)
+    return tf.clip_by_global_norm(grads, self.max_grad_norm)[0]
 
-    def train(self, states, actions, rewards):
-        states, actions, discnt_rewards = self.compute_discounted_rewards(states, actions, rewards)
-        discnt_rewards = tf.convert_to_tensor(discnt_rewards, dtype=tf.float32)
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            values = self.critic(states)
-            td_error = tf.math.subtract(discnt_rewards, values)
-            #actor_loss = self.actor.compute_actor_loss(states, actions, td_error)
-            actor_loss = self.compute_actor_loss(states, actions, td_error)
-            critic_loss = tf.reduce_mean(tf.square(td_error))
-        # compute gradients
-        actor_grads = tape1.gradient(actor_loss, self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(critic_loss, self.critic.model.trainable_variables)
-        # apply gradients
-        self.actor.optimizer.apply_gradients(zip(actor_grads, self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(zip(critic_grads, self.critic.model.trainable_variables))
-        return actor_loss.numpy(), critic_loss.numpy()
+  @tf.function(jit_compile=True)
+  def apply_gradients(self, grads):
+    n = len(self.actor.trainable_variables)
+    self.actor_optimizer.apply_gradients(
+        zip(grads[:n], self.weights[:n]))
+    self.critic_optimizer.apply_gradients(
+        zip(grads[n:], self.weights[n:]))
 
-    
-    def compute_gradients(self, states, actions, rewards):
-        states, actions, discnt_rewards = self.compute_discounted_rewards(states, actions, rewards)
+  def set_learning_rates(self, fraction):
+    self.actor_optimizer.learning_rate = self.lr * fraction
+    self.critic_optimizer.learning_rate = self.lr_critic * fraction
 
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            values = self.critic(states)
-            td_error = tf.math.subtract(discnt_rewards, values)
-            #actor_loss = self.actor.compute_actor_loss(states, actions, td_error)
-            actor_loss = self.compute_actor_loss(states, actions, td_error)
-            critic_loss = tf.reduce_mean(tf.square(td_error))
+  def gradients_from(self, batch):
+    """The gradients for one batch collected by a Runner."""
+    s, a, r, s_next, terminated, ended = batch
+    n, m = r.shape                     # steps, environments
+    v_next = self.v(s_next.reshape(n * m, -1)).numpy().reshape(n, m)
+    returns = n_step_returns(r, v_next, terminated, ended, self.gamma)
+    return self.compute_gradients(s.reshape(n * m, -1), a.reshape(-1),
+                                  returns.reshape(-1))
 
-        # compute gradients 
-        actor_grads = tape1.gradient(actor_loss, self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(critic_loss, self.critic.model.trainable_variables)
 
-        # clip gradients 
-        actor_grads = [tf.clip_by_norm(grad, self.grad_clip_norm) \
-                        if grad is not None else None for grad in actor_grads ]
-        critic_grads = [tf.clip_by_norm(grad, self.grad_clip_norm) \
-                        if grad is not None else None for grad in critic_grads]  
+class Runner:
+  """Plays in several environments at the same time, and continues
+  where it stopped each time collect() is called."""
+  def __init__(self, envs, seed=0):
+    self.envs = envs
+    self.states = np.stack([env.reset(seed=seed + i)[0]
+                            for i, env in enumerate(envs)])
+    self.scores = np.zeros(len(envs))
 
-        # Check for NaN gradients
-        actor_has_nan = any(tf.reduce_any(tf.math.is_nan(grad)) for grad in actor_grads if grad is not None)
-        critic_has_nan = any(tf.reduce_any(tf.math.is_nan(grad)) for grad in critic_grads if grad is not None)
+  def collect(self, agent, n_steps):
+    """Returns a batch of arrays of shape (n_steps, environments,
+    ...), and (step in the batch, return) of the episodes that
+    ended."""
+    batch, finished = [], []
+    for t in range(n_steps):
+      actions = agent.choose_actions(self.states)
+      next_states = np.zeros_like(self.states)
+      rewards, terminated, ended = np.zeros((3, len(self.envs)),
+                                            dtype=np.float32)
+      states = self.states.copy()
+      for i, env in enumerate(self.envs):
+        next_states[i], rewards[i], terminated[i], truncated, _ = \
+            env.step(int(actions[i]))
+        ended[i] = terminated[i] or truncated
+        self.scores[i] += rewards[i]
+        self.states[i] = next_states[i]
+        if ended[i]:                   # start the next episode
+          finished.append((t + 1, float(self.scores[i])))
+          self.states[i], _ = env.reset()
+          self.scores[i] = 0.0
+      batch.append((states, actions, rewards, next_states, terminated,
+                    ended))
+    return [np.stack(x) for x in zip(*batch)], finished
 
-        if actor_has_nan or critic_has_nan:
-            print(f"NaN gradients detected! "
-                  f"Actor NaN: {actor_has_nan}, Critic NaN: {critic_has_nan}, "
-                  f"Actor Loss: {actor_loss:.4f}, Critic Loss: {critic_loss:.4f}")
-            # Skip sending gradients to avoid corrupting global network
-            return None, None, None, None
-        return actor_loss.numpy(), critic_loss.numpy(), actor_grads, critic_grads
-    
-    def apply_gradients(self, actor_grads, critic_grads):
-        self.actor.optimizer.apply_gradients(zip(actor_grads, self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(zip(critic_grads, self.critic.model.trainable_variables))
 
-    
-    def save_weights(self, actor_wt_file='a2c_actor.weights.h5', 
-                    critic_wt_file='a2c_critic.weights.h5'):
-        self.actor.save_weights(actor_wt_file)
-        self.critic.save_weights(critic_wt_file)
-        
-    def load_weights(self, actor_wt_file='a2c_actor.weights.h5', 
-                     critic_wt_file='a2c_critic.weights.h5'):
-        self.actor.load_weights(actor_wt_file)
-        self.critic.load_weights(critic_wt_file)
-
-    
-    def get_weights(self):
-        return self.actor.model.get_weights(), self.critic.model.get_weights()
-
-    def set_weights(self, actor_weights, critic_weights):
-        self.actor.model.set_weights(actor_weights)
-        self.critic.model.set_weights(critic_weights)
+def train_a2c(envs, agent, n_steps, horizon=32, seed=0):
+  """Train for n_steps environment steps, counted over all the
+  environments. The learning rates fall linearly to 0. Returns the
+  step at which each episode ended, and its return."""
+  runner = Runner(envs, seed)
+  end_steps, scores = [], []
+  step = 0
+  while step < n_steps:
+    agent.set_learning_rates(1.0 - step / n_steps)
+    batch, finished = runner.collect(agent, horizon)
+    agent.apply_gradients(agent.gradients_from(batch))
+    for t, score in finished:
+      end_steps.append(step + t * len(envs))
+      scores.append(score)
+    step += horizon * len(envs)
+  return end_steps, scores

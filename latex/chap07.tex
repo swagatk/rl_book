@@ -1,1383 +1,947 @@
 \chapter{Actor-Critic Models}\label{chap:ac}
 \index{Actor-Critic}
-\gls{ac} models are a class of reinforcement learning (RL) algorithms that combine the strengths of
-both policy-based (actor) and value-based (critic) methods. This hybrid approach aims to address the
-limitations of using each method individually. It has two components, namely, actor and critic. The
-actor is responsible for selecting actions based on the current state. It learns a policy function,
-often parameterized by $\theta$, which maps states to actions or a probability distribution over
-actions. The actor's goal is to improve its policy to maximize the expected cumulative reward. The
-critic's role is to evaluate the actions taken by the actor. It learns a value function, typically
-parameterized by $\phi$, which estimates the expected future rewards for a given state (state-value
-function, $V(s)$) or state-action pair (action-value function, $Q(s,a)$). The critic provides
-  feedback to the actor on how "good" its actions were.
+\section{Introduction}
+The policy gradient methods of Chapter~\ref{chap:pgm} need an estimate of
+how good each action was. REINFORCE uses the return of the whole episode,
+which is correct on average but noisy, and it has to wait until the
+episode ends. \gls{ac} methods train a second function to provide this
+estimate. The \emph{actor} is the policy $\pi_\theta(a|s)$, which chooses
+the actions. The \emph{critic} is a value function, here $V_\phi(s)$,
+which judges them. The idea is old: Barto, Sutton and Anderson
+\cite{barto1983neuronlike} balanced a pole with such a pair of learning
+elements, and Konda and Tsitsiklis \cite{konda1999actor} analysed the
+convergence of actor-critic algorithms.
 
-Actor-critic models are motivated by the desire to combine the advantages of policy-based and
-value-based methods while mitigating their individual limitations. Policy-based methods (e.g.
-REINFORCE) can handle continuous action spaces, learn stochastic policies (which is useful for
-exploration and in non-deterministic environments), and can directly optimize the policy. However,
-they suffers from high variance in gradient estimates because they rely on full episode returns.
-This high variance can lead to unstable training and slow convergence. On the other hand,
-value-based methods (e.g. Q-learning, SARSA) generally have low variance due to bootstrapping (using
-estimated values to update other estimated values). They are often more sample-efficient. However,
-these methods can only be applied to problems with discrete action spaces and typically learn
-deterministic policies. Actor-critic methods aim to gain the best of both worlds: the ability to
-handle continuous action spaces and learn stochastic policies (from the actor) combined with the
-reduced variance and improved stability from bootstrapping with a learned value function (from the
-critic).
+Section~\ref{sec:ac_model} introduced this architecture, and DDPG and PPO
+are both examples of it. In this chapter we go back to the simplest
+version and improve it step by step:
+\begin{itemize}
+  \item the \emph{one-step actor-critic}, which updates both networks
+    after every step;
+  \item the \emph{advantage actor-critic} (A2C), which learns from short
+    batches of experience collected in several environments;
+  \item the \emph{asynchronous advantage actor-critic} (A3C), in which
+    several processes collect experience and train the same networks in
+    parallel.
+\end{itemize}
+All three are on-policy, and we use them with discrete actions. For
+continuous actions, only the policy has to be replaced, for example by the
+normal distribution used for PPO in Section~\ref{sec:ppo}.
 
-The use of actor-critic model in implementing algorithms such DDPG and PPO have already been
-discussed in the previous chapter. In this chapter, we will discuss the common architectures in more
-details. 
-
-\section{Naive Actor-Critic Model}\label{sec:naive_ac}
-\index{Actor-Critic!Naive}
-It is a simple version of actor-critic methods where the critic estimates the value function
-$V(s;w)$, and the actor updates the policy using the critic’s feedback, typically via policy
-gradients. The actor aims to maximize the expected cumulative reward, given by:
+\section{One-Step Actor-Critic}\label{sec:naive_ac}
+\index{Actor-Critic!One-Step}
+\subsection{The TD Error as an Estimate of the Advantage}
+\label{sec:nac_adv}
+We saw in Section~\ref{sec:baseline} that the policy gradient can be
+written with the advantage $A^\pi(s,a) = Q^\pi(s,a) - V^\pi(s)$:
 \begin{equation}
-	J(\theta) = \mathbb{E}_{\pi_\theta} [G_0] 
-	\label{eq:nac_cost}
+  \nabla_\theta J(\theta) \propto \mathbb{E}_{\pi_\theta}\left[
+  A^\pi(s_t,a_t)\, \nabla_\theta \log \pi_\theta(a_t|s_t)\right]
+  \label{eq:nac_pg_update_adv}
 \end{equation}
-where $G_0$ is the total discounted return from the initial state with:
+It would be wasteful to learn both $Q^\pi$ and $V^\pi$, and it is not
+necessary. By the Bellman equation,
 \begin{equation}
-	G_t = \left[\sum_{k=0}^{\infty}\gamma^kR_{t+k+1}\right]
-	\label{eq:nac_disc_return}
+  Q^\pi(s,a) = \mathbb{E}\left[r_{t+1} + \gamma V^\pi(s_{t+1})
+  \mid s_t=s, a_t=a\right]
+  \label{eq:nac_q}
 \end{equation}
-Here, $\gamma \in[0, 1]$ is the discount factor, and $R_t$ is the reward received at time t. The actor updates its policy parameters $\theta$ by performing gradient ascent on this objective function. The Policy Gradient Theorem provides the fundamental basis for this update. A practical form of the gradient of $J(\theta)$ used for updating policy parameters is given by:
+Now consider the \gls{td} error of a critic $V_\phi$,
 \begin{equation}
-	\nabla_\theta J(\theta) = \mathbb{E}_{\pi_\theta}[\nabla_\theta\log\pi_\theta(a|s)Q^\pi(s,a)]
-	\label{eq:nac_pg_update}
+  \delta_t = r_{t+1} + \gamma\,(1-d_{t+1})\,V_\phi(s_{t+1}) - V_\phi(s_t)
+  \label{eq:nac_td_error}
 \end{equation}
-
-
-\subsection{Temporal Difference (TD) Error}
-In the Naive Actor-Critic algorithm, we approximate $Q^\pi(s,a)$ with the critic's estimate
-$Q_w(s,a)$ (or $V_w(s)$) along with the immediate reward. The critic learns its value function by
-minimizing the difference between its current estimate and a more "bootstrapped" estimate of the
-value. This difference is known as the Temporal Difference (TD) error. For a state-value function
-$V_w(s)$, the one-step TD error is:
-
+where $d_{t+1}=1$ if $s_{t+1}$ is a terminal state, and 0 otherwise. If
+the critic were exact, $V_\phi=V^\pi$, the average of $\delta_t$ over the
+possible next states would be
 \begin{equation}
-	\delta_t = R_{t+1} +\gamma V_w(S_{t+1}) - V_w(S_t)
-	\label{eq:nac_td_error}
+  \mathbb{E}\left[\delta_t \mid s_t=s, a_t=a\right] = Q^\pi(s,a) -
+  V^\pi(s) = A^\pi(s,a)
+  \label{eq:nac_adv}
 \end{equation}
-where $S_t$ is the state at time $t$, $A_t$ is the action taken, and $R_{t+1}$ is the reward
-received after taking action $A_t$ and transitioning to $S_{t+1}$.
+The TD error is then an unbiased sample of the advantage. This is why a
+critic that knows only $V$ is enough. A positive $\delta_t$ means that the
+step went better than the critic expected, so the action should become
+more likely.
 
-If the critic estimates an action-value function $Q_w(s,a)$, the TD error (similar to SARSA) would be: 
-\begin{equation}
-	\delta_t = R_{t+1} + \gamma Q_w(S_{t+1}, A_{t+1}) - Q_w(S_t,A_t)
-	\label{eq:nac_td_error_q}
-\end{equation}
-The TD error serves as the signal for both the critic and the actor. 
-
-\subsection{Advantage Function} \label{sec:nac_adv}
-To improve the stability and performance of policy gradient methods, the concept of an advantage
-function is often used. The advantage function $A^\pi(s,a)$ measures how much better an action $a$
-is compared to the average value of the state s under policy $\pi$:
-
-\begin{equation}
-	A^\pi(s,a) = Q^\pi(s,a) - V^\pi(s)
-	\label{eq:nac_adv}
-\end{equation}
-When using the advantage function, the policy gradient update becomes:
-\begin{equation}
-	\nabla_\theta J(\theta) = \mathbb{E}_{\pi_\theta}[\nabla_\theta\log\pi_\theta(a|s)A^\pi(s,a)]
-	\label{eq:nac_pg_update_adv}
-\end{equation}
-In the Naive Actor-Critic, the TD error itself can be seen as an estimate of the advantage function.
-This is because $R_{t+1}+\gamma V_w(S_{t+1})$ can be viewed as a noisy estimate of $Q_w(S_t, A_t)$
-for the taken action, and $V_w(S_t)$ is the baseline. So, $\delta_t \approx Q_w(S_t,A_t) -
-V_w(S_t)$. The pseudocode for naive actor-critic algorithm is provided in Table \ref{alg:nac}. 
+\subsection{The Algorithm}
+The same number trains both networks. The critic changes its estimate to
+reduce the TD error, and the actor follows the policy gradient with
+$\delta_t$ in place of the advantage:
+\begin{align}
+  \phi &\leftarrow \phi + \alpha_\phi\, \delta_t \nabla_\phi V_\phi(s_t)
+  \label{eq:nac_critic_update}\\
+  \theta &\leftarrow \theta + \alpha_\theta\, \delta_t \nabla_\theta
+  \log\pi_\theta(a_t|s_t)
+  \label{eq:nac_actor_update}
+\end{align}
+Equation~\eqref{eq:nac_critic_update} is the TD(0) update of
+Chapter~\ref{chap:tdl} for a function with parameters. It is a gradient
+descent step on $\frac{1}{2}\delta_t^2$ in which the target $r_{t+1} +
+\gamma V_\phi(s_{t+1})$ is treated as a constant, as in DQN. (Our code
+minimises $\delta_t^2$; the factor of 2 only rescales the learning rate, and Adam
+largely removes even this effect.) In
+\eqref{eq:nac_actor_update}, $\delta_t$ is a constant too: the actor is
+not allowed to change the critic. Algorithm~\ref{alg:nac} gives the
+complete procedure.
 
 \begin{algorithm}[htbp]
-	\caption{Actor-Critic Algorithm}
-	\label{alg:nac}
-	\begin{algorithmic}[1]
-		\State input: Policy parameters $\theta$, value function parameters $w$. Learning rates $\alpha_\theta$, $\alpha_w$, discount factor $\gamma$.
-		\For {each episode}
-		\State Initialize $s_t$
-		\While{episode not done}
-		\State Sample action $a_t \sim \pi(a|s;\theta)$
-		\State Take action $a_t$, obtain reward $r_t$, transition to new state $s_{t+1}$
-		\State Compute TD error: $\delta_t = R_{t+1} +\gamma V(S_{t+1};w) - V(s_t;w)$
-		\State Update Critic: $w \leftarrow w + \alpha_w \delta_t \nabla_w V(s_t;w)$ 	\Comment{Critic Update}
-		\State Update Actor: $\theta \leftarrow \theta + \alpha_\theta \delta_t \nabla_\theta \log \pi(a|s;\theta)$ \Comment{Actor Update}
-		\State $s_t \leftarrow s_{t+1}$
-		\EndWhile
-		\EndFor
-	\end{algorithmic}
+  \caption{One-step actor-critic}
+  \label{alg:nac}
+  \begin{algorithmic}[1]
+    \State Initialise the actor $\pi_\theta$ and the critic $V_\phi$.
+    \State Observe the initial state $s$.
+    \For{each environment step}
+      \State Sample an action $a \sim \pi_\theta(\cdot|s)$.
+      \State Take $a$, and observe $r$, $s'$ and $d$ ($d=1$ if $s'$ is
+      terminal).
+      \State Compute $\delta = r + \gamma(1-d)V_\phi(s') - V_\phi(s)$.
+      \State Update the critic: $\phi \leftarrow \phi + \alpha_\phi\,
+      \delta \nabla_\phi V_\phi(s)$.
+      \State Update the actor: $\theta \leftarrow \theta + \alpha_\theta\,
+      \delta \nabla_\theta \log\pi_\theta(a|s)$.
+      \State Set $s \leftarrow s'$, or start a new episode if the
+      episode has ended.
+    \EndFor
+  \end{algorithmic}
 \end{algorithm}
 
-\subsection{Advantages of Actor-Critic Algorithm}
-Actor critic methods can provide the following advantages in general:
-\begin{itemize}
-\item Reduced Variance: Compared to pure policy gradient methods (like REINFORCE), the critic's
-  value estimate acts as a learned baseline, significantly reducing the variance of the policy
-  gradient estimate. 
-\item Continuous Action Spaces: Actor-critic methods can easily handle continuous action spaces by
-  having the actor output parameters of a continuous probability distribution.
+Compared with REINFORCE, this algorithm learns during the episode, and
+$\delta_t$ depends on one random step only, not on the rest of the
+episode. This reduces the variance. The price is bias: as long as the
+critic is wrong, \eqref{eq:nac_adv} does not hold, and the actor is
+pushed in a wrong direction. In addition, each update uses a single
+transition, and successive transitions are very similar. With neural
+networks, this makes learning unstable, as we will see. DQN solves this
+problem with a replay buffer, but an on-policy method cannot use old
+transitions, because they come from a different policy.
 
-\item On-policy Learning: The critic learns about the policy currently being followed by the actor,
-  providing more relevant feedback.
-\end{itemize}
-
-\subsection{Limitations of Naive Actor-Critic Algorithm}
-\begin{itemize}
-   \item Bias from Critic Approximation: If the critic's value estimate is inaccurate, it can
-     introduce bias into the policy gradient, leading to suboptimal policies.  
-   \item Convergence Issues: The interaction between the actor and critic can be unstable, sometimes
-     leading to convergence problems.  
-   \item Sample Inefficiency: While better than pure policy gradient, it
-     can still be sample-inefficient compared to off-policy methods.  
- \end{itemize} 
-
- The ``naive'' actor-critic algorithm generally uses a $Q(s,a)$ or $V(s)$ estimate directly for
- actor update as given below:
- \begin{equation}
-   \theta \leftarrow \theta + \alpha_\theta \nabla_\theta \log \pi(a|s;\theta) V(s_t;w)   
-   \label{eq:nac_actor_update}
- \end{equation}
-This, however, can be quite unstable and may exhibit high variance. Therefore, TD error is used for
-updating actor parameters to reduce the variance. The resulting actor update equation is given by
-\begin{equation}
-   \theta \leftarrow \theta + \alpha_\theta \nabla_\theta \log \pi(a|s;\theta) \delta_t   
-  \label{eq:nac_actor_update_2}
-\end{equation}
-
-\subsection{Python Code for implementing Actor-Critic Algorithm}
-The python code for creating actor and critic classes are provided in the code listing
-\ref{lst:nac_actor} and \ref{lst:nac_critic} respectively. This code can be used to solve problems
-with discrete action spaces only. The actor and critic classes use a sequential deep network to
-estimate policy $\pi(s)$ and value function $V(s)$ respectively. The actor network returns the
-action probabilities for a given input state $s$.  The actor class also provides a method to
-computer actor loss from the TD error and action log probabilities as explained in Section
-\ref{sec:nac_adv}. The negative sign in the loss function indicates that the actor is optimized by
-maximizing this loss function.  The code for the actor-critic agent is provided in the code listing
-\ref{lst:nac_agent}. It provides the \texttt{train()} method to update both policy and critic
-parameters after each step of episode. 
+\subsection{Python Implementation}
+The agent is given in Listings~\ref{lst:nac_agent}
+and~\ref{lst:nac_update}. The function \texttt{dense\_network} is the one
+from Listing~\ref{lst:policy_net}. The output of the critic has no
+activation function, because values can be negative. In
+\texttt{update}, the target and the TD error used for the actor are
+computed outside the corresponding \texttt{GradientTape}, so TensorFlow
+treats them as constants. Listing~\ref{lst:nac_train} shows the training
+loop. An episode that is truncated by the time limit is not marked as
+terminated, so the value of its last state is still used in the target.
 
 \begin{listing}
-	\begin{pygments}[frame=single, indent=L]{python}
-class Actor():
-	def __init__(self, obs_shape, action_size, lr=1e-4, model=None):
-		self.obs_shape = obs_shape
-		self.action_size = action_size
-		self.lr = lr
-		if model is None:
-		self.model = self._build_model()
-		else:
-		self.model = model 
-		self.optimizer = tf.keras.optimizers.Adam(
-               learning_rate=self.lr)
+\begin{pygments}[frame=single,indent=L]{python}
+class ACAgent:
+  def __init__(self, n_inputs, n_actions, hidden=(128, 128), lr=1e-4,
+               lr_critic=1e-3, gamma=0.99, seed=0):
+    self.gamma = gamma
+    # the actor outputs logits and the critic V(s), which can have any
+    # sign, so neither has an activation function at the end
+    self.actor = dense_network(n_inputs, n_actions, hidden,
+                               last_scale=0.01)
+    self.critic = dense_network(n_inputs, 1, hidden)
+    self.actor_optimizer = keras.optimizers.Adam(lr)
+    self.critic_optimizer = keras.optimizers.Adam(lr_critic)
+    self.rng = np.random.default_rng(seed)
+    self.logits = tf.function(self.actor, jit_compile=True)
 
+  def choose_action(self, state):      # sample from pi(a|s)
+    logits = self.logits(state[None])[0].numpy()
+    return int(np.argmax(logits + self.rng.gumbel(size=len(logits))))
 
-	def _build_model(self): # outputs action probabilities
-		sinput = tf.keras.layers.Input(shape=self.obs_shape)
-		x = tf.keras.layers.Dense(512, activation='relu',
-		   kernel_initializer=tf.keras.initializers.HeUniform())(sinput)
-		x = tf.keras.layers.Dense(512, activation='relu',
-		   kernel_initializer=tf.keras.initializers.HeUniform())(x)
-		aout = tf.keras.layers.Dense(self.action_size, 
-         activation='softmax',
-		   kernel_initializer=tf.keras.initializers.HeUniform())(x)
-		model = tf.keras.models.Model(sinput, aout, name='actor')
-		model.summary()
-		return model
-
-	def __call__(self, states):
-		# returns action probabilities for each state
-		pi = tf.squeeze(self.model(states))
-		return pi
-
-	def compute_actor_loss(self, states, actions, td_error):
-		pi = self.model(states)
-		action_dist = tfp.distributions.Categorical(
-            probs=pi, dtype=tf.float32)
-		log_prob = action_dist.log_prob(actions)
-		actor_loss = -log_prob * td_error
-		return tf.math.reduce_mean(actor_loss)				
-	  \end{pygments}
-	\caption{Python code for creating Actor Class}
-	\label{lst:nac_actor}
+  def greedy(self, state):
+    return int(np.argmax(self.logits(state[None])[0]))
+\end{pygments}
+  \caption{The one-step actor-critic agent: networks and action selection
+    (\texttt{chap07/actor\_critic.py}).}
+  \label{lst:nac_agent}
 \end{listing}
 
 \begin{listing}
-	\begin{pygments}[frame=single, indent=L]{python}
-class Critic():
-    def __init__(self, obs_shape,
-                lr = 1e-4, gamma=0.99, model=None):
-        self.obs_shape = obs_shape
-        self.gamma = gamma
-        self.lr = lr
-        if model is None:
-            self.model = self._build_model()
-        else:
-            self.model = model
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
-
-
-    def _build_model(self): # returns V(s)
-        sinput = tf.keras.layers.Input(shape=self.obs_shape)
-        x = tf.keras.layers.Dense(128, activation='relu')(sinput)
-        x = tf.keras.layers.Dense(256, activation='relu')(x)
-        x = tf.keras.layers.Dense(256, activation='relu')(x)
-        vout = tf.keras.layers.Dense(1, activation='relu')(x) 
-        model = tf.keras.models.Model(inputs= sinput, outputs=vout, 
-                                      name='critic')
-        model.summary()
-        return model
-
-    def __call__(self, states):
-        # returns V(s) for each state
-        value = tf.squeeze(self.model(states))
-        return value
-	\end{pygments}
-	\caption{Python code for creating Critic Class}
-	\label{lst:nac_critic}
+\begin{pygments}[frame=single,indent=L]{python}
+  @tf.function(jit_compile=True)
+  def update(self, s, a, r, s_next, terminated):
+    # the target is computed outside the tapes: it is a constant
+    v_next = self.critic(s_next[None])[0, 0]
+    target = r + self.gamma * (1.0 - terminated) * v_next
+    with tf.GradientTape() as tape:
+      delta = target - self.critic(s[None])[0, 0]        # TD error
+      critic_loss = delta**2
+    weights = self.critic.trainable_variables
+    self.critic_optimizer.apply_gradients(
+        zip(tape.gradient(critic_loss, weights), weights))
+    with tf.GradientTape() as tape:
+      log_pi = tf.nn.log_softmax(self.actor(s[None]))[0]
+      actor_loss = -delta * log_pi[a]     # delta is a constant here
+    weights = self.actor.trainable_variables
+    self.actor_optimizer.apply_gradients(
+        zip(tape.gradient(actor_loss, weights), weights))
+\end{pygments}
+  \caption{The one-step actor-critic agent: one update
+    (\texttt{chap07/actor\_critic.py}).}
+  \label{lst:nac_update}
 \end{listing}
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-class ACAgent():
-    def __init__(self, obs_shape, action_size, 
-                lr_a=1e-4, lr_c=1e-4, gamma=0.99,
-                a_model=None, c_model=None):
-        self.obs_shape = obs_shape
-        self.action_size = action_size
-        self.gamma = gamma
-        self.lr_a = lr_a
-        self.lr_c = lr_c
-        self.name = 'actor-critic'
-
-        # actor model
-        self.actor = Actor(self.obs_shape, self.action_size,
-                          lr=self.lr_a, model=a_model)
-        # critic model
-        self.critic = Critic(self.obs_shape, lr=self.lr_c, 
-                             gamma=self.gamma, model=c_model)
-
-    def policy(self, state):
-        state = tf.expand_dims(
-            tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        pi = self.actor(state) # action probabilities
-        action_dist = tfp.distributions.Categorical(
-                              probs=pi, dtype=tf.float32)
-        action = action_dist.sample()
-        return int(action.numpy())
-
-
-    def train(self, state, action, reward, next_state, done):
-        state = tf.expand_dims(
-               tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        action= tf.convert_to_tensor(action, dtype=tf.float32)
-        reward = tf.convert_to_tensor(reward, dtype=tf.float32)
-        next_state = tf.expand_dims(
-               tf.convert_to_tensor(next_state, dtype=tf.float32), 
-               axis=0)
-        done = tf.convert_to_tensor(done, dtype=tf.float32)
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            value = self.critic(state)
-            next_value = self.critic(next_state)
-            td_target = reward + self.gamma * next_value * (1 - done)
-            td_error = td_target - value
-            a_loss = self.actor.compute_actor_loss(state, action, td_error)
-            c_loss = tf.math.reduce_mean(tf.square(td_target - value))
-
-        actor_grads = tape1.gradient(a_loss, 
-                     self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(c_loss, 
-                     self.critic.model.trainable_variables)
-        self.actor.optimizer.apply_gradients(zip(actor_grads, 
-                              self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(zip(critic_grads, 
-                           self.critic.model.trainable_variables))
-        return a_loss, c_loss
-  \end{pygments}
-  \caption{Python Code for Actor-Critic Agent Class}
-    \label{lst:nac_agent}
-\end{listing}
-
-\subsubsection{Solving CartPole problem using Naive Actor-Critic Algorithm}
-The Python function for training a Gym environment problem using a naive actor-critic agent is
-provided in code Listing \ref{lst:nac_train}. The main function that uses this train function to
-solve \texttt{CartPole-v1} environment is provided in code Listing \ref{lst:nac_cpv1} along with the
-console output. The corresponding training performance plot is shown in Figure \ref{fig:nac_cpv1}.
-It can be seen that the episodic reward is steadily increasing with training episodes. This problem
-is considered solved when the episodic reward crosses 499. So, the problem gets solved in about 400
-episodes with best score graph crossing this mark.
-
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-def train(env, agent, max_episodes=10000, log_freq=50, 
-            min_score=-200, max_score=200,
-             stop_score=200):
-
-    print('Environment name: ', env.spec.id)
-    print('RL Agent name:', agent.name)
-    
-    assert isinstance(env.action_space, gym.spaces.Discrete),\
-                "AC Agent only for discrete action spaces"
-
-    ep_scores = []
-    best_score = -np.inf
-    for e in range(max_episodes):
-        done = False
-        state = env.reset()[0]
-        ep_score = 0
-        a_losses, c_losses = [], []
-        while not done:
-            action = agent.policy(state)
-            next_state, reward, done, _, _ = env.step(action)
-            a_loss, c_loss = agent.train(state, action, 
-                                 reward, next_state, done)
-            a_losses.append(a_loss)
-            c_losses.append(c_loss)
-            state = next_state
-            ep_score += reward
-        # while loop ends here
-        ep_scores.append(ep_score)
-
-        if e % log_freq == 0:
-            print(f'e:{e}, ep_score:{ep_score:.2f}, 
-                     avg_ep_score:{np.mean(ep_scores):.2f},\
-                        avg100score:{np.mean(ep_scores[-100:]):.2f}, \
-                           best_score:{best_score:.2f}')
-
-        if ep_score > best_score:
-            best_score = ep_score
-            agent.save_weights()
-            print(f'Best Score: {ep_score}, episode: {e}. Model saved.')
-
-        if np.mean(ep_scores[-100:]) > stop_score:
-            print('The problem is solved in {} episodes'.format(e))
-            break
-    # for loop ends here
-  \end{pygments}
-  \caption{Function for training an actor-critic agent for a given Gym environment}
+\begin{pygments}[frame=single,indent=L]{python}
+def train_actor_critic(env, agent, n_steps, seed=0):
+  """Returns the step at which each episode ended, and its return."""
+  end_steps, scores = [], []
+  state, _ = env.reset(seed=seed)
+  score = 0.0
+  for step in range(1, n_steps + 1):
+    action = agent.choose_action(state)
+    next_state, reward, terminated, truncated, _ = env.step(action)
+    agent.update(state, action, np.float32(reward), next_state,
+                 np.float32(terminated))
+    score += float(reward)
+    state = next_state
+    if terminated or truncated:
+      end_steps.append(step)
+      scores.append(score)
+      state, _ = env.reset()
+      score = 0.0
+  return end_steps, scores
+\end{pygments}
+  \caption{Training the one-step actor-critic agent
+    (\texttt{chap07/actor\_critic.py}).}
   \label{lst:nac_train}
 \end{listing}
 
+\subsection{Solving the CartPole Problem}
+Listing~\ref{lst:nac_cp} trains the one-step actor-critic on CartPole for
+100\,000 steps, as we did with REINFORCE in Section~\ref{pg_cp}.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
+\begin{pygments}[frame=single,indent=L]{python}
 import gymnasium as gym
-from actor_critic import ACAgent 
-if __name__ == '__main__':
-    env = gym.make('CartPole-v1')
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
+import numpy as np
+from ac_utils import evaluate, seed_everything
+from actor_critic import ACAgent, train_actor_critic
 
-    print("Observation shape: ", obs_shape)
-    print("Action Size: ", action_size)
-    print("Max Episode steps: ", env.spec.max_episode_steps)
-
-    # create an RL agent
-    agent = ACAgent(obs_shape, action_size)
-
-    # train the RL agent on
-    train(env, agent, max_episodes=1500, log_freq=100, 
-             stop_score=499)
-  \end{pygments}
-  \begin{framed}
-    \begin{scriptsize}
-    \begin{verbatim}
-Output:
-Best score:67.0, episode:0. Model Saved!
-e:0, ep_score:67.00, avg_ep_score:67.00, avg100score:67.00, best_score:67.00
-Best score:96.0, episode:29. Model Saved!
-e:100, ep_score:38.00, avg_ep_score:34.75, avg100score:34.43, best_score:96.00
-Best score:190.0, episode:129. Model Saved!
-e:200, ep_score:46.00, avg_ep_score:46.21, avg100score:57.78, best_score:190.00
-Best score:199.0, episode:216. Model Saved!
-Best score:243.0, episode:234. Model Saved!
-Best score:347.0, episode:263. Model Saved!
-Best score:387.0, episode:274. Model Saved!
-e:300, ep_score:124.00, avg_ep_score:76.65, avg100score:137.85, best_score:387.00
-Best score:863.0, episode:316. Model Saved!
-e:400, ep_score:134.00, avg_ep_score:102.75, avg100score:181.29, best_score:863.00
-e:500, ep_score:201.00, avg_ep_score:125.70, avg100score:217.75, best_score:863.00
-e:600, ep_score:130.00, avg_ep_score:141.93, avg100score:223.20, best_score:863.00
-e:700, ep_score:200.00, avg_ep_score:159.75, avg100score:266.90, best_score:863.00
-    \end{verbatim}
-  \end{scriptsize}
-  \end{framed}
-  \caption{Python code for training an actor-critic agent to solve the \texttt{CartPole-v1}
-  problem.}
-    \label{lst:nac_cpv1}
+seed_everything(0)
+env = gym.make("CartPole-v1")
+agent = ACAgent(n_inputs=4, n_actions=2)
+end_steps, scores = train_actor_critic(env, agent, n_steps=100_000)
+for block in np.array_split(scores, 5):
+  print(f"{len(block)} episodes, mean return {np.mean(block):6.1f}")
+result = evaluate(env, agent.greedy, n_episodes=100)
+print(f"Greedy policy: mean return {result['mean_return']:.1f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap07_cartpole.out}
+\end{framed}
+  \caption{One-step actor-critic on CartPole
+    (\texttt{chap07/cp\_ac.py}).}
+  \label{lst:nac_cp}
 \end{listing}
+
+The final policy is excellent, but the averages in the output show that
+the return does not grow steadily. Figure~\ref{fig:ac_cp} and
+Table~\ref{tab:ac_results} give the results for five training seeds, together with
+those of the algorithms of the next sections. In the evaluation without
+random actions, all five one-step agents score between 499.6 and 500. On the way there,
+however, every one of them had bad periods. In three of the five runs, the return had
+already passed 400 when it collapsed to about 9, which means that the pole falls almost at
+once, and then had to be learned again. That all five agents were good
+after exactly 100\,000 steps is partly luck.
+
+This algorithm is also sensitive to the learning rate. We chose
+$\alpha_\theta=10^{-4}$ after trying three values with one other seed,
+because it was the only one whose return grew without collapsing for long.
+With $3\times 10^{-4}$, the return was about 9 for most of the
+training, although the final policy happened to score 500, more than the
+257 of the value that we chose. With $10^{-3}$, the value that worked for REINFORCE, the
+agent never recovered from a collapse: its return stayed below 10 until the end.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.1]{./figures/chap07/cartpole_v1_nac.png}
-  \caption{Performance of Naive Actor Critic Algorithm in solving \texttt{CartPole-v1} problem.}
-  \label{fig:nac_cpv1}
+  \includegraphics[width=0.85\textwidth]{./figures/chap07/cartpole_curves.png}
+  \caption{Actor-critic methods on CartPole: the return of the training
+    episodes, averaged over the last 20 episodes. The line is the mean over
+    five seeds and the band the range from the lowest to the highest
+    seed.}
+  \label{fig:ac_cp}
 \end{figure}
 
-\subsubsection{Solving Lunar Lander Problem using Naive Actor-Critic Algorithm}
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap07_ac}
+  \caption{Results of the actor-critic methods. Each trained policy was
+    evaluated without exploration on the same 100 episodes; the mean
+    return is averaged over the training seeds, with the lowest and the
+    highest seed in brackets. ``Updates'' is the number of gradient
+    steps. A2C and A3C complete their last batch, so they take up to 100
+    steps more than the rounded number shown.}
+  \label{tab:ac_results}
+\end{table}
 
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-from actor_critic import ACAgent 
-if __name__ == '__main__':
-    env = gym.make('LunarLander-v3')
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
-
-    print("Observation shape: ", obs_shape)
-    print("Action Size: ", action_size)
-    print("Max Episode steps: ", env.spec.max_episode_steps)
-
-    # create an RL agent
-    agent = ACAgent(obs_shape, action_size)
-
-    # train the RL agent on
-    train(env, agent, max_episodes=1500, min_score=-500, log_freq=100, 
-             stop_score=200)
-  \end{pygments}
-  \caption{Python code for training a actor-critic agent to solve the \texttt{LunarLander-v3}
-  problem. (Console output for this run is not available in this edition.)}
-    \label{lst:nac_ll}
-\end{listing}
-
-
-\section{Advantage Actor-Critic (A2C) Algorithm} \label{sec:a2c}
+\section{Advantage Actor-Critic (A2C)} \label{sec:a2c}
 \index{Actor-Critic!Advantage Actor-Critic (A2C)}
-In Advantage actor-critic algorithm, Advantage function $A(s,a)$ is used directly to update the
-actor parameters instead of using raw TD error values which is more noisy. If TD error is used as an estimate
-of the advantage function as done in the previous section, there is no particular difference between
-A2C and naive actor-critic algorithm discussed above. To encourage exploration and prevent premature
-convergence to suboptimal policies, an entropy term is often added to the actor loss given by:
+\gls{a2c} keeps the actor and the critic, and changes how the experience
+is collected and used. It is the synchronous version of A3C, the subject
+of the next section. A3C came first \cite{mnih2016asynchronous}; it was
+then found that the version without asynchronous updates, described by Wu
+et al.\ \cite{wu2017scalable}, works as well. We start with A2C because it
+is simpler. It differs from the one-step algorithm in three ways.
 
+\subsubsection{Several environments}
+The agent plays in $N$ copies of the environment at the same time. The
+copies are in different states, so a batch with a few steps from each of
+them is much more varied than the same number of successive steps from one
+environment. This takes the place of the replay buffer: the transitions
+in a batch are less correlated, and they all come from the current policy.
+
+\subsubsection{$n$-step returns}
+The TD error looks one step ahead, and the return of REINFORCE looks to
+the end of the episode. Between the two lies the \emph{$n$-step return},
+\index{n-step Return}
+which adds up $n$ rewards and then uses the critic:
 \begin{equation}
-  H(\pi_\theta) = - \sum_a \pi_\theta(a|s_t)\log \pi_\theta(a|s_t)
+  G_t^{(n)} = r_{t+1} + \gamma r_{t+2} + \cdots + \gamma^{n-1} r_{t+n} +
+  \gamma^n V_\phi(s_{t+n})
+  \label{eq:nstep}
+\end{equation}
+A larger $n$ relies less on the critic, which reduces the bias, but
+includes more random steps, which increases the variance. The advantage
+is estimated by $\hat{A}_t = G_t^{(n)} - V_\phi(s_t)$. For $n=1$ this is
+the TD error.
+
+If we collect $T$ steps from an environment, the last state in the batch
+is $s_T$. Each state $s_t$ in the batch uses as many rewards as there are,
+that is, $n = T-t$. All the returns can then be computed from the last
+step backwards:
+\begin{equation}
+  G_t = r_{t+1} + \gamma \times
+  \begin{cases}
+    0 & \text{if } s_{t+1} \text{ is terminal}\\
+    V_\phi(s_{t+1}) & \text{if the episode was truncated at } s_{t+1},
+    \text{ or } t+1=T\\
+    G_{t+1} & \text{otherwise}
+  \end{cases}
+  \label{eq:a2c_returns}
+\end{equation}
+This is the same as generalised advantage estimation
+(Section~\ref{sec:gae}) with $\lambda=1$.
+
+\subsubsection{Entropy bonus}
+\index{Entropy Bonus}
+A policy that becomes almost deterministic too early stops exploring. To
+discourage this, a term is added that rewards a high entropy
+\cite{williams1991function}:
+\begin{equation}
+  H(\pi_\theta(\cdot|s)) = - \sum_a \pi_\theta(a|s)\log \pi_\theta(a|s)
   \label{eq:entropy}
 \end{equation}
+The entropy is largest when all the actions are equally likely, and zero
+when one action has probability 1.
 
-Therefore the combined actor loss becomes:
+\subsection{The Algorithm}
+The three parts are combined in one loss, averaged over the batch $B$ of
+$N\times T$ transitions:
 \begin{equation}
-  L_{actor}(\theta) = -\log\pi_\theta(a_t|s_t).A(s_t, a_t) - \beta H(\pi_\theta)
-  \label{eq:a2c_actor_loss}
+  L(\theta,\phi) = \frac{1}{|B|}\sum_{B}\Big[
+  \underbrace{-\hat{A}_t \log\pi_\theta(a_t|s_t)}_{\text{actor}}
+  + \underbrace{\left(G_t - V_\phi(s_t)\right)^2}_{\text{critic}}
+  - \underbrace{\beta\,
+  H(\pi_\theta(\cdot|s_t))}_{\text{entropy}}\Big]
+  \label{eq:a2c_loss}
 \end{equation}
-
-Rather than updating the actor and critic parameters after each episode, the training updates can be
-carried out in a batch mode by collecting trajectories for a fixed number of time steps. The
-pseudocode of A2C algorithm is provided in Algorithm \ref{alg:a2c}.
+where $\beta$ is the weight of the entropy bonus. Both $\hat{A}_t$ and
+$G_t$ are treated as constants. Implementations in which the actor and the critic share
+layers also give the critic's term a weight. Our two networks are
+separate, and we give each its own learning rate instead. The critic must be trained with the errors
+themselves. It is common to normalise the advantages of a batch to mean 0
+and variance 1 for the actor, as we did for PPO, but the mean square of
+\emph{normalised} advantages is always 1 and would teach the critic
+nothing. We do not normalise them here. Algorithm~\ref{alg:a2c} summarises
+A2C.
 
 \begin{algorithm}[htbp]
-  \caption{Advantage Actor-Critic (A2C) Algorithm}
-	\label{alg:a2c}
-	\begin{algorithmic}[1]
-     \scriptsize
-		\State input: Policy parameters $\theta$, value function parameters $w$. Learning rates
-      $\alpha_\theta$, $\alpha_w$, discount factor $\gamma$ and entropy coefficient $\beta$.
-      \For {each iterative step}
-         \State Collect trajectories with transitions ${(s_t, a_t, r_t, s_{t+1}, d)}$ for
-         $t=0,1,\ldots, T$ with $a_t \sim \pi(s_t;\theta)$. 
-      \For {each trajectory (or episode)}
-      \State Compute Advantage: 
-         \begin{equation}
-           A(s_t,a_t) = r_{t+1} + \gamma V(s_{t+1};w) * (1-d)-V(s_t;w)
-           \label{eq:adv_tde}
-         \end{equation}
-         \Comment{$A(s_t,a_t) \approx \delta_t$, TD error }
-         \State Update Critic: 
-         \begin{equation}
-           w \leftarrow w + \alpha_w \nabla_w V(s_t;w) A(s,a)
-           \label{eq:a2c_c_update}
-         \end{equation}
-
-         \Comment{Critic minimises TD error}
-		   \State Update Actor: 
-         \begin{equation}
-           \theta \leftarrow \theta + \alpha_\theta \nabla_\theta \log
-            \pi(a|s;\theta) A(s,a) + \beta H(\pi_\theta(s_t)) 
-           \label{eq:a2c_a_update}
-         \end{equation}
-         \Comment{maximises actor loss function \eqref{eq:a2c_actor_loss}}
-      \EndFor
-		\EndFor
-	\end{algorithmic}
+  \caption{Advantage actor-critic (A2C)}
+  \label{alg:a2c}
+  \begin{algorithmic}[1]
+    \State Initialise the actor $\pi_\theta$ and the critic $V_\phi$, and
+    start $N$ environments.
+    \For{each iteration}
+      \State Collect $T$ steps in each environment with $\pi_\theta$,
+      starting a new episode whenever one ends.
+      \State Compute the returns $G_t$ with \eqref{eq:a2c_returns}.
+      \State Compute the advantages $\hat{A}_t = G_t - V_\phi(s_t)$.
+      \State Update $\theta$ and $\phi$ with one gradient descent step on
+      $L(\theta,\phi)$ in \eqref{eq:a2c_loss}.
+      \State Discard the batch.
+    \EndFor
+  \end{algorithmic}
 \end{algorithm}
 
+The main difference from PPO is that A2C makes a single gradient step with
+each batch. After one step the policy has hardly changed, so there is no
+need for a probability ratio or for clipping.
 
-
-\subsection{Python Implementation of A2C Algorithm}
-The \texttt{A2CAgent} class implements the algorithm shown in the Algorithm Table \ref{alg:a2c}. The
-actor and critic classes remain same as with the previous naive actor-critic implementation.  The
-method \texttt{compute\_advantages()} uses TD error to estimate the advantage function from the
-state transition information $\{s_t, a_t, r_t, s_{t+1},d\}$ collected during exploration as shown in
-equation \eqref{eq:adv_tde}. The method \texttt{compute\_actor\_loss()} computes the combined loss
-function given by equation \eqref{eq:a2c_actor_loss}. This function uses
-\texttt{tensorflow\_probability} package to compute log probability and entropy values.
-The \texttt{train()} method computes advantages, actor and critic loss functions for each episode
-and updates the actor and critic parameters using built-in optimizer. The negative sign with the
-actor loss function indicates that the actor loss is maximized contrast to the critic loss which is
-minimized.  The complete python code for implementing \texttt{A2CAgent} class is provided in the
-listing \ref{lst:a2c_agent}. 
-
-It is observed that computing TD error as the difference between the discounted return and the current
-value estimate provides better performance compared to the standard method that requires storing
-both $s_t$ and $s_{t+1}$. The method to compute discounted rewards and actor loss function is
-provided in the code listing \ref{lst:tde_dr}.  
-
-The method \texttt{a2c\_train()} provided in code listing \ref{lst:a2c_train} shows how one can
-train an A2C agent on a given gym environment. As we can see in this code, the agent is trained
-after each episode indicating a batch mode of training unlike the implementation in the previous
-section that updated the models after each step. 
+\subsection{Python Implementation of A2C}
+Listing~\ref{lst:a2c_returns} computes the returns. The arrays have one
+row for each step and one column for each environment, so NumPy handles
+all the environments at once. The agent is given in
+Listings~\ref{lst:a2c_agent} and~\ref{lst:a2c_grad}. The method
+\texttt{compute\_gradients} implements the loss \eqref{eq:a2c_loss}, and
+the gradient is scaled down if its norm exceeds
+\texttt{max\_grad\_norm}, so that a few large errors cannot spoil the
+networks. The critic has the higher learning rate, because the actor
+can only be as good as the advice it gets. Computing the gradient and applying it are
+separate methods, because A3C will do them in different places.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import tensorflow_probability as tfp
+\begin{pygments}[frame=single,indent=L]{python}
+def n_step_returns(rewards, next_values, terminated, ended, gamma):
+  """Targets for V(s), for arrays of shape (steps, environments).
+  The sum of rewards stops at the end of an episode or of the batch.
+  Unless the last state is terminal, its value is added."""
+  returns = np.zeros_like(rewards)
+  last = len(rewards) - 1
+  for t in reversed(range(len(rewards))):
+    bootstrap = (1.0 - terminated[t]) * next_values[t]
+    if t == last:
+      future = bootstrap
+    else:
+      future = np.where(ended[t] > 0, bootstrap, returns[t + 1])
+    returns[t] = rewards[t] + gamma * future
+  return returns
+\end{pygments}
+  \caption{Returns for a batch from several environments
+    (\texttt{chap07/a2c.py}).}
+  \label{lst:a2c_returns}
+\end{listing}
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
 class A2CAgent:
-    def __init__(self, obs_shape, action_size, 
-                 lr_a=1e-4, lr_c=1e-3, gamma=0.99,
-                 entropy_beta=0.01, grad_clip_norm=5.0,
-                 a_model=None, c_model=None):
-        self.lr_a = lr_a
-        self.lr_c = lr_c
-        self.entropy_beta = entropy_beta
-        self.grad_clip_norm = grad_clip_norm
-        
-        self.gamma = gamma
-        self.action_size = action_size
-        self.obs_shape = obs_shape
-        self.name = 'A2C_v2'
+  def __init__(self, n_inputs, n_actions, hidden=(128, 128), lr=1e-3,
+               lr_critic=5e-3, gamma=0.99, entropy_coeff=0.01,
+               max_grad_norm=10.0, seed=0):
+    self.gamma = gamma
+    self.entropy_coeff = entropy_coeff
+    self.max_grad_norm = max_grad_norm
+    self.actor = dense_network(n_inputs, n_actions, hidden,
+                               last_scale=0.01)
+    self.critic = dense_network(n_inputs, 1, hidden)
+    self.weights = (self.actor.trainable_variables
+                    + self.critic.trainable_variables)
+    self.lr, self.lr_critic = lr, lr_critic
+    self.actor_optimizer = keras.optimizers.Adam(lr)
+    self.critic_optimizer = keras.optimizers.Adam(lr_critic)
+    self.rng = np.random.default_rng(seed)
+    self.logits = tf.function(self.actor, jit_compile=True)
+    self.v = tf.function(self.critic, jit_compile=True)
 
-        # create actor and critic networks
-        self.actor = Actor(obs_shape, action_size, lr=self.lr_a,
-                           model=a_model)
-        self.critic = Critic(obs_shape, lr=self.lr_c,
-                             gamma=self.gamma, model=c_model)
+  def choose_actions(self, states):    # one action for each state
+    logits = self.logits(states).numpy()
+    noise = self.rng.gumbel(size=logits.shape)
+    return np.argmax(logits + noise, axis=1)
 
-    def policy(self, state):
-        state = tf.expand_dims(
-            tf.convert_to_tensor(state, dtype=tf.float32), 
-               axis=0)
-        pi = self.actor(state)
-        pi_np = pi.numpy()
-        action_probs = tfp.distributions.Categorical(probs=pi)
-        action = action_probs.sample()
-        return action.numpy()
-    
-    def compute_advantages(self, rewards, values, next_values, dones):
-        advantages = rewards + \
-            self.gamma * next_values * (1.0 - dones) - values
-        # normalize advantages
-        advantages = (advantages - np.mean(advantages)) 
-                     / (np.std(advantages) + 1e-8)
-        return advantages
-
-    def compute_actor_loss(self, states, actions, advantages):
-        probs = self.actor(states)
-        action_dist = tfp.distributions.Categorical(
-                           probs=probs, dtype=tf.float32)
-        log_probs = action_dist.log_prob(actions)
-        actor_loss = -tf.reduce_mean(log_probs * advantages)
-
-        # entropy regularization
-        entropy = action_dist.entropy() 
-        actor_loss -= self.entropy_beta * tf.reduce_mean(entropy)
-        return actor_loss
-
-        
-    def train(self, states, actions, rewards, next_states, dones):
-        states = np.array(states, dtype=np.float32)
-        actions = np.array(actions, dtype=np.int32)
-        rewards = np.array(rewards, dtype=np.float32)
-        next_states = np.array(next_states, dtype=np.float32)
-        dones = np.array(dones, dtype=np.float32)
-
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            values = self.critic(states)
-            next_values = self.critic(next_states)
-            advantages = self.compute_advantages(
-                        rewards, values, next_values, dones)
-            actor_loss = self.compute_actor_loss(states, 
-                                             actions,advantages)
-            critic_loss = tf.reduce_mean(tf.square(advantages))
-
-        # compute gradients 
-        actor_grads = tape1.gradient(actor_loss, 
-                     self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(critic_loss, 
-                     self.critic.model.trainable_variables)
-
-        # apply gradients to the models
-        self.actor.optimizer.apply_gradients(
-            zip(actor_grads, self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(
-            zip(critic_grads, self.critic.model.trainable_variables))
-        return actor_loss.numpy(), critic_loss.numpy()
-  \end{pygments}
-  \caption{Python Code for implementing A2C agent class}
+  def greedy(self, state):
+    return int(np.argmax(self.logits(state[None])[0]))
+\end{pygments}
+  \caption{The A2C agent: networks and action selection
+    (\texttt{chap07/a2c.py}).}
   \label{lst:a2c_agent}
 \end{listing}
 
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+  @tf.function(jit_compile=True)
+  def compute_gradients(self, s, a, returns):
+    with tf.GradientTape() as tape:
+      v = self.critic(s)[:, 0]
+      # the actor must not change the critic
+      advantages = tf.stop_gradient(returns - v)
+      log_pi = tf.nn.log_softmax(self.actor(s))
+      log_pi_a = tf.gather(log_pi, a, batch_dims=1)
+      entropy = -tf.reduce_sum(tf.exp(log_pi) * log_pi, axis=1)
+      loss = (-tf.reduce_mean(advantages * log_pi_a)
+              - self.entropy_coeff * tf.reduce_mean(entropy)
+              + tf.reduce_mean((returns - v)**2))
+    grads = tape.gradient(loss, self.weights)
+    return tf.clip_by_global_norm(grads, self.max_grad_norm)[0]
+
+  @tf.function(jit_compile=True)
+  def apply_gradients(self, grads):
+    n = len(self.actor.trainable_variables)
+    self.actor_optimizer.apply_gradients(
+        zip(grads[:n], self.weights[:n]))
+    self.critic_optimizer.apply_gradients(
+        zip(grads[n:], self.weights[n:]))
+
+  def set_learning_rates(self, fraction):
+    self.actor_optimizer.learning_rate = self.lr * fraction
+    self.critic_optimizer.learning_rate = self.lr_critic * fraction
+
+  def gradients_from(self, batch):
+    """The gradients for one batch collected by a Runner."""
+    s, a, r, s_next, terminated, ended = batch
+    n, m = r.shape                     # steps, environments
+    v_next = self.v(s_next.reshape(n * m, -1)).numpy().reshape(n, m)
+    returns = n_step_returns(r, v_next, terminated, ended, self.gamma)
+    return self.compute_gradients(s.reshape(n * m, -1), a.reshape(-1),
+                                  returns.reshape(-1))
+\end{pygments}
+  \caption{The A2C agent: computing and applying the gradients
+    (\texttt{chap07/a2c.py}).}
+  \label{lst:a2c_grad}
+\end{listing}
+
+The class \texttt{Runner} in Listing~\ref{lst:a2c_runner} plays in the
+environments. The network chooses the actions for all of them in one call,
+which costs hardly more than for a single state. When an episode ends,
+the runner stores its true last state in \texttt{next\_states} before it
+resets the environment. Confusing this state with the first state of the
+next episode is a common mistake. We use a plain loop over the
+environments to make this visible; Gymnasium's vector environments offer
+a similar service, and can also run the copies in parallel processes. By default, however,
+they insert an extra step at the start of each new episode, in which the
+action is ignored, and such steps must be left out of the batch.
+Listing~\ref{lst:a2c_train} shows the training loop. The learning rates
+fall linearly to zero during training, as in the experiments of Mnih et
+al.\ \cite{mnih2016asynchronous}, so that the policy settles at the end.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-class A2CAgent():
-    def init(self):
-        pass
+\begin{pygments}[frame=single,indent=L]{python}
+class Runner:
+  """Plays in several environments at the same time, and continues
+  where it stopped each time collect() is called."""
+  def __init__(self, envs, seed=0):
+    self.envs = envs
+    self.states = np.stack([env.reset(seed=seed + i)[0]
+                            for i, env in enumerate(envs)])
+    self.scores = np.zeros(len(envs))
 
-    def policy(self, state):
-        pass
-
-    def compute_discounted_rewards(self, states, actions, rewards):
-        discounted_rewards = []
-        sum_rewards = 0
-        for r in reversed(rewards):
-            sum_rewards = r + self.gamma * sum_rewards
-            discounted_rewards.insert(0, sum_rewards)
-        discounted_rewards = np.array(discounted_rewards)
-        states = np.array(states, dtype=np.float32)
-        actions = np.array(actions, dtype=np.int32)
-        return states, actions, discounted_rewards
-
-
-    def compute_actor_loss(self, states, actions, td_error):
-        probs = self.actor(states)
-        action_dist = tfp.distributions.Categorical(
-               probs=probs, dtype=tf.float32)
-        log_probs = action_dist.log_prob(actions)
-        actor_loss = -tf.reduce_mean(log_probs * td_error)
-        # entropy regularization
-        entropy = action_dist.entropy() 
-        actor_loss -= self.entropy_beta * tf.reduce_mean(entropy)
-        return actor_loss
-
-    def train(self, states, actions, rewards):
-        states, actions, discnt_rewards = \
-              self.compute_discounted_rewards(states, actions, rewards)
-        discnt_rewards = tf.convert_to_tensor(
-                           discnt_rewards, dtype=tf.float32)
-
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            values = self.critic(states)
-            td_error = tf.math.subtract(discnt_rewards, values)
-            actor_loss = self.actor.compute_actor_loss(states, 
-                                                actions, td_error)
-            critic_loss = tf.reduce_mean(tf.square(td_error))
-
-        actor_grads = tape1.gradient(actor_loss, 
-                     self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(critic_loss, 
-                     self.critic.model.trainable_variables)
-
-        self.actor.optimizer.apply_gradients(
-                  zip(actor_grads, self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(
-                  zip(critic_grads, self.critic.model.trainable_variables))
-        return actor_loss.numpy(), critic_loss.numpy()
-
-  \end{pygments}
-  \caption{Code for computing TD error from discounted returns}
-  \label{lst:tde_dr}
+  def collect(self, agent, n_steps):
+    """Returns a batch of arrays of shape (n_steps, environments,
+    ...), and (step in the batch, return) of the episodes that
+    ended."""
+    batch, finished = [], []
+    for t in range(n_steps):
+      actions = agent.choose_actions(self.states)
+      next_states = np.zeros_like(self.states)
+      rewards, terminated, ended = np.zeros((3, len(self.envs)),
+                                            dtype=np.float32)
+      states = self.states.copy()
+      for i, env in enumerate(self.envs):
+        next_states[i], rewards[i], terminated[i], truncated, _ = \
+            env.step(int(actions[i]))
+        ended[i] = terminated[i] or truncated
+        self.scores[i] += rewards[i]
+        self.states[i] = next_states[i]
+        if ended[i]:                   # start the next episode
+          finished.append((t + 1, float(self.scores[i])))
+          self.states[i], _ = env.reset()
+          self.scores[i] = 0.0
+      batch.append((states, actions, rewards, next_states, terminated,
+                    ended))
+    return [np.stack(x) for x in zip(*batch)], finished
+\end{pygments}
+  \caption{Collecting experience from several environments
+    (\texttt{chap07/a2c.py}).}
+  \label{lst:a2c_runner}
 \end{listing}
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-def a2c_train(env, agent, max_episodes=10000, log_freq=50, 
-               max_score=None, min_score=None, 
-               stop_score=500):
-    print('Environment name: ', env.spec.id)
-    print('RL Agent name:', agent.name)
-    
-    assert isinstance(env.action_space, gym.spaces.Discrete),\
-                "A2C Agent only for discrete action spaces"
-
-    ep_scores = []
-    best_score = -np.inf
-    for e in range(max_episodes):
-        states, actions, rewards = [], [], []
-        done = False
-        state = env.reset()[0]
-        ep_score = 0
-        while not done:
-            action = agent.policy(state)
-            next_state, reward, done, _, _ = env.step(action)
-            rewards.append(reward)
-            states.append(state)
-            actions.append(action)
-            state = next_state
-            ep_score += reward
-
-            if max_score is not None and 
-                     ep_score >= max_score:
-                done = True
-            if min_score is not None and 
-                     ep_score <= min_score:
-                done = True
-
-            if done: 
-                ep_scores.append(ep_score)
-                # train the agent
-                a_loss, c_loss = agent.train(states, actions, rewards)
-
-        # while loop ends here
-
-        if e % log_freq == 0:
-            print(f'e:{e}, ep_score:{ep_score:.2f},\ 
-              avg_ep_score:{np.mean(ep_scores):.2f},\
-               avg100score:{np.mean(ep_scores[-100:]):.2f}, \
-                best_score:{best_score:.2f}')
-        
-        if ep_score > best_score:
-            best_score = ep_score
-            agent.save_weights()
-            print(f'Best Score: {ep_score}, episode: {e}. Model saved.')
-
-    # for loop ends here
-  \end{pygments}
-  \caption{Training function for an A2C agent}
+\begin{pygments}[frame=single,indent=L]{python}
+def train_a2c(envs, agent, n_steps, horizon=32, seed=0):
+  """Train for n_steps environment steps, counted over all the
+  environments. The learning rates fall linearly to 0. Returns the
+  step at which each episode ended, and its return."""
+  runner = Runner(envs, seed)
+  end_steps, scores = [], []
+  step = 0
+  while step < n_steps:
+    agent.set_learning_rates(1.0 - step / n_steps)
+    batch, finished = runner.collect(agent, horizon)
+    agent.apply_gradients(agent.gradients_from(batch))
+    for t, score in finished:
+      end_steps.append(step + t * len(envs))
+      scores.append(score)
+    step += horizon * len(envs)
+  return end_steps, scores
+\end{pygments}
+  \caption{Training an A2C agent (\texttt{chap07/a2c.py}).}
   \label{lst:a2c_train}
 \end{listing}
-\subsection{Solving \texttt{LunarLander-v3} with A2C algorithm}
 
-The main code for training an A2C agent to solve Gymnasium's \texttt{LunarLander-v3} problem is
-provided in the listing \ref{lst:ll_a2c}. The actor and critic networks are created externally and
-passed to the \texttt{A2CAgent} object. To speed up training, the episodes are truncated when the
-total episodic score goes beyond the range $[-300, 500]$. The resulting training performance plot is
-shown in Figure \ref{fig:a2c_llv3}. It can be seen that the best score exceeds 200 which is required
-for solving the problem successfully. However, the running average of last 100 episodes reaches
-around 0 after about 1500 episode. 
+\subsection{Solving the Lunar Lander Problem with A2C}
+Listing~\ref{lst:a2c_ll} applies A2C to the Lunar Lander problem of
+Chapter~\ref{chap:pgm}, with discrete actions and four environments. The
+500\,000 steps are the total over the four environments.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym 
-# create actor & Critic models
-def create_actor_model(obs_shape, n_actions):
-    s_input = tf.keras.layers.Input(shape=obs_shape)
-    x = tf.keras.layers.Dense(128, activation='relu')(s_input)
-    x = tf.keras.layers.Dense(128, activation='relu')(x)
-    a = tf.keras.layers.Dense(n_actions, activation='softmax')(x)
-    model = tf.keras.models.Model(s_input, a, name='actor_network')
-    model.summary()
-    return model
+\begin{pygments}[frame=single,indent=L]{python}
+import gymnasium as gym
+import numpy as np
+from ac_utils import evaluate, seed_everything
+from a2c import A2CAgent, train_a2c
 
-def create_critic_model(obs_shape):
-    s_input = tf.keras.layers.Input(shape=obs_shape)
-    x = tf.keras.layers.Dense(128, activation='relu')(s_input)
-    x = tf.keras.layers.Dense(128, activation='relu')(x)
-    v = tf.keras.layers.Dense(1, activation=None)(x)
-    model = tf.keras.models.Model(s_input, v, name='critic_network')
-    model.summary()
-    return model
-
-if __name__ == '__main__':
-    # Create Gym environment 
-    env = gym.make('LunarLander-v3', render_mode='rgb_array')
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
-
-    print("Observation shape: ", obs_shape)
-    print("Action Size: ", action_size)
-    print("Max Episode steps: ", env.spec.max_episode_steps)
-
-    actor_net = create_actor_model(obs_shape, action_size)
-    critic_net = create_critic_model(obs_shape)
-
-    # create an RL agent
-    agent = A2CAgent(obs_shape, action_size, 
-                   a_model=actor_net,  c_model=critic_net)
-
-    # train the RL agent on
-    a2c_train(env, agent, max_episodes=1500, log_freq=100, 
-         stop_score=200, max_score=500, min_score=-300)
-  \end{pygments}
-  \begin{framed}
-    \begin{scriptsize}
-    \begin{verbatim}
-Best score:-286.7096895045363, episode:0. Model Saved!
-e:0, ep_score:-286.71, avg_ep_score:-286.71, avg100score:-286.71, best_score:-286.71
-Best score:-278.85662087282384, episode:2. Model Saved!
-Best score:7.116470473337458, episode:3. Model Saved!
-Best score:23.33927428594974, episode:10. Model Saved!
-Best score:100.85838120915994, episode:20. Model Saved!
-Best score:166.68768124754476, episode:21. Model Saved!
-Best score:167.36705054863853, episode:31. Model Saved!
-Best score:211.82154501357178, episode:41. Model Saved!
-Best score:221.82705954781403, episode:49. Model Saved!
-Best score:236.63119714607453, episode:57. Model Saved!
-Best score:249.53318413060276, episode:71. Model Saved!
-Best score:255.81425819686874, episode:72. Model Saved!
-e:100, ep_score:-133.23, avg_ep_score:-83.00,  avg100score:-80.96, best_score:255.81
-e:200, ep_score:-121.24, avg_ep_score:-109.77, avg100score:-136.81, best_score:255.81
-e:300, ep_score:-144.85, avg_ep_score:-116.23, avg100score:-129.22, best_score:255.81
-e:400, ep_score:-121.21, avg_ep_score:-120.69, avg100score:-134.12, best_score:255.81
-e:500, ep_score:-124.12, avg_ep_score:-122.79, avg100score:-131.17, best_score:255.81
-e:600, ep_score:-113.23, avg_ep_score:-124.91, avg100score:-135.57, best_score:255.81
-e:700, ep_score:-180.10, avg_ep_score:-124.89, avg100score:-124.78, best_score:255.81
-e:800, ep_score:-157.82, avg_ep_score:-125.42, avg100score:-129.12, best_score:255.81
-e:900, ep_score:-108.00, avg_ep_score:-126.25, avg100score:-132.86, best_score:255.81    
-    \end{verbatim}
-  \end{scriptsize}
-  \end{framed}
-  \caption{Main function for applying A2C agent to solve \texttt{LunarLander-v3} problem}
-  \label{lst:ll_a2c}
+seed_everything(0)
+envs = [gym.make("LunarLander-v3") for _ in range(4)]
+agent = A2CAgent(n_inputs=8, n_actions=4, gamma=0.995)
+end_steps, scores = train_a2c(envs, agent, n_steps=500_000)
+for block in np.array_split(scores, 5):
+  print(f"{len(block)} episodes, mean return {np.mean(block):7.1f}")
+result = evaluate(envs[0], agent.greedy, n_episodes=100)
+print(f"Greedy policy: mean return {result['mean_return']:.1f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap07_a2c.out}
+\end{framed}
+  \caption{A2C on Lunar Lander (\texttt{chap07/ll\_a2c.py}).}
+  \label{lst:a2c_ll}
 \end{listing}
 
+We used $\gamma=0.995$, because the reward for landing comes late in the
+episode. This value, the batch length $T$, the number of environments, the learning rates and the
+limit on the gradient were chosen in about 50 preliminary runs with other
+seeds, 30 of them on Lunar Lander and the rest on CartPole. Two choices seemed to matter
+most on Lunar Lander. In our first runs, with $T=5$ or $T=16$, the average return stayed below
+zero until the end, and longer batches did better. With $T=32$, limiting the norm of
+the gradient to 10 raised the final result from $-76$ to 122 with one seed, and
+from $-62$ to 195 with another. As most settings were tried with a
+single seed, this is a rough guide only.
+
+Figure~\ref{fig:ac_ll} shows the learning curves for five seeds, with the
+one-step algorithm for comparison. A2C improves in every run without a
+collapse, although some runs lose part of their gains later. Its
+mean return of 110 is far better than the $-56$ of REINFORCE with a
+baseline, which had the same number of steps in Chapter~\ref{chap:pgm} (with $\gamma=0.99$ and
+three seeds). Only one agent, with a mean of 215, reaches the 200 that count as
+solving the problem. The others are between 70 and 99.
+
+The one-step algorithm behaves very differently. Three of its five agents
+do well, with mean returns of 172, 182 and 111, better than most of the A2C
+agents. The other two fail completely, with $-164$ and $-70$. The step from
+one transition to a varied batch thus did not make the best runs better,
+but it removed the failures. Part of the difference may come from the
+settings, as the one-step algorithm was not tuned for Lunar Lander and
+its learning rates do not fall during training. A2C also needed much less
+computing time, because it makes 3907 updates with batches of 128
+transitions, instead of 500\,000 updates with one.
+
+On CartPole, A2C is less convincing. Four seeds reach at least 499, but the fifth
+only 173. This agent had learned well, with an average return of about 460 after
+80\,000 steps, but then it collapsed to between 140 and 190 and did not recover. REINFORCE with a
+baseline reached 500 with all five seeds and the same number of steps
+(Table~\ref{tab:pg_results}). The simpler method can be the better one on an
+easy problem.
+
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.1]{./figures/chap07/lunarlander_v3_a2c.png}
-  \caption{Training performance of A2C algorithm for \texttt{Lunarlander-v3} environment}
-  \label{fig:a2c_llv3}
+  \includegraphics[width=0.85\textwidth]{./figures/chap07/lunarlander_curves.png}
+  \caption{Actor-critic methods on Lunar Lander: the return of the
+    training episodes, averaged over the last 50 episodes. The line is the
+    mean over five seeds and the band the range from the lowest to the
+    highest seed.}
+  \label{fig:ac_ll}
 \end{figure}
 
-\section{Asynchronous Advantage Actor-Critic (A3C) Model} \label{sec:a3c}
+\subsubsection{A note on reproducibility}
+The program in Listing~\ref{lst:a2c_ll} uses the seed 0, and so does the
+first run behind Table~\ref{tab:ac_results}. Yet the first
+ends with a mean return of 146, and the second with 83. The code, the initial
+weights and the first batch are identical. The only difference is that
+the runs for the table were limited to one processor thread. With several threads, the
+numbers in a sum are added in a different order, and the gradients differ
+in their last digits. On our computer, each version gives the same result
+every time it is run, but over 500\,000 steps such a tiny
+difference grows until the two agents have little in common. On Google Colab,
+with another processor and slightly different versions of the libraries, the same seed
+gave a third result, 167. This is
+another reason to report several seeds and not a single run.
+
+\section{Asynchronous Advantage Actor-Critic (A3C)} \label{sec:a3c}
 \index{Actor-Critic!Asynchronous Advantage Actor-Critic (A3C)}
-In A2C, a single agent interacts with the environment, collects a batch of experience (e.g., a few
-steps or a full episode), computes the losses for both actor and critic based on this batch, and
-then updates the agent's network parameters. It is also possible to have
-multiple workers to collect experiences from different parallel environments and
-performs a single coordinate update to the shared network parameters of the agent.
-
-\gls{a3c} \cite{sewak2019actor} was a breakthrough in deep reinforcement learning, primarily because
-it enabled highly efficient training on multi-core CPUs without requiring a replay buffer (like in
-DQN). The "Asynchronous" aspect is key. A3C maintains a global network (actor and critic) and
-multiple "worker" agents. Each worker agent has its own copy of the network parameters and interacts
-with its own independent copy of the environment. Each of the multiple parallel worker agents
-running in separate threads collects its own experience tuples $(s,a,r,s')$  independently.
-Crucially, each worker computes gradients for its local network parameters based on its collected
-experience. Instead of waiting for other workers, it asynchronously sends these gradients to the
-global network to update the global parameters. Periodically, or after a certain number of steps,
-each worker agent synchronizes its local network parameters with the updated global network
-parameters. This ensures that all workers are learning from the collective experience without being
-perfectly in sync. The schematic block diagram of A3C architecture is shown in Figure
-\ref{fig:a3c_bd}.  
-
-The mathematical equations for the actor and critic losses are fundamentally the same as in A2C, as
-they both use the advantage function. The difference lies in how the updates are performed.
+In A2C, collecting experience and training take turns, in one process.
+\gls{a3c} \cite{mnih2016asynchronous} spreads the work over several
+\emph{workers}, as shown in Figure~\ref{fig:a3c_bd}. Each worker has its
+own environment and its own copy of the networks. It repeats four steps:
+\begin{enumerate}
+  \item copy the shared weights $\theta$ and $\phi$ to its own networks;
+  \item collect $T$ steps from its environment with this policy;
+  \item compute the gradient of the loss \eqref{eq:a2c_loss} for these
+    steps, with its own copy of the weights;
+  \item use this gradient to change the \emph{shared} weights.
+\end{enumerate}
+The loss is the same as in A2C. What is different is that no worker waits
+for the others. While a worker is busy with steps 2 and 3, others change
+the shared weights. Its gradient was therefore computed for weights that
+are already a little out of date when it is applied. Such a gradient is
+called \emph{stale}. If the learning rate is small, a few updates change
+the policy very little, and training still works.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.3]{./figures/chap07/a3c_bd.png}
-  \caption{Block Diagram to understand A3C architecture}
+  \includegraphics[width=\textwidth]{./figures/chap07/a2c_a3c.png}
+  \caption{A2C and A3C. (a)~In A2C, one update is made with a batch from
+    all the environments. (b)~In A3C, each worker copies the shared
+    weights, plays, computes a gradient and applies it to the shared
+    weights, without waiting for the other workers.}
   \label{fig:a3c_bd}
 \end{figure}
 
-\subsection{Python Implementation of A3C Model}
+A3C was attractive because it needs no replay buffer and no GPU. Mnih et
+al.\ trained agents for Atari games with 16 CPU cores in less time than
+DQN needed on a GPU. The workers also explore different parts of the
+environment, which has the same effect as the $N$ environments of A2C.
+There are disadvantages. The networks see one small batch at a time, which
+makes poor use of a GPU, and the order of the updates depends on the
+timing of the processes, so a run cannot be repeated exactly, even with a
+fixed seed.
 
-\subsubsection{The \texttt{worker} function}
-
-The Python code for implementing a worker is provided in the listing \ref{lst:a3c_worker}. The
-\texttt{worker} function creates a local \texttt{A2CAgent} referred to as \texttt{local\_network}
-using the class definition provided in the previous section. It also creates its own gym environment
-for interaction. During each episode, the \texttt{local\_network} starts by copying the weights from
-the \texttt{global\_network} and uses these parameters to collects experience tuples $(s, a, r,
-s')$. It then computes gradients at the end of the each episode by using this batch of experiences.
-The computed gradients are pushed to the \texttt{gradients\_queue} which can then be used for
-updating parameters of the \texttt{global\_network}. The parameters between multiple parallel
-processes are shared by using queues. Several steps are taken to ensure that the queues are not
-empty leading to deadlock situations. This includes pushing more data into the queue and taking
-appropriate steps if the queue is empty or full etc. It is also necessary to clear the memory after
-each thread to prevent running out of memory on the computer. This code uses Python's
-multiprocessing library to run the code on a multi-core CPU and does not require GPUs for execution.
-
+\subsection{Python Implementation of A3C}
+In Python, threads of one process usually cannot execute Python code at
+the same time, so our workers are processes, started with the
+\texttt{multiprocessing} module. Processes do not share their variables.
+The class \texttt{SharedWeights} (Listing~\ref{lst:a3c_shared}) therefore
+stores all the weights in one vector in shared memory, together with the
+two running averages of the Adam optimiser and a counter of the
+environment steps of all the workers. The method \texttt{apply}
+makes one Adam step on this vector. Mnih et al.\ used RMSProp, also with
+shared statistics, and let the workers write to the memory without any
+lock, in the manner of Hogwild! \cite{recht2011hogwild}. We use a lock,
+so that two workers never write at the same time. It is held only for the
+short time that the update takes, and the workers never wait for each
+other's experience.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-import numpy as np
-import multiprocessing
-import time
-import gc
-import queue
-from a2c import A2CAgent
-from collections import deque
+\begin{pygments}[frame=single,indent=L]{python}
+class SharedWeights:
+  """The global weights and the state of the Adam optimiser, as
+  vectors in memory that all the processes can read and write.
+  `rates` has the learning rate of each array in `weights`; they fall
+  linearly to 0 during n_steps environment steps."""
+  def __init__(self, context, weights, rates, n_steps, b1=0.9,
+               b2=0.999, eps=1e-7):
+    self.shapes = [w.shape for w in weights]
+    size = sum(w.size for w in weights)
+    self.buffers = [context.RawArray("f", size) for _ in range(3)]
+    self.lock = context.Lock()
+    self.updates = context.RawValue("q", 0)    # number of updates
+    self.steps = context.RawValue("q", 0)      # environment steps
+    self.n_steps = n_steps
+    self.b1, self.b2, self.eps = b1, b2, eps
+    self.rates = np.concatenate([np.full(w.size, rate, np.float32)
+                                 for w, rate in zip(weights, rates)])
+    self.vector(0)[:] = np.concatenate([w.ravel() for w in weights])
 
-# Disable GPU for this script
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  
+  def vector(self, i):    # 0: weights; 1, 2: gradient averages
+    return np.frombuffer(self.buffers[i], dtype=np.float32)
 
-import tensorflow as tf
-import tensorflow_probability as tfp
+  def read(self):
+    """A copy of the weights, and the number of updates so far."""
+    with self.lock:
+      flat, updates = self.vector(0).copy(), self.updates.value
+    ends = np.cumsum([int(np.prod(shape)) for shape in self.shapes])
+    return [part.reshape(shape) for part, shape in
+            zip(np.split(flat, ends[:-1]), self.shapes)], updates
 
-# Worker function for each process
-def worker(worker_id, global_weights_queue, 
-           gradients_queue, save_request_queue, env_id, 
-           create_actor_func=None,
-           create_critic_func=None,
-           max_episodes=1500, max_score = 500, 
-           min_score = -500, max_steps = None):
+  def apply(self, grads, n_steps):
+    """One Adam step with a gradient that was computed from n_steps
+    steps. Returns the numbers of steps and updates before it."""
+    g = np.concatenate([np.asarray(x).ravel() for x in grads])
+    with self.lock:
+      w, m, v = [self.vector(i) for i in range(3)]
+      steps, updates = self.steps.value, self.updates.value
+      self.steps.value += n_steps
+      self.updates.value += 1
+      m += (1 - self.b1) * (g - m)
+      v += (1 - self.b2) * (g**2 - v)
+      k = updates + 1
+      scale = max(0.0, 1 - steps / self.n_steps)
+      scale *= np.sqrt(1 - self.b2**k) / (1 - self.b1**k)
+      step = self.rates * m / (np.sqrt(v) + self.eps)
+      w -= np.float32(scale) * step
+    return steps, updates
+\end{pygments}
+  \caption{Weights and Adam optimiser in shared memory
+    (\texttt{chap07/a3c.py}).}
+  \label{lst:a3c_shared}
+\end{listing}
 
-    # Set random seed for reproducibility in each process
-    tf.random.set_seed(worker_id + 1)
-    np.random.seed(worker_id + 1)
+The worker (Listing~\ref{lst:a3c_worker}) uses the agent and the runner of
+A2C with a single environment. Its loop consists of the four steps above.
+It also counts how many updates the other workers made between its steps
+1 and 4, which measures how stale its gradients are. Because the first
+call of a TensorFlow function is slow, each worker collects one batch
+that is not used before all of them start together. The function
+\texttt{train\_a3c} (Listing~\ref{lst:a3c_train}) starts the workers,
+waits for their results and copies the final shared weights to the agent.
 
-    # create environment
-    env = gym.make(env_id)
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
-
-    # Create local network and environment
-    if create_actor_func is not None:
-        actor = create_actor_func(obs_shape, action_size)
-    else:
-        actor = None
-
-    if create_critic_func is not None:
-        critic = create_critic_func(obs_shape)
-    else:
-        critic = None
-    local_network = A2CAgent(obs_shape, action_size,
-                             a_model=actor, c_model=critic)
-
-    # collect experience tuple and compute gradients
-    # for the local network
-    episode = 0
-    ep_scores = [] 
-    best_score = -np.inf
-    for episode in range(max_episodes):
-        weights_updated = False
-        for _ in range(3):  # Retry up to 3 times
-            try:
-                global_weights = global_weights_queue.get_nowait()
-                local_network.set_weights(*global_weights)
-                weights_updated = True
-                break # retrieval success
-            except queue.Empty:
-                time.sleep(0.1)  # Brief pause before retry
-        if not weights_updated: 
-            continue # Continue with current weights if queue is empty
-
-        state = env.reset()[0]
-        episode_reward = 0
-        done = False
-        step = 0
-        states = deque(maxlen=max_steps \
-               if max_steps is not None else 1000) 
-        actions = deque(maxlen=max_steps \
-               if max_steps is not None else 1000) 
-        rewards = deque(maxlen=max_steps \
-               if max_steps is not None else 1000)
-
-        # Collect trajectory
-        while not done: 
-            action = int(local_network.policy(state))
-            next_state, reward, done, truncated, _ = env.step(action)
-            done = done or truncated
-
-            states.append(state) # type: ignore
-            actions.append(action)
-            rewards.append(reward)
-
-            state = next_state
-            episode_reward += reward
-
-            step += 1
-
-            if max_score is not None and episode_reward >= max_score:
-                done = True
-            if min_score is not None and episode_reward <= min_score:
-                done = True
-            if max_steps is not None and step >= max_steps:
-                done = True
-
-        # end of episode
-        ep_scores.append(episode_reward)
-
-        # update the local network 
-        a_loss, c_loss, actor_grads, critic_grads = \
-               local_network.compute_gradients(
-            states, actions, rewards 
-        )
-
-        # Update global network
-        try:
-            gradients_queue.put_nowait((actor_grads, critic_grads))
-        except queue.Full: 
-            continue # queue full, skip updated
-
-
-        if episode_reward > best_score:
-            best_score = episode_reward
-
-        try:
-            save_request_queue.put_nowait(
-                  (worker_id, episode, episode_reward))
-        except queue.Full:  # skip save request
-            continue
-
-        # free memory  
-        tf.keras.backend.clear_session()  # Clear TensorFlow session
-        states.clear()
-        actions.clear()
-        rewards.clear()
-        gc.collect()  # Collect garbage to free memory
-    # end of for-loop
-    env.close()
-  \end{pygments}
-  \caption{Worker function that creates an agent to collect experiences from its own individual environment and
-    computes gradient. These gradients are then sent to the global network asynchronously for update}
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def worker(index, shared, results, start, env_name, agent_args,
+           horizon, seed):
+  import tensorflow as tf
+  tf.config.threading.set_intra_op_parallelism_threads(1)
+  tf.config.threading.set_inter_op_parallelism_threads(1)
+  from a2c import A2CAgent, Runner
+  agent = A2CAgent(**agent_args, seed=1000 * seed + index)
+  runner = Runner([gym.make(env_name)], seed=1000 * seed + index)
+  batch, _ = runner.collect(agent, horizon)  # compiles the functions
+  agent.gradients_from(batch)
+  runner = Runner(runner.envs, seed=1000 * seed + index)
+  episodes, delays = [], []
+  start.wait()                     # begin together with the others
+  while shared.steps.value < shared.n_steps:
+    weights, read_at = shared.read()       # 1. copy the weights
+    for variable, value in zip(agent.weights, weights):
+      variable.assign(value)
+    batch, finished = runner.collect(agent, horizon)          # 2.
+    grads = agent.gradients_from(batch)                       # 3.
+    step, updates = shared.apply(grads, horizon)              # 4.
+    delays.append(updates - read_at)   # updates made by the others
+    episodes += [(step + t, score) for t, score in finished]
+  results.put((episodes, delays))
+\end{pygments}
+  \caption{An A3C worker (\texttt{chap07/a3c.py}).}
   \label{lst:a3c_worker}
 \end{listing}
 
-\subsubsection{Running multiple workers}
-
-The code for running multiple workers on parallel threads is provided in the listing
-\ref{lst:a3c_runw}. The function \texttt{run\_workers()} uses Python's multiprocessing
-module to achieve parallel execution of worker function. It creates a global \texttt{A2CAgent}
-referred to as \texttt{global\_networks} whose parameters are shared with the local network of each
-worker through the multiprocessing queue called \texttt{global\_weights\_queue}. The gradients
-computed by the local networks are received by the global network by using another multiprocessing
-queue called \texttt{gradients\_queue}. The gradients received are averaged and then applied to
-update the parameters of the \texttt{global\_network}. Adequate steps are taken to deal with
-situations when multi-processing queues are not empty or full. This prevents deadlock situation
-where the processes wait indefinitely to receive data from empty queues. 
-
-
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-def run_workers(env_name, max_num_workers=5, max_episodes=1500, 
-         wandb_log=True, max_score=500, min_score=-200,
-         max_steps=1000,
-         create_actor_func=None,
-         create_critic_func=None):
-    # Set random seed for reproducibility
-    tf.random.set_seed(42)
-    np.random.seed(42)
-
-    N_WORKERS = min(multiprocessing.cpu_count(), max_num_workers)
-    print('N_WORKERS:', N_WORKERS)
+\begin{pygments}[frame=single,indent=L]{python}
+def check_workers(processes):
+  if any(p.exitcode for p in processes):     # None: still running
+    raise RuntimeError("a worker process has crashed")
 
 
-    # Initialize environment to get state and action sizes
-    env = gym.make(env_name)
-
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
-    env_id = env.spec.id
-    env.close()
-
-    if create_actor_func is not None: 
-        a_model = create_actor_func(obs_shape, action_size)
-    else:
-        a_model = None
-    if create_critic_func is not None:
-        c_model = create_critic_func(obs_shape)
-    else:
-        c_model = None
-
-    # Initialize global network
-    global_network = A2CAgent(obs_shape, action_size,
-                              a_model=a_model, c_model=c_model)
-
-    # Create a queue to share weights between processes
-    manager = multiprocessing.Manager()
-    global_weights_queue = manager.Queue(maxsize=2*N_WORKERS)
-    gradients_queue = manager.Queue(maxsize=2*N_WORKERS)
-    save_request_queue = manager.Queue(maxsize=N_WORKERS)
-    save_lock = manager.Lock()
-
-    # initial weights for the global network
-    for _ in range(2*N_WORKERS):
-        # Initialize queue with the global network's weights
-        global_weights_queue.put(global_network.get_weights())
-
-
-    # Create and start worker processes
-    processes = []
-    for i in range(N_WORKERS):
-        p = multiprocessing.Process(
-            target=worker,
-            args=(i, global_weights_queue, gradients_queue, 
-                  save_request_queue, env_id, 
-                  create_actor_func, create_critic_func,  
-                  max_episodes,
-                  max_score, min_score, max_steps, wandb_log)
-        )
-        p.start()
-        processes.append(p)
-        print(f'Started worker {p.name}')
-
+def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
+              seed=0):
+  """Train with n_workers processes. Returns the trained agent, the
+  step at which each episode ended, its return, and statistics."""
+  from a2c import A2CAgent
+  agent = A2CAgent(**agent_args, seed=seed)
+  n_actor = len(agent.actor.trainable_variables)
+  rates = [agent.lr if i < n_actor else agent.lr_critic
+           for i in range(len(agent.weights))]
+  context = mp.get_context("spawn")
+  shared = SharedWeights(context, [w.numpy() for w in agent.weights],
+                         rates, n_steps)
+  results, start = context.Queue(), context.Barrier(n_workers + 1)
+  processes = [context.Process(
+      target=worker, daemon=True,
+      args=(i, shared, results, start, env_name, agent_args, horizon,
+            seed)) for i in range(n_workers)]
+  for p in processes:
+    p.start()
+  while start.n_waiting < n_workers:         # they are getting ready
+    check_workers(processes)
+    time.sleep(0.1)
+  start.wait()
+  began = time.perf_counter()
+  output = []
+  while len(output) < n_workers:
     try:
-        last_refill_time = time.time()
-        best_reward = -np.inf
-        while(any(p.is_alive() for p in processes)):
-            gradients = []
-            for _ in range(N_WORKERS):
-                if not gradients_queue.empty():
-                    gradients.append(gradients_queue.get())
-
-            if gradients: # process gradients if available 
-                # Filter out None gradients
-                valid_gradients = [
-                    (actor_grads, critic_grads)
-                    for actor_grads, critic_grads in gradients
-                    if actor_grads is not None and critic_grads is not None
-                ]
-                # Only proceed if there are valid gradients
-                if valid_gradients:  
-                    actor_grads_avg = []
-                    critic_grads_avg = []
-                    for actor_grads, critic_grads in valid_gradients:
-                        if not actor_grads_avg:
-                            actor_grads_avg = [tf.convert_to_tensor(g)\
-                                    for g in actor_grads]
-                            critic_grads_avg = [tf.convert_to_tensor(g)\
-                                    for g in critic_grads]
-                        else:
-                            for i, g in enumerate(actor_grads):
-                                actor_grads_avg[i] = tf.add(
-                                    actor_grads_avg[i], tf.convert_to_tensor(g))
-                            for i, g in enumerate(critic_grads):
-                                critic_grads_avg[i] = tf.add(
-                                    critic_grads_avg[i], tf.convert_to_tensor(g))
-
-                    n = len(valid_gradients)
-                    actor_grads_avg = [tf.math.truediv(g, n) \
-                                       for g in actor_grads_avg]
-                    critic_grads_avg = [tf.math.truediv(g, n) \
-                                       for g in critic_grads_avg]
-
-                    global_network.apply_gradients(actor_grads_avg, 
-                                                critic_grads_avg)
-            
-                # Synchronize global weights with all workers
-                updated_weights = global_network.get_weights()
-                for _ in range(N_WORKERS):
-                    try:
-                        # Synchronize global weights with all workers
-                        global_weights_queue.put_nowait(updated_weights)
-                    except queue.Full: # skip synchronization
-                        while not global_weights_queue.empty():
-                            try: 
-                                global_weights_queue.get_nowait()
-                            except queue.Empty:
-                                break
-                        global_weights_queue.put_nowait(updated_weights)
-
-            # periodically refill the global weights queue
-            if time.time() - last_refill_time > 5:
-                try:
-                    global_weights_queue.put_nowait(
-                              global_network.get_weights())
-                    last_refill_time = time.time()
-                except queue.Full: # skip refill
-                    continue
-
-            # saving weights
-            while not save_request_queue.empty():
-                try:
-                    worker_id, episode, episode_reward = \
-                              save_request_queue.get_nowait()
-                    print(f"Worker: {worker_id},\ 
-                           episode: {episode},  \
-                           reward: {episode_reward:.2f}")
-                    if episode_reward > best_reward:
-                        best_reward = episode_reward
-                        with save_lock:
-                            try:
-                                global_network.save_weights(
-                                    actor_wt_file='a3c_actor.weights.h5',
-                                    critic_wt_file='a3c_critic.weights.h5',
-                                )
-                                print(f"Best Score: {best_reward}. \
-                                                Saved weights!")
-                            except Exception as e:
-                                print(f"Error saving weights: {e}")
-                except queue.Empty:
-                    break
-    except Exception as e:
-        print(f"An error occurred: {e}")
-    finally:
-        print("Shutting down workers...")
-        #Wait for all processes to complete
-        for p in processes:
-            p.join()
-            print(f'Worker {p.name} has finished.')
-  \end{pygments}
-  \caption{Python Function to run multiple workers in parallel. The gradients are collected from
-  each worker and used for updating the parameters of the global network asynchronously.}
-  \label{lst:a3c_runw}
+      output.append(results.get(timeout=5))
+    except queue.Empty:                      # still training
+      check_workers(processes)
+  seconds = time.perf_counter() - began
+  for p in processes:
+    p.join()
+  for variable, value in zip(agent.weights, shared.read()[0]):
+    variable.assign(value)
+  episodes = sorted(e for episodes, _ in output for e in episodes)
+  delays = np.concatenate([d for _, d in output])
+  info = dict(seconds=seconds, updates=shared.updates.value,
+              steps=shared.steps.value,
+              mean_delay=float(delays.mean()),
+              max_delay=int(delays.max()))
+  end_steps, scores = [[e[i] for e in episodes] for i in range(2)]
+  return agent, end_steps, scores, info
+\end{pygments}
+  \caption{Starting the workers (\texttt{chap07/a3c.py}).}
+  \label{lst:a3c_train}
 \end{listing}
 
-\subsubsection{Updating \texttt{A2CAgent} to work with multiple workers}
-
-The \texttt{A2CAgent} class declaration provided in Listing \ref{lst:a2c_agent} is updated to
-include some additional methods to facilitate working with multiple workers.  This is provided in
-Listing \ref{lst:a3c_grad_comp}.  This primarily includes separating the gradient computation from
-the parameter update steps. The method \texttt{compute\_gradients()} is used by the
-\texttt{local\_network} agent of each worker to compute gradients. The method
-\texttt{apply\_gradients()} is used by the \texttt{global\_network} to update its parameters. The
-methods \texttt{get\_weights()} and \texttt{set\_weights()} allow copying of parameters between the
-global network and the local networks.  Gradient clipping is applied to ensure that the gradients do
-not grow out of bounds leading to \texttt{NaN} values.
+\subsection{Solving the Lunar Lander Problem with A3C}
+Listing~\ref{lst:a3c_ll} trains A3C with four workers, with the same
+settings and the same total number of steps as A2C.
 
 \begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-class A2CAgent:
-    def compute_gradients(self, states, actions, rewards):
-        states, actions, discnt_rewards = \
-            self.compute_discounted_rewards(states, actions, rewards)
+\begin{pygments}[frame=single,indent=L]{python}
+import gymnasium as gym
+import numpy as np
+from ac_utils import evaluate, seed_everything
+from a3c import train_a3c
 
-        with tf.GradientTape() as tape1, tf.GradientTape() as tape2:
-            values = self.critic(states)
-            td_error = tf.math.subtract(discnt_rewards, values)
-            actor_loss = self.compute_actor_loss(states,\ 
-                                       actions, td_error)
-            critic_loss = tf.reduce_mean(tf.square(td_error))
-
-        # compute gradients 
-        actor_grads = tape1.gradient(actor_loss, 
-                     self.actor.model.trainable_variables)
-        critic_grads = tape2.gradient(critic_loss, 
-                     self.critic.model.trainable_variables)
-
-        # clip gradients 
-        actor_grads = [tf.clip_by_norm(grad, self.grad_clip_norm) \
-                  if grad is not None else None for grad in actor_grads ]
-        critic_grads = [tf.clip_by_norm(grad, self.grad_clip_norm) \
-                  if grad is not None else None for grad in critic_grads]  
-
-        # Check for NaN gradients
-        actor_has_nan = any(tf.reduce_any(tf.math.is_nan(grad)) \
-                        for grad in actor_grads if grad is not None)
-        critic_has_nan = any(tf.reduce_any(tf.math.is_nan(grad)) \
-                        for grad in critic_grads if grad is not None)
-
-
-        if actor_has_nan or critic_has_nan:
-            print(f"NaN gradients detected! "
-                  f"Actor NaN: {actor_has_nan}, \
-                           Critic NaN: {critic_has_nan}, "
-            # Skip sending gradients to avoid corrupting global network
-            return None, None, None, None
-
-        return actor_loss.numpy(), critic_loss.numpy(), \
-               actor_grads, critic_grads
-    
-    def apply_gradients(self, actor_grads, critic_grads):
-        self.actor.optimizer.apply_gradients(
-            zip(actor_grads, self.actor.model.trainable_variables))
-        self.critic.optimizer.apply_gradients(
-            zip(critic_grads, self.critic.model.trainable_variables))
-
-    def get_weights(self):
-        return self.actor.model.get_weights(), \
-                     self.critic.model.get_weights()
-
-    def set_weights(self, actor_weights, critic_weights):
-        self.actor.model.set_weights(actor_weights)
-        self.critic.model.set_weights(critic_weights)
-  \end{pygments}
-  \caption{Additional methods needed to use \texttt{A2CAgent} with multiple workers. Specifically,
-  the gradient computation is separated from the updating parameters stage.}  
-    \label{lst:a3c_grad_comp}
+if __name__ == "__main__":     # needed when starting new processes
+  seed_everything(0)
+  agent, end_steps, scores, info = train_a3c(
+      "LunarLander-v3", dict(n_inputs=8, n_actions=4, gamma=0.995),
+      n_steps=500_000, n_workers=4)
+  for block in np.array_split(scores, 5):
+    print(f"{len(block)} episodes, mean return {np.mean(block):7.1f}")
+  print(f"{info['updates']} updates")
+  print("updates by other workers while a gradient was computed:")
+  print(f"mean {info['mean_delay']:.1f}, largest {info['max_delay']}")
+  result = evaluate(gym.make("LunarLander-v3"), agent.greedy, 100)
+  print(f"Greedy policy: mean return {result['mean_return']:.1f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap07_a3c.out}
+\end{framed}
+  \caption{A3C on Lunar Lander (\texttt{chap07/ll\_a3c.py}). Each run
+    gives different numbers.}
+  \label{lst:a3c_ll}
 \end{listing}
 
+Each update uses 32 transitions, while an A2C update uses 128, so A3C
+makes four times as many updates with the same experience. On average,
+the other workers made three updates while a worker was busy with its own.
+This number is no surprise: since every worker reads the weights right after
+its own update, the average must be close to $N-1=3$. The delay of a single gradient
+varies more. The largest in our five runs on Lunar Lander was 31.
 
-\subsection{Solving \texttt{LunarLander-v3} using A3C model}
-The code provided in Listing \ref{lst:a3c_llv3} shows the main code that calls the function
-\texttt{run\_workers()} function to train a global \texttt{A2CAgent} by running multiple workers in
-parallel. The training performance of the resulting A3C agent is shown in Figure
-\ref{fig:a3c_llv3}. It shows how the average of last 100 episodes (\texttt{average100score}) evolves
-with increasing training episodes. It can be easily seen that A3C clearly outperforms A2C algorithm
-by achieving higher average episodic score over time. This figure also shows two versions A3C
-implementation. \texttt{A3C\_v1} uses discounted return to compute TD error while \texttt{A3C\_v2}
-uses the standard Bellman equation to compute TD error from the current $s$ and next states $s'$
-information. 
+Figure~\ref{fig:ac_ll} shows that A3C is slower than A2C for the first
+50\,000 steps. It then improves quickly and overtakes: after 100\,000 steps,
+the average return is about 73, compared with 4 for A2C, although the
+ranges over the seeds still overlap. At the end, the two are close. The mean returns of 134 and 110 in
+Table~\ref{tab:ac_results} differ by less than the range over the seeds, so
+we cannot say that one is better than the other. On CartPole, all five A3C agents
+reach 500.
 
-\begin{listing}
-  \begin{pygments}[frame=single, indent=L]{python}
-from a3c import run_workers
-import multiprocessing
-import tensorflow as tf
+The two methods differ in two ways at once: A3C has stale gradients, and it makes
+four times as many updates. We did not separate these effects, and we did
+not tune A3C. We can only say that training worked in spite of the stale gradients. No A3C agent
+reached a mean return of 200. The single run in Listing~\ref{lst:a3c_ll}
+ended with 170, above the five runs of the table (103 to 162), which shows how much the
+outcome varies from one run to the next.
 
-# create actor & Critic models
-def create_actor_model(obs_shape, n_actions):
-    s_input = tf.keras.layers.Input(shape=obs_shape)
-    x = tf.keras.layers.Dense(128, activation='relu')(s_input)
-    x = tf.keras.layers.Dense(128, activation='relu')(x)
-    a = tf.keras.layers.Dense(n_actions, activation='softmax')(x)
-    model = tf.keras.models.Model(s_input, a, name='actor_network')
-    model.summary()
-    return model
-
-def create_critic_model(obs_shape):
-    s_input = tf.keras.layers.Input(shape=obs_shape)
-    x = tf.keras.layers.Dense(128, activation='relu')(s_input)
-    x = tf.keras.layers.Dense(128, activation='relu')(x)
-    v = tf.keras.layers.Dense(1, activation=None)(x)
-    model = tf.keras.models.Model(s_input, v, name='critic_network')
-    model.summary()
-    return model
-
-if __name__ == '__main__':
-    multiprocessing.set_start_method('spawn')
-    run_workers(
-        env_name='LunarLander-v3',
-        max_num_workers=20,
-        max_episodes=1500,
-        max_score=500,
-        min_score=-200,
-        max_steps=1000,
-        create_actor_func=create_actor_model,
-        create_critic_func=create_critic_model,
-    )
-
-  \end{pygments}
-  \begin{framed}
-    \begin{scriptsize}
-      \begin{verbatim}
-Worker: 11, episode: 7, reward: -106.48
-Worker: 16, episode: 9, reward: -139.72
-Worker: 2, episode: 7, reward: -203.49
-Worker: 15, episode: 9, reward: -148.49
-Worker: 10, episode: 9, reward: 26.72
-Best Score: 26.721404883008873. Saved weights!
-Worker: 1, episode: 9, reward: -164.57
-Worker: 7, episode: 10, reward: -129.38
-Worker: 19, episode: 11, reward: -96.75
-Worker: 14, episode: 9, reward: -113.13
-Worker: 13, episode: 10, reward: -213.46
-Worker: 9, episode: 8, reward: -200.68
-.. .
-.. .
-Worker: 15, episode: 439, reward: 132.81
-Worker: 5, episode: 436, reward: 165.65
-Worker: 16, episode: 443, reward: 87.35
-Worker: 4, episode: 435, reward: 133.58
-.. .
-.. .
-orker: 18, episode: 567, reward: 128.30
-Worker: 10, episode: 577, reward: 150.79
-Worker: 17, episode: 581, reward: 170.52
-Worker: 7, episode: 592, reward: 181.43
-Worker: 11, episode: 601, reward: 135.22
-Worker: 2, episode: 593, reward: 184.58
-
-      \end{verbatim}
-    \end{scriptsize}
-  \end{framed}
-  \caption{Main python code for training A3C agent on \texttt{LunarLander-v3} problem environment}
-  \label{lst:a3c_llv3}
-\end{listing}
-
-\begin{figure}[htbp]
-  \centering
-  \begin{tabular}{cc}
-  \includegraphics[scale=0.08]{./figures/chap07/lunarlander_v3_a3c.png} & 
-  \includegraphics[scale=0.08]{./figures/chap07/lunarlander_v3_a3c_best.png} \\
-  {\scriptsize (a) Average of last 100 episodes} & {\scriptsize (b) Best Episodic Score}
-\end{tabular}
-  \caption{Training performance of A3C algorithm for \texttt{LunarLander-v3} environment}
-  \label{fig:a3c_llv3}
-\end{figure}
+The purpose of A3C is to use several processor cores. How much time it
+saves depends on the number of free cores and on how long one step of the
+environment takes. On a computer with only a few cores, four workers have to
+share them, and A3C can even be slower than A2C. We saw this on a free
+Colab machine: training on Lunar Lander for 500\,000 steps took 156 seconds with A2C and
+392 seconds with A3C, 31 of which were needed to start the workers (one run
+of each). If the environment is fast and a GPU is available,
+A2C with many environments is usually the better choice.
 
 \section{Summary}
-This chapter explores actor-critic methods, a cornerstone of reinforcement learning that integrates
-policy-based and value-based approaches. It begins with the foundational actor-critic framework,
-where the actor learns a policy to select actions and the critic evaluates them by estimating state
-values, balancing exploration and exploitation. The naive actor-critic approach is introduced,
-highlighting its simplicity but also its limitations, such as high variance in policy updates due to
-unscaled rewards. The chapter then delves into advanced variants: A2C (Advantage Actor-Critic) and
-A3C (Asynchronous Advantage Actor-Critic). A2C improves stability by using the advantage function to
-guide policy updates and synchronizes experience collection across multiple environments for
-consistent gradient updates. In contrast, A3C leverages asynchronous parallel workers to update a
-shared network, enhancing training speed but introducing potential instability from stale gradients.
-Through mathematical formulations and practical comparisons, the chapter illustrates how these
-methods address variance and efficiency challenges, making them suitable for complex tasks like game
-playing and robotics.
+Actor-critic methods train a policy, the actor, with the help of a value
+function, the critic. The TD error of the critic is an estimate of the
+advantage, so a critic that learns only $V$ is sufficient. The one-step
+actor-critic uses this estimate after every step. It can learn very well,
+but in our experiments its return collapsed several times on CartPole, and
+two of five agents failed on Lunar Lander.
+
+A2C learns from batches collected in several environments, with
+$n$-step returns and an entropy bonus. The number of steps in the return
+controls the balance between the bias of the critic and the variance of the
+rewards. On Lunar Lander, no A2C agent failed, but on CartPole one of five
+collapsed near the end. A3C does the same work with asynchronous processes, which share
+one set of weights and accept that their gradients are slightly out of
+date. In our experiments, it ended at about the same
+level as A2C. Neither solved Lunar Lander reliably within 500\,000 steps.
+
+All three algorithms are on-policy, and throw their experience away after
+one update. The next chapter returns to off-policy learning with a replay
+buffer, and combines it with the idea of rewarding entropy, in the soft
+actor-critic algorithm.
+

@@ -1,337 +1,136 @@
-'''
-Asynchronous Advantage Actor-Critic (A3C) implementation using TensorFlow and Gymnasium.
+"""
+Asynchronous advantage actor-critic (A3C). Each worker is a process
+with its own environment and its own copy of the networks. The workers
+change the shared weights whenever they have a gradient, without
+waiting for each other.
+"""
+import multiprocessing as mp
+import queue
+import time
 
-* It uses A2CAgent class from a2c.py to implement the A3C algorithm.
-* In this version, discounted returns are computed for each episode. Next_states and dones are not collected.  
-* It uses multipprocessing to run multiple workers in parallel, each worker interacts with the environment and updates a global network.
-* Gradients are collected from each worker and averaged before updating the global network.
-* It runs on multi-core CPU and does not use GPU for training.
-* Trying to make this code general enough to work with any environment. 
-'''
 import gymnasium as gym
 import numpy as np
-import multiprocessing
-import time
-import wandb
-import os
-import gc
-import queue
-from a2c import A2CAgent
-from collections import deque
-os.environ['CUDA_VISIBLE_DEVICES'] = '-1'  # Disable GPU for this script
-
-import tensorflow as tf
-import tensorflow_probability as tfp
-
-# Hyperparameters
-DEBUG = False  # Set to True for debugging output
 
 
-# Worker function for each process
-def worker(worker_id, global_weights_queue, 
-           gradients_queue,
-           save_request_queue,
-           env_id, 
-           create_actor_func=None,
-           create_critic_func=None,
-           max_episodes=1500,
-           max_score = 500, 
-           min_score = -500, 
-           max_steps = None, 
-           wandb_log=False):
+class SharedWeights:
+  """The global weights and the state of the Adam optimiser, as
+  vectors in memory that all the processes can read and write.
+  `rates` has the learning rate of each array in `weights`; they fall
+  linearly to 0 during n_steps environment steps."""
+  def __init__(self, context, weights, rates, n_steps, b1=0.9,
+               b2=0.999, eps=1e-7):
+    self.shapes = [w.shape for w in weights]
+    size = sum(w.size for w in weights)
+    self.buffers = [context.RawArray("f", size) for _ in range(3)]
+    self.lock = context.Lock()
+    self.updates = context.RawValue("q", 0)    # number of updates
+    self.steps = context.RawValue("q", 0)      # environment steps
+    self.n_steps = n_steps
+    self.b1, self.b2, self.eps = b1, b2, eps
+    self.rates = np.concatenate([np.full(w.size, rate, np.float32)
+                                 for w, rate in zip(weights, rates)])
+    self.vector(0)[:] = np.concatenate([w.ravel() for w in weights])
 
-    # Set random seed for reproducibility in each process
-    tf.random.set_seed(worker_id + 1)
-    np.random.seed(worker_id + 1)
+  def vector(self, i):    # 0: weights; 1, 2: gradient averages
+    return np.frombuffer(self.buffers[i], dtype=np.float32)
 
-    # create environment
-    env = gym.make(env_id)
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
+  def read(self):
+    """A copy of the weights, and the number of updates so far."""
+    with self.lock:
+      flat, updates = self.vector(0).copy(), self.updates.value
+    ends = np.cumsum([int(np.prod(shape)) for shape in self.shapes])
+    return [part.reshape(shape) for part, shape in
+            zip(np.split(flat, ends[:-1]), self.shapes)], updates
 
-    # Create local network and environment
-    if create_actor_func is not None:
-        actor = create_actor_func(obs_shape, action_size)
-    else:
-        actor = None
-
-    if create_critic_func is not None:
-        critic = create_critic_func(obs_shape)
-    else:
-        critic = None
-    local_network = A2CAgent(obs_shape, action_size,
-                             a_model=actor, c_model=critic)
-
-    if wandb_log and worker_id == 0:
-        run = wandb.init(
-            project=env.spec.id,  # Replace with your WandB project name
-            entity='swagatk',  # Replace with your WandB entity
-            config={
-                'lr_a': local_network.lr_a,
-                'lr_c': local_network.lr_c,
-                'gamma': local_network.gamma,
-                'group': 'expt_11',
-                'agent': 'A3C'
-            }
-        )
-
-    # collect experience and compute gradients
-    # for the local network
-    episode = 0
-    ep_scores = [] 
-    best_score = -np.inf
-    for episode in range(max_episodes):
-        weights_updated = False
-        for _ in range(3):  # Retry up to 3 times
-            try:
-                global_weights = global_weights_queue.get_nowait()
-                local_network.set_weights(*global_weights)
-                weights_updated = True
-                if DEBUG:
-                    print(f"Worker {worker_id}: Retrieved global weights from queue")
-                break
-            except queue.Empty:
-                if DEBUG:
-                    print(f"Worker {worker_id}: Global weights queue empty, retrying...")
-                time.sleep(0.1)  # Brief pause before retry
-        if not weights_updated:
-            if DEBUG:
-                print(f"Worker {worker_id}: Using current weights after failed attempts")
-            # Continue with current weights if queue is empty
-            continue
-
-        state = env.reset()[0]
-        episode_reward = 0
-        done = False
-        step = 0
-        states = deque(maxlen=max_steps if max_steps is not None else 1000) 
-        actions = deque(maxlen=max_steps if max_steps is not None else 1000) 
-        rewards = deque(maxlen=max_steps if max_steps is not None else 1000)
-
-        # Collect trajectory
-        while not done: 
-            action = int(local_network.policy(state))
-            next_state, reward, done, truncated, _ = env.step(action)
-            done = done or truncated
-
-            states.append(state) # type: ignore
-            actions.append(action)
-            rewards.append(reward)
-
-            state = next_state
-            episode_reward += reward
-
-            step += 1
-
-            if max_score is not None and episode_reward >= max_score:
-                done = True
-            if min_score is not None and episode_reward <= min_score:
-                done = True
-            if max_steps is not None and step >= max_steps:
-                done = True
-
-        # end of episode
-        ep_scores.append(episode_reward)
-
-        # update the local network 
-        a_loss, c_loss, actor_grads, critic_grads = local_network.compute_gradients(
-            states, actions, rewards 
-        )
-
-        # Update global network
-        try:
-            gradients_queue.put_nowait((actor_grads, critic_grads))
-        except queue.Full: 
-            if DEBUG:
-                print(f"Worker {worker_id}: Gradients queue is full, skipping update.")
-            continue
+  def apply(self, grads, n_steps):
+    """One Adam step with a gradient that was computed from n_steps
+    steps. Returns the numbers of steps and updates before it."""
+    g = np.concatenate([np.asarray(x).ravel() for x in grads])
+    with self.lock:
+      w, m, v = [self.vector(i) for i in range(3)]
+      steps, updates = self.steps.value, self.updates.value
+      self.steps.value += n_steps
+      self.updates.value += 1
+      m += (1 - self.b1) * (g - m)
+      v += (1 - self.b2) * (g**2 - v)
+      k = updates + 1
+      scale = max(0.0, 1 - steps / self.n_steps)
+      scale *= np.sqrt(1 - self.b2**k) / (1 - self.b1**k)
+      step = self.rates * m / (np.sqrt(v) + self.eps)
+      w -= np.float32(scale) * step
+    return steps, updates
 
 
-        if episode_reward > best_score:
-            best_score = episode_reward
-        if wandb_log and worker_id == 0:
-            wandb.log({
-                'episode': episode,
-                'ep_score': episode_reward, 
-                'avg100score': np.mean(ep_scores[-100:]),
-                'mean_score': np.mean(ep_scores),
-                'best_score': best_score,
-                'actor_loss': a_loss,
-                'critic_loss': c_loss,
-            })
-
-        try:
-            save_request_queue.put_nowait((worker_id, episode, episode_reward))
-        except queue.Full:
-            if DEBUG:
-                print(f"Worker {worker_id}: Save request queue is full, skipping save request.")
-            continue
-
-        # free memory  
-        tf.keras.backend.clear_session()  # Clear TensorFlow session
-        states.clear()
-        actions.clear()
-        rewards.clear()
-        gc.collect()  # Collect garbage to free memory
-    # end of for-loop
-    env.close()
-    if wandb_log and worker_id == 0:
-        run.finish()
-
-def run_workers(env_name, max_num_workers=5, max_episodes=1500, 
-         wandb_log=True, max_score=500, min_score=-200,
-         max_steps=1000,
-         create_actor_func=None,
-         create_critic_func=None):
-    # Set random seed for reproducibility
-    tf.random.set_seed(42)
-    np.random.seed(42)
-
-    N_WORKERS = min(multiprocessing.cpu_count(), max_num_workers)
-    print('N_WORKERS:', N_WORKERS)
+def worker(index, shared, results, start, env_name, agent_args,
+           horizon, seed):
+  import tensorflow as tf
+  tf.config.threading.set_intra_op_parallelism_threads(1)
+  tf.config.threading.set_inter_op_parallelism_threads(1)
+  from a2c import A2CAgent, Runner
+  agent = A2CAgent(**agent_args, seed=1000 * seed + index)
+  runner = Runner([gym.make(env_name)], seed=1000 * seed + index)
+  batch, _ = runner.collect(agent, horizon)  # compiles the functions
+  agent.gradients_from(batch)
+  runner = Runner(runner.envs, seed=1000 * seed + index)
+  episodes, delays = [], []
+  start.wait()                     # begin together with the others
+  while shared.steps.value < shared.n_steps:
+    weights, read_at = shared.read()       # 1. copy the weights
+    for variable, value in zip(agent.weights, weights):
+      variable.assign(value)
+    batch, finished = runner.collect(agent, horizon)          # 2.
+    grads = agent.gradients_from(batch)                       # 3.
+    step, updates = shared.apply(grads, horizon)              # 4.
+    delays.append(updates - read_at)   # updates made by the others
+    episodes += [(step + t, score) for t, score in finished]
+  results.put((episodes, delays))
 
 
-    # Initialize environment to get state and action sizes
-    env = gym.make(env_name)
-
-    # check if the environment has a discrete action space
-    if not isinstance(env.action_space, gym.spaces.Discrete):
-        raise ValueError("A3C Agent currently supports discrete action spaces only")
-
-    obs_shape = env.observation_space.shape
-    action_size = env.action_space.n
-    env_id = env.spec.id
-    env.close()
-
-    if create_actor_func is not None: 
-        a_model = create_actor_func(obs_shape, action_size)
-    else:
-        a_model = None
-    if create_critic_func is not None:
-        c_model = create_critic_func(obs_shape)
-    else:
-        c_model = None
-
-    # Initialize global network
-    global_network = A2CAgent(obs_shape, action_size,
-                              a_model=a_model, c_model=c_model)
-
-    # Create a queue to share weights between processes
-    manager = multiprocessing.Manager()
-    global_weights_queue = manager.Queue(maxsize=2*N_WORKERS)
-    gradients_queue = manager.Queue(maxsize=2*N_WORKERS)
-    save_request_queue = manager.Queue(maxsize=N_WORKERS)
-    save_lock = manager.Lock()
-
-    # initial weights for the global network
-    for _ in range(2*N_WORKERS):
-        # Initialize the global weights queue with the global network's weights
-        global_weights_queue.put(global_network.get_weights())
+def check_workers(processes):
+  if any(p.exitcode for p in processes):     # None: still running
+    raise RuntimeError("a worker process has crashed")
 
 
-    # Create and start worker processes
-    processes = []
-    for i in range(N_WORKERS):
-        p = multiprocessing.Process(
-            target=worker,
-            args=(i, global_weights_queue, gradients_queue, 
-                  save_request_queue, env_id, 
-                  create_actor_func, create_critic_func,  
-                  max_episodes,
-                  max_score, min_score, max_steps, wandb_log)
-        )
-        p.start()
-        processes.append(p)
-        print(f'Started worker {p.name}')
-
+def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
+              seed=0):
+  """Train with n_workers processes. Returns the trained agent, the
+  step at which each episode ended, its return, and statistics."""
+  from a2c import A2CAgent
+  agent = A2CAgent(**agent_args, seed=seed)
+  n_actor = len(agent.actor.trainable_variables)
+  rates = [agent.lr if i < n_actor else agent.lr_critic
+           for i in range(len(agent.weights))]
+  context = mp.get_context("spawn")
+  shared = SharedWeights(context, [w.numpy() for w in agent.weights],
+                         rates, n_steps)
+  results, start = context.Queue(), context.Barrier(n_workers + 1)
+  processes = [context.Process(
+      target=worker, daemon=True,
+      args=(i, shared, results, start, env_name, agent_args, horizon,
+            seed)) for i in range(n_workers)]
+  for p in processes:
+    p.start()
+  while start.n_waiting < n_workers:         # they are getting ready
+    check_workers(processes)
+    time.sleep(0.1)
+  start.wait()
+  began = time.perf_counter()
+  output = []
+  while len(output) < n_workers:
     try:
-        last_refill_time = time.time()
-        best_reward = -np.inf
-        while(any(p.is_alive() for p in processes)):
-            gradients = []
-            for _ in range(N_WORKERS):
-                if not gradients_queue.empty():
-                    gradients.append(gradients_queue.get())
-
-            if gradients: # process gradients if available 
-                # Filter out None gradients
-                valid_gradients = [
-                    (actor_grads, critic_grads)
-                    for actor_grads, critic_grads in gradients
-                    if actor_grads is not None and critic_grads is not None
-                ]
-
-                if valid_gradients:  # Only proceed if there are valid gradients
-                    actor_grads_avg = []
-                    critic_grads_avg = []
-                    for actor_grads, critic_grads in valid_gradients:
-                        if not actor_grads_avg:
-                            actor_grads_avg = [tf.convert_to_tensor(g) for g in actor_grads]
-                            critic_grads_avg = [tf.convert_to_tensor(g) for g in critic_grads]
-                        else:
-                            for i, g in enumerate(actor_grads):
-                                actor_grads_avg[i] = tf.add(actor_grads_avg[i], tf.convert_to_tensor(g))
-                            for i, g in enumerate(critic_grads):
-                                critic_grads_avg[i] = tf.add(critic_grads_avg[i], tf.convert_to_tensor(g))
-
-                    n = len(valid_gradients)
-                    actor_grads_avg = [tf.math.truediv(g, n) for g in actor_grads_avg]
-                    critic_grads_avg = [tf.math.truediv(g, n) for g in critic_grads_avg]
-
-                    global_network.apply_gradients(actor_grads_avg, critic_grads_avg)
-            
-                # Synchronize global weights with all workers
-                updated_weights = global_network.get_weights()
-                for _ in range(N_WORKERS):
-                    try:
-                        # Synchronize global weights with all workers
-                        global_weights_queue.put_nowait(updated_weights)
-                    except queue.Full:
-                        if DEBUG:
-                            print("Global weights queue is full, skipping synchronization.")
-                        while not global_weights_queue.empty():
-                            try: 
-                                global_weights_queue.get_nowait()
-                            except queue.Empty:
-                                break
-                        global_weights_queue.put_nowait(updated_weights)
-
-            # periodically refill the global weights queue
-            if time.time() - last_refill_time > 5:
-                try:
-                    global_weights_queue.put_nowait(global_network.get_weights())
-                    last_refill_time = time.time()
-                except queue.Full:
-                    if DEBUG:
-                        print("Global weights queue is full, skipping refill.")
-
-            # saving weights
-            while not save_request_queue.empty():
-                try:
-                    worker_id, episode, episode_reward = save_request_queue.get_nowait()
-                    print(f"Worker: {worker_id}, episode: {episode}, reward: {episode_reward:.2f}")
-                    if episode_reward > best_reward:
-                        best_reward = episode_reward
-                        with save_lock:
-                            try:
-                                global_network.save_weights(
-                                    actor_wt_file='a3c_actor.weights.h5',
-                                    critic_wt_file='a3c_critic.weights.h5',
-                                )
-                                print(f"Best Score: {best_reward}. Saved weights!")
-                            except Exception as e:
-                                print(f"Error saving weights: {e}")
-                except queue.Empty:
-                    break
-    except Exception as e:
-        print(f"An error occurred: {e}")
-    finally:
-        print("Shutting down workers...")
-        #Wait for all processes to complete
-        for p in processes:
-            p.join()
-            print(f'Worker {p.name} has finished.')
-
-
-
-    
+      output.append(results.get(timeout=5))
+    except queue.Empty:                      # still training
+      check_workers(processes)
+  seconds = time.perf_counter() - began
+  for p in processes:
+    p.join()
+  for variable, value in zip(agent.weights, shared.read()[0]):
+    variable.assign(value)
+  episodes = sorted(e for episodes, _ in output for e in episodes)
+  delays = np.concatenate([d for _, d in output])
+  info = dict(seconds=seconds, updates=shared.updates.value,
+              steps=shared.steps.value,
+              mean_delay=float(delays.mean()),
+              max_delay=int(delays.max()))
+  end_steps, scores = [[e[i] for e in episodes] for i in range(2)]
+  return agent, end_steps, scores, info
