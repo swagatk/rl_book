@@ -73,7 +73,8 @@ class SACAgent:
     return self.act(np.float32(state[None]), self.noise(1))[0].numpy()
 
   def noise(self, n):
-    return self.rng.normal(size=(n, self.n_actions)).astype(np.float32)
+    return self.rng.normal(size=(n, self.n_actions)).astype(
+        np.float32)
 
   def observe(self, *transition):
     self.memory.add(transition)
@@ -89,7 +90,8 @@ class SACAgent:
 
   def next_value(self, s_next, eps):
     a_next, log_pi = self.actor(s_next, eps)
-    return self.soft_value(self.critic_targets, s_next, a_next, log_pi)
+    return self.soft_value(self.critic_targets, s_next, a_next,
+                           log_pi)
 
   @tf.function(jit_compile=True)
   def update(self, s, a, r, s_next, terminated, eps, eps_next):

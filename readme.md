@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 7 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 8 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,12 +8,11 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 --appendices 1 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 --appendices 1 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
-- Tensorflow Probability (Chapter 8 only)
-- Gymnasium
+- Gymnasium (and Gymnasium-Robotics for the robot arm in Chapter 8)
 
 ## Chapter 02: Markov Decision Process (revised)
 Needs only NumPy and Gymnasium 1.3 or later (`pip install "gymnasium>=1.3" numpy pytest`); no GPU. Run the scripts from the `chap02` folder:
@@ -92,17 +91,16 @@ Needs the same packages as Chapter 6; no GPU. Run the scripts from the `chap07` 
 * Colab notebook: `chap07_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap07` (add `-m "not slow"` to skip the slow tests)
 
-## Chapter 08: Soft Actor-Critic Model
-* Dependencies:
-    - `pip install gymnasium-robotics`
+## Chapter 08: Soft Actor-Critic Model (revised)
+Needs the same packages as Chapter 6 and, for the robot arm, `pip install gymnasium-robotics` (which includes MuJoCo); no GPU. Run the scripts from the `chap08` folder:
 
-* SAC Algorithm
-    - `./chap08/sac.py`: Uses two target critic networks
-    - `./chap08/sac2.py`: Uses an additional value network and a target value network
-* Problems solved:
-    - `./chap08/pendu_sac.py`: Pendulum-v1
-    - `./chap08/ll_sac.py` : LunarLanderContinuous-v3
-    - `./chap08/fr_sac.py`: FetchReachDense-v3
-* Images:
-    - `./chap08/images/`: contains performance plots
-
+* SAC with two target critics and a learned temperature: `sac.py`
+* SAC with a value network: `sac_value.py`
+* Listings shown in the book: `pendu_sac.py` (Pendulum) and `fetch_sac.py` (FetchReachDense)
+* Lunar Lander with continuous actions: `python ll_sac.py` (about half an hour)
+* Settings of the experiments: `settings.py`
+* Results: `python run_experiments.py && python make_table.py && python make_figures.py`
+* Robot arm: simple policies `python fetch_baselines.py`, agents without the goal `python fetch_goal_hidden.py`, pictures `MUJOCO_GL=egl python render_fetch.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap08_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap08` (add `-m "not slow"` to skip the slow tests)

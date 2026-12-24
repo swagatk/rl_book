@@ -1,0 +1,7 @@
+State: 16 numbers; action: Box(-1.0, 1.0, (4,), float32)
+episodes   0- 79: mean return -10.17
+episodes  80-159: mean return  -3.74
+episodes 160-239: mean return  -2.22
+episodes 240-319: mean return  -1.58
+episodes 320-399: mean return  -1.16
+Greedy policy: mean return -0.80, success rate 1.00

@@ -1,23 +1,7 @@
-# Performance of SAC Algorithm
-| Problem | Comments | 
-| ----------- | ------------------------ | 
-| Pendulum-v1 |                           
-|![Pendulum](./images/pendulum_v1_sac.png)  | The problem is solved in about 100 episodes. |
-| LunarLanderContinuous-v3 |
-| ![Lunar](./images/lunarlander-v3-cont-sac.png) | The problem is solved in about 300 episodes. |
-| FetchReachDense-v3 |
-| ![Reach](./images/fetchreachdense_v3_sac.png) | Ideally, the average reward of last 100 episodes should reach closer to 0 for success. The best episodic reward achieved is about -6. |
+# Soft actor-critic (SAC)
 
-## SAC versus SAC2
-
-* SAC2 uses a separate value network and a target value network in addition to using two critic networks.  
-* SAC uses two critic network and two target critic networks.
-
-| Environment / Plot | Comments |
-| ------------------ | -------- |
-| FetchReachDense-v3 | 
-| ![Reach](./images/frd_sac_comp.png) | Both SAC2 & SAC have similar performance |
-| Pendulum-v1 | 
-| ![Pendulum](./images/pendulum_v1_sac_comp.png) | SAC2 performs slightly better than SAC |
-| LunarLanderContinuous-v3 |
-| ![lunar](./images/lunarlandercont_v3_sac_comp.png) | SAC2 performs better than SAC |
+SAC on Pendulum-v1, LunarLander-v3 with continuous actions, and FetchReachDense-v4. The results, over five
+training seeds, are in `results/sac_results.json`; see Chapter 8 of the book for the table and the learning
+curves, and the main `readme.md` for how to run the scripts. The plots in `images/` are from the first edition,
+whose code had errors (the value network learned the wrong target, and the robot agent was not told where the
+goal was), and are kept only for reference.
