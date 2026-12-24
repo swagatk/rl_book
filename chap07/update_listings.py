@@ -26,8 +26,8 @@ EXCERPTS = {
     "lst:a2c_train": ("a2c.py", "def train_a2c", None),
     "lst:a2c_ll": ("ll_a2c.py", None, None),
     "lst:a3c_shared": ("a3c.py", "class SharedWeights", "\n\ndef worker"),
-    "lst:a3c_worker": ("a3c.py", "def worker", "\n\ndef train_"),
-    "lst:a3c_train": ("a3c.py", "def train_a3c", None),
+    "lst:a3c_worker": ("a3c.py", "def worker", "\n\ndef check_"),
+    "lst:a3c_train": ("a3c.py", "def check_workers", None),
     "lst:a3c_ll": ("ll_a3c.py", None, None),
 }
 

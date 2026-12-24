@@ -1,4 +1,5 @@
 """Tests for the Chapter 7 code: python -m pytest chap07"""
+import json
 import multiprocessing as mp
 import os
 import sys
@@ -94,6 +95,18 @@ def test_actor_critic_learns_a_bandit():
   assert float(agent.critic(np.ones((1, 1)))[0, 0]) > 0.7
 
 
+@pytest.mark.parametrize("terminate", [True, False])
+def test_truncation_is_not_treated_as_termination(terminate):
+  """Regression: the time limit must not be used as a terminal state."""
+  seen = []
+  class Recorder:
+    choose_action = staticmethod(lambda state: 0)
+    def update(self, s, a, r, s_next, terminated):
+      seen.append((float(s[0]), float(s_next[0]), float(terminated)))
+  train_actor_critic(Counter(3, terminate), Recorder(), 4)
+  assert seen == [(0, 1, 0), (1, 2, 0), (2, 3, float(terminate)), (0, 1, 0)]
+
+
 # ---- A2C
 def test_n_step_returns_match_the_definition():
   rng, n, m, g = np.random.default_rng(0), 7, 3, 0.9
@@ -145,6 +158,35 @@ def test_a2c_gradient_known_answer():
   # critic: mean of adv^2, not of normalised advantages
   assert np.allclose(grads[2], -2 * (s.T @ adv)[:, None] / 6, atol=1e-5)
   assert np.allclose(grads[3], -2 * adv.mean(), atol=1e-5)
+
+
+def test_gradients_from_a_batch_of_two_environments():
+  """The batch is put together correctly: V(s') and not V(s) in the
+  target, the discount, and each action with its own state."""
+  seed_everything(0)
+  agent = A2CAgent(3, 4, hidden=(), gamma=0.9, max_grad_norm=1e9)
+  rng = np.random.default_rng(0)
+  s, s2 = rng.normal(size=(2, 3, 2, 3)).astype(np.float32)
+  a = np.array([[0, 1], [2, 3], [1, 0]])
+  r = rng.normal(size=(3, 2)).astype(np.float32)
+  term, ended = np.zeros((2, 3, 2), np.float32)
+  ended[1, 0] = 1                      # environment 0 is truncated
+  term[0, 1] = ended[0, 1] = 1         # environment 1 terminates
+  w, b = agent.critic.get_weights()
+  v2 = lambda t, i: (s2[t, i] @ w + b)[0]
+  R = np.zeros((3, 2), np.float32)
+  R[1, 0] = r[1, 0] + 0.9 * v2(1, 0)
+  R[0, 0] = r[0, 0] + 0.9 * R[1, 0]
+  R[0, 1] = r[0, 1]
+  R[2] = [r[2, i] + 0.9 * v2(2, i) for i in range(2)]
+  R[1, 1] = r[1, 1] + 0.9 * R[2, 1]
+  order = [(t, i) for t in range(3) for i in range(2)]
+  expected = agent.compute_gradients(np.array([s[k] for k in order]),
+                                     np.array([a[k] for k in order]),
+                                     np.array([R[k] for k in order]))
+  grads = agent.gradients_from([s, a, r, s2, term, ended])
+  for x, y in zip(arrays(grads), arrays(expected)):
+    assert np.allclose(x, y, atol=1e-5)
 
 
 def test_gradient_norm_is_limited():
@@ -240,17 +282,37 @@ def test_a3c_with_two_workers():
 
 
 @pytest.mark.slow
-def test_a_crashed_worker_is_reported():
-  with pytest.raises(Exception):         # wrong size of the state
+def test_a_crash_at_the_start_is_reported():
+  with pytest.raises(RuntimeError, match="crashed"):   # wrong state size
     train_a3c("CartPole-v1", dict(n_inputs=5, n_actions=2), 1000,
-              n_workers=1, start_timeout=30)
+              n_workers=1)
 
 
-def test_runs_with_another_number_of_steps_are_refused(tmp_path):
+def test_a_crash_during_training_is_reported(monkeypatch):
+  """The workers are replaced by a process that starts and then dies."""
+  import a3c
+  monkeypatch.setattr(a3c, "worker", crash_after_the_start)
+  with pytest.raises(RuntimeError, match="crashed"):
+    train_a3c("CartPole-v1", dict(n_inputs=4, n_actions=2), 1000,
+              n_workers=1)
+
+
+def crash_after_the_start(index, shared, results, start, *args):
+  start.wait()
+  sys.exit(1)
+
+
+def test_runs_with_other_steps_or_settings_are_refused(tmp_path):
   import run_experiments
   path = tmp_path / "run.json"
-  assert not run_experiments.is_done(path, 100)
-  path.write_text('{"steps": 100}')
-  assert run_experiments.is_done(path, 100)
+  settings = run_experiments.all_settings("lunarlander", "A2C")
+  assert settings == dict(hidden=[128, 128], lr=1e-3, lr_critic=5e-3,
+                          gamma=0.995, entropy_coeff=0.01,
+                          max_grad_norm=10.0, horizon=32, n_envs=4)
+  assert not run_experiments.is_done(path, 100, settings)
+  path.write_text(json.dumps(dict(steps=100, settings=settings)))
+  assert run_experiments.is_done(path, 100, settings)
   with pytest.raises(SystemExit):
-    run_experiments.is_done(path, 200)
+    run_experiments.is_done(path, 200, settings)
+  with pytest.raises(SystemExit):
+    run_experiments.is_done(path, 100, dict(settings, lr=1.0))

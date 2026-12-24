@@ -78,7 +78,9 @@ $\delta_t$ in place of the advantage:
 Equation~\eqref{eq:nac_critic_update} is the TD(0) update of
 Chapter~\ref{chap:tdl} for a function with parameters. It is a gradient
 descent step on $\frac{1}{2}\delta_t^2$ in which the target $r_{t+1} +
-\gamma V_\phi(s_{t+1})$ is treated as a constant, as in DQN. In
+\gamma V_\phi(s_{t+1})$ is treated as a constant, as in DQN. (Our code
+minimises $\delta_t^2$; the factor of 2 only rescales the learning rate, and Adam
+largely removes even this effect.) In
 \eqref{eq:nac_actor_update}, $\delta_t$ is a constant too: the actor is
 not allowed to change the critic. Algorithm~\ref{alg:nac} gives the
 complete procedure.
@@ -244,9 +246,12 @@ once, and then had to be learned again. That all five agents were good
 after exactly 100\,000 steps is partly luck.
 
 This algorithm is also sensitive to the learning rate. We chose
-$\alpha_\theta=10^{-4}$ after trying three values with one other seed.
-With $10^{-3}$, the value that worked for REINFORCE, the agent never recovered from
-such a collapse: its return stayed below 10 until the end.
+$\alpha_\theta=10^{-4}$ after trying three values with one other seed,
+because it was the only one whose return grew without collapsing for long.
+With $3\times 10^{-4}$, the return was about 9 for most of the
+training, although the final policy happened to score 500, more than the
+257 of the value that we chose. With $10^{-3}$, the value that worked for REINFORCE, the
+agent never recovered from a collapse: its return stayed below 10 until the end.
 
 \begin{figure}[htbp]
   \centering
@@ -492,7 +497,9 @@ the runner stores its true last state in \texttt{next\_states} before it
 resets the environment. Confusing this state with the first state of the
 next episode is a common mistake. We use a plain loop over the
 environments to make this visible; Gymnasium's vector environments offer
-the same, and can also run the copies in parallel processes.
+a similar service, and can also run the copies in parallel processes. By default, however,
+they insert an extra step at the start of each new episode, in which the
+action is ignored, and such steps must be left out of the batch.
 Listing~\ref{lst:a2c_train} shows the training loop. The learning rates
 fall linearly to zero during training, as in the experiments of Mnih et
 al.\ \cite{mnih2016asynchronous}, so that the policy settles at the end.
@@ -591,13 +598,18 @@ print(f"Greedy policy: mean return {result['mean_return']:.1f}")
 \end{listing}
 
 We used $\gamma=0.995$, because the reward for landing comes late in the
-episode. This value, the batch length $T=32$, the learning rates and the
-limit on the gradient were chosen in about 30 preliminary runs with other seeds.
-Longer batches helped most: in our first single runs, with $T=5$ and $T=16$,
-the average return stayed below zero until the end.
+episode. This value, the batch length $T$, the number of environments, the learning rates and the
+limit on the gradient were chosen in about 50 preliminary runs with other
+seeds, 30 of them on Lunar Lander and the rest on CartPole. Two choices seemed to matter
+most on Lunar Lander. In our first runs, with $T=5$ or $T=16$, the average return stayed below
+zero until the end, and longer batches did better. With $T=32$, limiting the norm of
+the gradient to 10 raised the final result from $-76$ to 122 with one seed, and
+from $-62$ to 195 with another. As most settings were tried with a
+single seed, this is a rough guide only.
 
 Figure~\ref{fig:ac_ll} shows the learning curves for five seeds, with the
-one-step algorithm for comparison. A2C learns steadily in every run, and its
+one-step algorithm for comparison. A2C improves in every run without a
+collapse, although some runs lose part of their gains later. Its
 mean return of 110 is far better than the $-56$ of REINFORCE with a
 baseline, which had the same number of steps in Chapter~\ref{chap:pgm} (with $\gamma=0.99$ and
 three seeds). Only one agent, with a mean of 215, reaches the 200 that count as
@@ -613,8 +625,12 @@ its learning rates do not fall during training. A2C also needed much less
 computing time, because it makes 3907 updates with batches of 128
 transitions, instead of 500\,000 updates with one.
 
-On CartPole, with 100\,000 steps, A2C reaches at least 499 with four seeds, but only 173
-with the fifth. It makes only 782 updates in this time.
+On CartPole, A2C is less convincing. Four seeds reach at least 499, but the fifth
+only 173. This agent had learned well, with an average return of about 460 after
+80\,000 steps, but then it collapsed to between 140 and 190 and did not recover. REINFORCE with a
+baseline reached 500 with all five seeds and the same number of steps
+(Table~\ref{tab:pg_results}). The simpler method can be the better one on an
+easy problem.
 
 \begin{figure}[htbp]
   \centering
@@ -788,8 +804,13 @@ def worker(index, shared, results, start, env_name, agent_args,
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
+def check_workers(processes):
+  if any(p.exitcode for p in processes):     # None: still running
+    raise RuntimeError("a worker process has crashed")
+
+
 def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
-              seed=0, start_timeout=600):
+              seed=0):
   """Train with n_workers processes. Returns the trained agent, the
   step at which each episode ended, its return, and statistics."""
   from a2c import A2CAgent
@@ -807,15 +828,17 @@ def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
             seed)) for i in range(n_workers)]
   for p in processes:
     p.start()
-  start.wait(timeout=start_timeout)
+  while start.n_waiting < n_workers:         # they are getting ready
+    check_workers(processes)
+    time.sleep(0.1)
+  start.wait()
   began = time.perf_counter()
   output = []
   while len(output) < n_workers:
     try:
       output.append(results.get(timeout=5))
-    except queue.Empty:                  # still training, or crashed?
-      if any(p.exitcode for p in processes):
-        raise RuntimeError("a worker process has crashed")
+    except queue.Empty:                      # still training
+      check_workers(processes)
   seconds = time.perf_counter() - began
   for p in processes:
     p.join()
@@ -874,15 +897,17 @@ This number is no surprise: since every worker reads the weights right after
 its own update, the average must be close to $N-1=3$. The delay of a single gradient
 varies more. The largest in our five runs on Lunar Lander was 31.
 
-Figure~\ref{fig:ac_ll} shows that A3C learns faster than A2C at first:
-after 100\,000 steps, the average return is about 73, compared with 4 for
-A2C. At the end, the two are close. The mean returns of 134 and 110 in
+Figure~\ref{fig:ac_ll} shows that A3C is slower than A2C for the first
+50\,000 steps. It then improves quickly and overtakes: after 100\,000 steps,
+the average return is about 73, compared with 4 for A2C, although the
+ranges over the seeds still overlap. At the end, the two are close. The mean returns of 134 and 110 in
 Table~\ref{tab:ac_results} differ by less than the range over the seeds, so
 we cannot say that one is better than the other. On CartPole, all five A3C agents
-reach 500. Since the stale gradients did no visible harm, the faster
-start probably comes from the larger number of updates, and A2C with
-smaller batches or higher learning rates might match it. We did not test
-this, and we did not tune A3C separately. No A3C agent
+reach 500.
+
+The two methods differ in two ways at once: A3C has stale gradients, and it makes
+four times as many updates. We did not separate these effects, and we did
+not tune A3C. We can only say that training worked in spite of the stale gradients. No A3C agent
 reached a mean return of 200. The single run in Listing~\ref{lst:a3c_ll}
 ended with 170, above the five runs of the table (103 to 162), which shows how much the
 outcome varies from one run to the next.
@@ -902,12 +927,13 @@ actor-critic uses this estimate after every step. It can learn very well,
 but in our experiments its return collapsed several times on CartPole, and
 two of five agents failed on Lunar Lander.
 
-A2C makes learning more reliable with batches from several environments,
+A2C learns from batches collected in several environments, with
 $n$-step returns and an entropy bonus. The number of steps in the return
 controls the balance between the bias of the critic and the variance of the
-rewards. A3C does the same work with asynchronous processes, which share
+rewards. On Lunar Lander, no A2C agent failed, but on CartPole one of five
+collapsed near the end. A3C does the same work with asynchronous processes, which share
 one set of weights and accept that their gradients are slightly out of
-date. In our experiments, A3C learned faster at first and ended at about the same
+date. In our experiments, it ended at about the same
 level as A2C. Neither solved Lunar Lander reliably within 500\,000 steps.
 
 All three algorithms are on-policy, and throw their experience away after

@@ -28,6 +28,23 @@ METHODS = ["One-step actor-critic", "A2C", "A3C"]
 EVAL_EPISODES, EVAL_SEED = 100, 10_000
 
 
+def all_settings(experiment, method):
+  """Every setting of a method, with the default values of the agent."""
+  import inspect
+  from a2c import A2CAgent
+  from actor_critic import ACAgent
+  from settings import A2C, ACTOR_CRITIC, HORIZON, N_ENVS
+  env_name = EXPERIMENTS[experiment][0]
+  one_step = method == "One-step actor-critic"
+  parameters = inspect.signature(ACAgent if one_step else A2CAgent).parameters
+  result = {k: p.default for k, p in parameters.items()
+            if p.default is not p.empty and k != "seed"}
+  result.update((ACTOR_CRITIC if one_step else A2C)[env_name])
+  if not one_step:
+    result.update(horizon=HORIZON, n_envs=N_ENVS)
+  return json.loads(json.dumps(result))        # as it will be read back
+
+
 def one_run(job):
   experiment, method, seed, steps, out = job
   import tensorflow as tf
@@ -45,14 +62,12 @@ def one_run(job):
                n_actions=int(env.action_space.n))
   if method == "One-step actor-critic":
     from actor_critic import ACAgent, train_actor_critic
-    settings = ACTOR_CRITIC[env_name]
-    agent = ACAgent(**sizes, **settings, seed=seed)
+    agent = ACAgent(**sizes, **ACTOR_CRITIC[env_name], seed=seed)
     end_steps, scores = train_actor_critic(env, agent, steps, seed=seed)
     info = dict(steps=steps, updates=steps)
   else:
     from a2c import A2CAgent, train_a2c
     from a3c import train_a3c
-    settings = dict(A2C[env_name], horizon=HORIZON, n_envs=N_ENVS)
     if method == "A2C":
       agent = A2CAgent(**sizes, **A2C[env_name], seed=seed)
       envs = [gym.make(env_name) for _ in range(N_ENVS)]
@@ -67,7 +82,7 @@ def one_run(job):
   result = evaluate(env, agent.greedy, EVAL_EPISODES, EVAL_SEED)
   result.update(experiment=experiment, method=method,
                 order=METHODS.index(method), seed=seed, steps=steps,
-                settings=settings, info=info, end_steps=end_steps,
+                settings=all_settings(experiment, method), info=info, end_steps=end_steps,
                 train_returns=[round(x, 3) for x in scores],
                 train_seconds=round(train_seconds, 1),
                 seconds=round(time.perf_counter() - start, 1),
@@ -79,14 +94,16 @@ def one_run(job):
         f"{result['mean_return']:.1f} ({result['seconds']:.0f} s)", flush=True)
 
 
-def is_done(path, steps):
+def is_done(path, steps, settings):
   """True if this run has been saved; stops if it was saved for another
-  number of steps, so that trial runs never end up in the results."""
+  number of steps or other settings, so that trial runs never end up in
+  the results."""
   if not path.exists():
     return False
-  saved = json.loads(path.read_text())["steps"]
-  if saved != steps:
-    raise SystemExit(f"{path} was made with {saved} steps, not {steps}. "
+  saved = json.loads(path.read_text())
+  if (saved["steps"], saved["settings"]) != (steps, settings):
+    raise SystemExit(f"{path} was made with {saved['steps']} steps and "
+                     f"{saved['settings']}, not {steps} steps and {settings}. "
                      "Delete it or choose another --runs folder.")
   return True
 
@@ -128,7 +145,7 @@ def main():
       for method in args.methods:
         name = "".join(c for c in method if c.isalnum())
         out = args.runs / f"{experiment}_{name}_{seed}.json"
-        if not is_done(out, steps):
+        if not is_done(out, steps, all_settings(experiment, method)):
           jobs.append((experiment, method, seed, steps, out))
   print(len(jobs), "runs to do", flush=True)
   run_jobs([j for j in jobs if j[1] != "A3C"], args.jobs)

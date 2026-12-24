@@ -86,8 +86,13 @@ def worker(index, shared, results, start, env_name, agent_args,
   results.put((episodes, delays))
 
 
+def check_workers(processes):
+  if any(p.exitcode for p in processes):     # None: still running
+    raise RuntimeError("a worker process has crashed")
+
+
 def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
-              seed=0, start_timeout=600):
+              seed=0):
   """Train with n_workers processes. Returns the trained agent, the
   step at which each episode ended, its return, and statistics."""
   from a2c import A2CAgent
@@ -105,15 +110,17 @@ def train_a3c(env_name, agent_args, n_steps, n_workers=4, horizon=32,
             seed)) for i in range(n_workers)]
   for p in processes:
     p.start()
-  start.wait(timeout=start_timeout)
+  while start.n_waiting < n_workers:         # they are getting ready
+    check_workers(processes)
+    time.sleep(0.1)
+  start.wait()
   began = time.perf_counter()
   output = []
   while len(output) < n_workers:
     try:
       output.append(results.get(timeout=5))
-    except queue.Empty:                  # still training, or crashed?
-      if any(p.exitcode for p in processes):
-        raise RuntimeError("a worker process has crashed")
+    except queue.Empty:                      # still training
+      check_workers(processes)
   seconds = time.perf_counter() - began
   for p in processes:
     p.join()
