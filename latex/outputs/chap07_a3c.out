@@ -1,0 +1,9 @@
+403 episodes, mean return   -75.7
+403 episodes, mean return   106.9
+403 episodes, mean return    74.8
+403 episodes, mean return   123.8
+403 episodes, mean return   136.3
+15628 updates
+updates by other workers while a gradient was computed:
+mean 3.0, largest 10
+Greedy policy: mean return 169.9

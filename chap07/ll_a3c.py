@@ -3,7 +3,7 @@ import numpy as np
 from ac_utils import evaluate, seed_everything
 from a3c import train_a3c
 
-if __name__ == "__main__":       # needed when new processes are started
+if __name__ == "__main__":     # needed when starting new processes
   seed_everything(0)
   agent, end_steps, scores, info = train_a3c(
       "LunarLander-v3", dict(n_inputs=8, n_actions=4, gamma=0.995),

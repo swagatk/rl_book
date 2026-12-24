@@ -53,9 +53,9 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
   - `chap05/mouse_wiggler.py` and `utils/mouse_wiggle.py` (pyautogui mouse movers);
   - `chap05/kill_script.bash`, which **kills every running Chrome process**;
   - `chap09/images/dreamerv1.py` (a script inside an image folder);
-  - `chap07/test_fetch.py`;
-  - `chap07/ll_a3c _v2.py`, whose name contains a space.
-- **Hard-coded paths:** `sys.path.append("/Share/rl_book/chap05|06")` in `chap07/ll_ac.py`, `ll_a2c.py`, `ll_a2c_v2.py`, `chap08/sac.py` and `sac2.py`.
+  - `chap07/test_fetch.py` (removed **(fixed)**);
+  - `chap07/ll_a3c _v2.py`, whose name contains a space (removed **(fixed)**).
+- **Hard-coded paths:** `sys.path.append("/Share/rl_book/chap05|06")` in `chap07/ll_ac.py`, `ll_a2c.py`, `ll_a2c_v2.py` (**fixed**), `chap08/sac.py` and `sac2.py`.
 - **No dependency pinning.** The `Dockerfile` copies a `requirements.txt` that does not exist. It also has a trailing space after a line-continuation `\`, runs `usermod -aG sudo app` for a user that was never created, and has a broken `CMD` quote. No versions of Gymnasium, TF, TFP or Keras are recorded anywhere, so none of the printed outputs can be traced to package versions.
 - **`readme.md` is out of date.** It stops at chapter 8 and still lists `LunarLander-v2` and `pip install gymnasium[accept-rom-license]`.
 - **Code with no matching text:**
@@ -107,7 +107,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 1. **[Results] Gymnasium time-limit truncation is ignored in chapters 2–7.** Listings and scripts unpack `next_state, reward, done, _, _ = env.step(a)` or `done, info, _`. Only `terminated` ends the episode, so `TimeLimit` truncation is never seen and episodes run past the environment's limit. Grep finds this pattern in 22 scripts across `chap02`–`chap07`. Printed results that exceed the environment's maximum, which suggests episodes ran past the time limit:
    - **ch. 5** `CartPole-v0` (limit 200 steps): "ep reward:726", "avg ep reward:479.54".
    - **ch. 6** REINFORCE on `CartPole-v0`: "score: 1184.00, avg100score: 1374.06".
-   - **ch. 7** naive AC on `CartPole-v1` (limit 500): "Best score:863.0".
+   - **ch. 7** naive AC on `CartPole-v1` (limit 500): "Best score:863.0". **(fixed: ch. 7 now counts truncation)**
    - **ch. 2** Taxi random policy: "Mean episodic steps: 2428.1" (limit 200). **(fixed: ch. 2 now counts truncation)**
    - **ch. 4** SARSA on Taxi: "avg reward −1849". **(fixed: ch. 4 now counts truncation)**
 
@@ -214,22 +214,23 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Minor] The LunarLander-PPO section has no prose. `\footnotetext` is used for the wandb URL. The summary references `eq:mcup2` for REINFORCE.
 - The chapter was rewritten, with a corrected and shorter derivation of the policy gradient, baselines, and the time-limit handling in GAE. TensorFlow Probability is no longer needed. REINFORCE has an optional learned baseline. Environments are `CartPole-v1`, `Pendulum-v1` and `LunarLander-v3`. Every method gets a fixed number of environment steps, and results come from several training seeds (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap06/results/pg_results.json`). Tests check the gradients, the DDPG target, GAE, the KL divergence and the training of `log_std` against known answers. Every listing is an excerpt of a script in `chap06/`.
 
-**Chapter 7**
-- [Breaks] 6 of 14 listings fail:
+**Chapter 7** (revised on 2026-12-24; all items below are fixed)
+- **(fixed)** [Breaks] 6 of 14 listings fail:
   - the `Actor` has tab/space mix and an unindented `if` body;
   - unterminated f-strings (342, 1173, 1250);
   - `/` starts a continuation line (576);
   - an `if … and` line break (714);
   - backslash plus space (1226).
-- [Breaks] A2C API mismatch: `A2CAgent.train` takes 5 arguments, but `a2c_train` calls it with 3. Listing `tde_dr` redefines `A2CAgent` with `def init`. `os` is not imported in A3C. `run_workers` passes 12 positional arguments to `worker`, which accepts 11, so it raises `TypeError`.
-- [Wrong] The default `Critic` ends in `Dense(1, activation='relu')`, so $V(s)\ge 0$. That is wrong for LunarLander-type negative returns. This is also in `chap07/actor_critic.py:78`, `a2c.py:112` and `a2c_v2.py:79`; the LunarLander scripts pass their own linear critic.
-- [Wrong] **A2C critic loss is the mean square of the *normalised* advantages.** It is ≈ 1 by construction and carries no value-learning signal (`compute_advantages` plus `critic_loss`; also `chap07/a2c_v2.py:164,187`).
-- [Wrong] TD targets are not wrapped in `stop_gradient`.
-- [Wrong] The A3C implementation averages gradients synchronously in the parent process, so it is closer to batched A2C with stale workers than to Mnih et al.'s A3C. A3C is cited to `sewak2019actor` (a book chapter) instead of Mnih et al. (2016). The summary says A2C "synchronizes experience collection across multiple environments", but the implementation uses one environment.
-- **(fixed: placeholder removed)** [Results] LunarLander naive-AC output was a placeholder: "provide console output".
-- [Results] A2C LunarLander: the text says the avg100 "reaches around 0 after about 1500 episodes", but the output up to e900 shows ≈ −130.
-- [Results] The CartPole-v1 output format ("Model Saved!") differs from the code's print, and the scores exceed 500 (§3.1).
-- [Results] "A3C clearly outperforms A2C" compares 20 workers against 1 per episode index, with one run each.
+- **(fixed)** [Breaks] A2C API mismatch: `A2CAgent.train` takes 5 arguments, but `a2c_train` calls it with 3. Listing `tde_dr` redefines `A2CAgent` with `def init`. `os` is not imported in A3C. `run_workers` passes 12 positional arguments to `worker`, which accepts 11, so it raises `TypeError`.
+- **(fixed)** [Wrong] The default `Critic` ends in `Dense(1, activation='relu')`, so $V(s)\ge 0$. That is wrong for LunarLander-type negative returns. This is also in `chap07/actor_critic.py:78`, `a2c.py:112` and `a2c_v2.py:79`; the LunarLander scripts pass their own linear critic.
+- **(fixed)** [Wrong] **A2C critic loss is the mean square of the *normalised* advantages.** It is ≈ 1 by construction and carries no value-learning signal (`compute_advantages` plus `critic_loss`; also `chap07/a2c_v2.py:164,187`).
+- **(fixed)** [Wrong] TD targets are not wrapped in `stop_gradient`.
+- **(fixed)** [Wrong] The A3C implementation averages gradients synchronously in the parent process, so it is closer to batched A2C with stale workers than to Mnih et al.'s A3C. A3C is cited to `sewak2019actor` (a book chapter) instead of Mnih et al. (2016). The summary says A2C "synchronizes experience collection across multiple environments", but the implementation uses one environment.
+- **(fixed)** [Results] LunarLander naive-AC output was a placeholder: "provide console output".
+- **(fixed)** [Results] A2C LunarLander: the text says the avg100 "reaches around 0 after about 1500 episodes", but the output up to e900 shows ≈ −130.
+- **(fixed)** [Results] The CartPole-v1 output format ("Model Saved!") differs from the code's print, and the scores exceed 500 (§3.1).
+- **(fixed)** [Results] "A3C clearly outperforms A2C" compares 20 workers against 1 per episode index, with one run each.
+- The chapter was rewritten. The one-step actor-critic, A2C and A3C share the same conventions: linear critic output, constant targets, separate handling of terminated and truncated episodes, and a fixed number of environment steps. A2C now uses several environments and n-step returns. A3C is asynchronous: worker processes update weights in shared memory (`chap07/a3c.py`) without waiting for each other. TensorFlow Probability is no longer needed. Results come from several training seeds (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap07/results/ac_results.json`). Tests check the gradients, the n-step returns, the shared Adam optimiser against Keras, and the handling of the last state of an episode. `a2c_v2.py`, `a3c_v2.py`, `cp_a2c.py`, `ll_ac.py`, `ll_a2c_v2.py`, `ll_a3c _v2.py` and `test_fetch.py` were removed.
 
 **Chapter 8**
 - [Wrong] **SAC2's value-network target is computed at the next state and regressed onto $V(s)$.** It should be $\mathbb{E}_{a\sim\pi(s)}[\min Q(s,a)-\alpha\log\pi(a\mid s)]$ at $s$. This is also in `chap08/sac2.py:264–272`, which produced the SAC2 figures and the "SAC2 performs better" claim.
@@ -280,6 +281,6 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 
 ### 3.3 Bibliography
 
-All cited keys exist in `ref.bib`. The chapter 1 history now cites Watkins & Dayan (1992), Silver et al. (2016) and Mnih et al. (2015), which were checked against OpenAlex **(fixed)**, and every figure file exists. The other entries were **not** verified the entries against external databases. The following look wrong for the claims they support (see the chapter notes): `sewak2019actor` (A3C) and `firth2005bradley` (Bradley–Terry). `cadene2026lerobot` (arXiv 2602.22818) is unchecked.
+All cited keys exist in `ref.bib`. The chapter 1 history now cites Watkins & Dayan (1992), Silver et al. (2016) and Mnih et al. (2015), which were checked against OpenAlex **(fixed)**, and every figure file exists. The other entries were **not** verified the entries against external databases. The following look wrong for the claims they support (see the chapter notes): `sewak2019actor` (A3C; replaced by Mnih et al. (2016) **(fixed)**) and `firth2005bradley` (Bradley–Terry). `cadene2026lerobot` (arXiv 2602.22818) is unchecked.
 
 ---

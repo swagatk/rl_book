@@ -49,7 +49,9 @@ actor-critic, A2C and A3C on CartPole and Lunar Lander.
 **Runtime:** CPU is enough (*Runtime → Change runtime type → CPU*). The networks are small, and
 a GPU would not make them faster. Then use *Runtime → Run all*.
 
-**Time:** @@TIME@@
+**Time:** roughly 40 to 60 minutes in total with the settings below. This is an estimate from
+runs on another computer, not a measurement on Colab. The tests and the three example programs
+come first and take about half of it.
 
 **If the session is interrupted:** every finished run is saved, and running the experiment
 cell again continues with the runs that are missing. The files are lost when Colab deletes
