@@ -10,8 +10,8 @@ if __name__ == "__main__":       # needed when new processes are started
       n_steps=500_000, n_workers=4)
   for block in np.array_split(scores, 5):
     print(f"{len(block)} episodes, mean return {np.mean(block):7.1f}")
-  print(f"{info['updates']} updates; updates by other workers while a "
-        f"gradient was computed: mean {info['mean_delay']:.1f}, "
-        f"largest {info['max_delay']}")
+  print(f"{info['updates']} updates")
+  print("updates by other workers while a gradient was computed:")
+  print(f"mean {info['mean_delay']:.1f}, largest {info['max_delay']}")
   result = evaluate(gym.make("LunarLander-v3"), agent.greedy, 100)
   print(f"Greedy policy: mean return {result['mean_return']:.1f}")
