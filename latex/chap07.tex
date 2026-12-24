@@ -649,9 +649,11 @@ ends with a mean return of 146, and the second with 83. The code, the initial
 weights and the first batch are identical. The only difference is that
 the runs for the table were limited to one processor thread. With several threads, the
 numbers in a sum are added in a different order, and the gradients differ
-in their last digits. Each version gives the same result
+in their last digits. On our computer, each version gives the same result
 every time it is run, but over 500\,000 steps such a tiny
-difference grows until the two agents have little in common. This is
+difference grows until the two agents have little in common. On Google Colab,
+with another processor and slightly different versions of the libraries, the same seed
+gave a third result, 167. This is
 another reason to report several seeds and not a single run.
 
 \section{Asynchronous Advantage Actor-Critic (A3C)} \label{sec:a3c}
@@ -914,9 +916,11 @@ outcome varies from one run to the next.
 
 The purpose of A3C is to use several processor cores. How much time it
 saves depends on the number of free cores and on how long one step of the
-environment takes. On a computer with only two cores, such as a
-free Colab machine, four workers have to share them, and A3C may
-even be slower than A2C. If the environment is fast and a GPU is available,
+environment takes. On a computer with only a few cores, four workers have to
+share them, and A3C can even be slower than A2C. We saw this on a free
+Colab machine: training on Lunar Lander for 500\,000 steps took 156 seconds with A2C and
+392 seconds with A3C, 31 of which were needed to start the workers (one run
+of each). If the environment is fast and a GPU is available,
 A2C with many environments is usually the better choice.
 
 \section{Summary}
