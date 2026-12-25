@@ -32,7 +32,7 @@ The book is a **LaTeX** project (`scrbook`, KOMA). Code listings are typeset wit
 | 6 | Policy Gradient Methods | 2196 | `chap06/` (9) | 17 (3) | Covers REINFORCE, DDPG, TRPO and PPO |
 | 7 | Actor-Critic Models | 1390 | `chap07/` (13) | 14 (6) | |
 | 8 | Soft Actor-Critic: A Maximum Entropy Reinforcement Learning Algorithm | 1259 | `chap08/` (7) | 10 (1) | |
-| 9 | Model-Based Reinforcement Learning | 246 | `chap09/` (6) | 0 | **No code in the text**, although Dyna-Q and DreamerV1 scripts and plots exist |
+| 9 | Model-Based Reinforcement Learning | 246 | `chap09/` (6) | 0 | **No code in the text**, although Dyna-Q and DreamerV1 scripts and plots exist (**fixed**) |
 | 10 | Imitation Learning and the Action-Chunking Transformer (ACT) | 1033 | `chap10/` (2 + mp4) | 9 (0) | Includes a LeRobot (PyTorch) CLI section |
 | 11 | Imitation Learning with Diffusion Policy | 941 | `chap11/` (1 + mp4) | 9 (1) | |
 | 12 | Reinforcement Learning from Human Feedback (RLHF) | 721 | `chap12/` (1) | 5 (0) | |
@@ -52,7 +52,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **Stray, unrelated files** (the Chrome-killing script and the two mouse-mover scripts have been removed **(fixed)**):
   - `chap05/mouse_wiggler.py` and `utils/mouse_wiggle.py` (pyautogui mouse movers);
   - `chap05/kill_script.bash`, which **kills every running Chrome process**;
-  - `chap09/images/dreamerv1.py` (a script inside an image folder);
+  - `chap09/images/dreamerv1.py` (a script inside an image folder; removed **(fixed)**);
   - `chap07/test_fetch.py` (removed **(fixed)**);
   - `chap07/ll_a3c _v2.py`, whose name contains a space (removed **(fixed)**).
 - **Hard-coded paths:** `sys.path.append("/Share/rl_book/chap05|06")` in `chap07/ll_ac.py`, `ll_a2c.py`, `ll_a2c_v2.py` (**fixed**), `chap08/sac.py` and `sac2.py` (**fixed**).
@@ -60,7 +60,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **`readme.md` is out of date.** It stops at chapter 8 and still lists `LunarLander-v2` and `pip install gymnasium[accept-rom-license]`.
 - **Code with no matching text:**
   - `chap05/atari_d3qn.py` and `lunarlander_dqn.py`. D3QN is defined in `acronym.tex` but never discussed.
-  - All of `chap09/` (`dynaq.py`, `dreamerv1.py`, the Cheetah, Reacher and LunarLander Dreamer scripts), and the plots `chap09/images/dyna_q_*.png`.
+  - All of `chap09/` (`dynaq.py`, `dreamerv1.py`, the Cheetah, Reacher and LunarLander Dreamer scripts), and the plots `chap09/images/dyna_q_*.png` (**fixed**: the chapter now has code, and the old Dreamer scripts were removed).
 - **Framework.** The book is TensorFlow throughout, apart from ch. 10's LeRobot section, which drives a PyTorch library through its CLI. That is acceptable as an external tool, but it should say so explicitly. No `torch` imports exist in the scripts.
 
 ---
@@ -241,11 +241,13 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Wrong] Found during the revision: `chap08/fr_sac.py` gave the agent only the `observation` entry of FetchReach, without the goal, so the task could not be learned.
 - **(fixed)** [Results] Found during the revision: "SAC2 performs better" was based on single runs. With the corrected code and five seeds, the value network brings no advantage.
 
-**Chapter 9**
-- [Missing] No implementation, even though `chap09/` contains Dyna-Q and DreamerV1 code and two Dyna-Q plots.
-- [Wrong] The text says DreamerV2 matched Rainbow "requiring only a fraction of the environmental interactions". The DreamerV2 paper evaluates at the same 200 M-frame budget as Rainbow, so check this against the paper.
-- [Wrong] The explanation that discrete latents "restrict compounding small floating-point errors" is speculative. The RSSM equations show only the prior $p(z_t\mid h_t)$ and omit the posterior.
-- [Minor] Dyna (Sutton 1990) is mentioned without `\cite`. "Model exploitation" and "compounding covariate shift" are conflated. DreamerV1 is a `\subsection` while V2 and V3 are `\section`s.
+**Chapter 9** (revised on 2026-12-25; all items below are fixed)
+- **(fixed)** [Missing] No implementation, even though `chap09/` contains Dyna-Q and DreamerV1 code and two Dyna-Q plots.
+- **(fixed)** [Wrong] The text says DreamerV2 matched Rainbow "requiring only a fraction of the environmental interactions". The DreamerV2 paper evaluates at the same 200 M-frame budget as Rainbow, so check this against the paper.
+- **(fixed)** [Wrong] The explanation that discrete latents "restrict compounding small floating-point errors" is speculative. The RSSM equations show only the prior $p(z_t\mid h_t)$ and omit the posterior.
+- **(fixed)** [Minor] Dyna (Sutton 1990) is mentioned without `\cite`. "Model exploitation" and "compounding covariate shift" are conflated. DreamerV1 is a `\subsection` while V2 and V3 are `\section`s.
+- **(fixed)** [Wrong] Found during the revision: `chap09/lunarlander_dreamerv1.py` stored each observation with the action taken after it, although the world model needs the action before it.
+- The chapter was rewritten with new, tested code: Dyna-Q, planning with a learned model, and a small Dreamer for vector observations. The old Dreamer scripts for Lunar Lander, Reacher and Cheetah were removed (they are still in the git history). The new agent was tested only on Pendulum and does not support environments with terminal states.
 
 **Chapter 10**
 - [Wrong] Temporal ensembling weights: in Zhao et al. (2023), $w_i=\exp(-m\,i)$ with $w_0$ on the **oldest** prediction. The book and code index $i$ from the newest. Check this against the paper and state which convention is used.

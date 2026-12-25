@@ -1,0 +1,435 @@
+{
+ "note": "Trial runs used to choose the settings of the neural network experiments in Chapter 9, made before the code was committed. They are not part of the book's results. mean_return: 20 evaluation episodes with seeds 20000 to 20019, which the final evaluation does not use. training_curve: mean training return in 10 equal blocks of episodes. The trial runs of Dyna-Q (15 runs, seeds 100 to 102) were not saved. The two runs with an error on purpose show whether a wrong order of the actions is noticed; their curves have 8 blocks. loss_first_100 and loss_last_100: mean of the reconstruction, reward and KL parts of the model's loss over the first and the last 100 updates.",
+ "runs": [
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {
+    "kl_scale": 0.01
+   },
+   "training_curve": [
+    -1369,
+    -1299,
+    -1269,
+    -688,
+    -202,
+    -175,
+    -132,
+    -125,
+    -124,
+    -95
+   ],
+   "mean_return": -145.6
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": false,
+   "latent": "Gaussian",
+   "changed_settings": {},
+   "training_curve": [
+    -1369,
+    -1396,
+    -1199,
+    -524,
+    -173,
+    -155,
+    -97,
+    -122,
+    -121,
+    -93
+   ],
+   "mean_return": -137.3
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {},
+   "training_curve": [
+    -1369,
+    -1235,
+    -1327,
+    -586,
+    -229,
+    -453,
+    -168,
+    -125,
+    -124,
+    -96
+   ],
+   "mean_return": -139.4
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "categorical 8 x 8",
+   "changed_settings": {},
+   "training_curve": [
+    -1402,
+    -1459,
+    -1526,
+    -1136,
+    -926,
+    -904,
+    -883,
+    -905,
+    -733,
+    -540
+   ],
+   "mean_return": -450.8
+  },
+  {
+   "method": "SAC",
+   "seed": 100,
+   "steps": 10000,
+   "velocity_hidden": true,
+   "training_curve": [
+    -1198,
+    -1263,
+    -1413,
+    -1222,
+    -1231,
+    -1160,
+    -1311,
+    -1211,
+    -1260,
+    -1416
+   ],
+   "mean_return": -1214.2760840648518
+  },
+  {
+   "method": "Dreamer",
+   "seed": 101,
+   "steps": 10000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {},
+   "training_curve": [
+    -1401,
+    -1223,
+    -1161,
+    -665,
+    -177,
+    -198,
+    -170,
+    -99,
+    -145,
+    -192
+   ],
+   "mean_return": -144.5
+  },
+  {
+   "method": "Dreamer",
+   "seed": 102,
+   "steps": 10000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {},
+   "training_curve": [
+    -1342,
+    -1402,
+    -1283,
+    -776,
+    -355,
+    -191,
+    -152,
+    -192,
+    -155,
+    -123
+   ],
+   "mean_return": -149.2
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 15000,
+   "velocity_hidden": true,
+   "latent": "categorical 8 x 8",
+   "changed_settings": {
+    "kl_scale": 0.02
+   },
+   "training_curve": [
+    -1426,
+    -1466,
+    -909,
+    -785,
+    -581,
+    -438,
+    -594,
+    -600,
+    -475,
+    -382
+   ],
+   "mean_return": -292.3
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 15000,
+   "velocity_hidden": true,
+   "latent": "categorical 8 x 8",
+   "changed_settings": {
+    "kl_scale": 0.1,
+    "free_nats": 0.1
+   },
+   "training_curve": [
+    -1442,
+    -1379,
+    -879,
+    -765,
+    -743,
+    -817,
+    -761,
+    -792,
+    -850,
+    -897
+   ],
+   "mean_return": -868.7
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 12000,
+   "velocity_hidden": true,
+   "latent": "categorical 8 x 8",
+   "changed_settings": {
+    "kl_scale": 0.005
+   },
+   "training_curve": [
+    -1405,
+    -1417,
+    -1325,
+    -1220,
+    -717,
+    -744,
+    -710,
+    -760,
+    -655,
+    -656
+   ],
+   "mean_return": -604.2
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 12000,
+   "velocity_hidden": true,
+   "latent": "categorical 16 x 8",
+   "changed_settings": {
+    "kl_scale": 0.02
+   },
+   "training_curve": [
+    -1383,
+    -1350,
+    -1375,
+    -1149,
+    -871,
+    -742,
+    -735,
+    -750,
+    -799,
+    -798
+   ],
+   "mean_return": -753.7
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 12000,
+   "velocity_hidden": true,
+   "latent": "categorical 16 x 8",
+   "changed_settings": {
+    "kl_scale": 0.02,
+    "lr_model": 0.0005
+   },
+   "training_curve": [
+    -1382,
+    -1280,
+    -1462,
+    -1384,
+    -1463,
+    -940,
+    -1003,
+    -955,
+    -910,
+    -892
+   ],
+   "mean_return": -786.4
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 12000,
+   "velocity_hidden": true,
+   "latent": "categorical 8 x 16",
+   "changed_settings": {
+    "kl_scale": 0.02
+   },
+   "training_curve": [
+    -1387,
+    -1298,
+    -1440,
+    -890,
+    -571,
+    -557,
+    -599,
+    -541,
+    -355,
+    -448
+   ],
+   "mean_return": -220.9
+  },
+  {
+   "method": "Planning",
+   "seed": 101,
+   "steps": 2000,
+   "changed_settings": {},
+   "training_curve": [
+    -1526,
+    -1392,
+    -1551,
+    -247,
+    -383,
+    -117,
+    -128,
+    -239,
+    -127,
+    -126
+   ],
+   "mean_return": -145.0
+  },
+  {
+   "method": "Planning",
+   "seed": 100,
+   "steps": 2000,
+   "changed_settings": {},
+   "training_curve": [
+    -1154,
+    -119,
+    -368,
+    -115,
+    -124,
+    -386,
+    -125,
+    -126,
+    -364,
+    -117
+   ],
+   "mean_return": -145.2
+  },
+  {
+   "method": "Planning",
+   "seed": 100,
+   "steps": 2000,
+   "changed_settings": {
+    "n_samples": 200,
+    "n_elites": 20
+   },
+   "training_curve": [
+    -1154,
+    -120,
+    -366,
+    -114,
+    -123,
+    -383,
+    -125,
+    -125,
+    -366,
+    -117
+   ],
+   "mean_return": -145.2
+  },
+  {
+   "method": "Planning",
+   "seed": 100,
+   "steps": 2000,
+   "changed_settings": {
+    "horizon": 30
+   },
+   "training_curve": [
+    -1154,
+    -119,
+    -360,
+    -117,
+    -122,
+    -347,
+    -123,
+    -125,
+    -374,
+    -120
+   ],
+   "mean_return": -146.7
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {
+    "error on purpose": "each observation is stored with the action after it"
+   },
+   "training_curve": [
+    -1271,
+    -1339,
+    -971,
+    -342,
+    -369,
+    -103,
+    -123,
+    -100
+   ],
+   "mean_return": -144.0,
+   "loss_first_100": [
+    0.3929,
+    0.101,
+    1.4472
+   ],
+   "loss_last_100": [
+    0.0009,
+    0.0026,
+    1.585
+   ]
+  },
+  {
+   "method": "Dreamer",
+   "seed": 101,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {
+    "error on purpose": "each observation is stored with the action after it"
+   },
+   "training_curve": [
+    -1401,
+    -1282,
+    -977,
+    -517,
+    -657,
+    -259,
+    -174,
+    -99
+   ],
+   "mean_return": -141.0,
+   "loss_first_100": [
+    0.3908,
+    0.1049,
+    1.2422
+   ],
+   "loss_last_100": [
+    0.0007,
+    0.0026,
+    1.5538
+   ]
+  }
+ ]
+}
