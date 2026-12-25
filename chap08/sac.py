@@ -1,373 +1,149 @@
 """
-SAC Algorithm Implementation using TensorFlow 2.x
-- It uses two critics to mitigate overestimation bias
+Soft actor-critic (SAC) for continuous actions, with two critics and a
+temperature that is learned. All actions are between -1 and 1; use
+make_env() of sac_utils.py for environments with other limits.
 """
+import keras
 import numpy as np
 import tensorflow as tf
-import tensorflow_probability as tfp
-from collections import deque
-import sys
 
-sys.path.append("/Share/rl_book/chap05")  # Adjust path as needed
-from buffer import ReplayBuffer
-
-# Actor class
-import tensorflow as tf
-import numpy as np
-
-class Actor():
-    def __init__(self, obs_shape, action_shape,
-                 learning_rate=0.0001, 
-                 action_upper_bound=1.0,
-                model=None):
-        self.obs_shape = obs_shape
-        self.action_size = action_shape[0]
-        self.lr = learning_rate
-        self.max_action = action_upper_bound
-
-        if model is None:
-            self.model = self._build_model()
-        else:
-            self.model = tf.keras.models.clone_model(model)
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
-
-        # Constraints for log_std to ensure numerical stability and reasonable exploration
-        # log_std values are usually clipped to a range like [-20, 2] or [-5, 2]        
-        self.max_log_std = tf.constant(2.0, dtype=tf.float32)
-        self.min_log_std = tf.constant(-20.0, dtype=tf.float32)
-        
-    def _build_model(self):
-        inp = tf.keras.layers.Input(shape=self.obs_shape)
-        f = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(inp)
-        f = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        mu = tf.keras.layers.Dense(self.action_size, activation=None,
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        log_std = tf.keras.layers.Dense(self.action_size, activation=None,
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        model = tf.keras.models.Model(inputs=inp, outputs=[mu, log_std], name='actor')
-        model.summary()
-        return model
-    
-    def __call__(self, states):
-        mean, log_std = self.model(states)
-        log_std = tf.clip_by_value(log_std, self.min_log_std, self.max_log_std)
-        return mean, log_std
-
-    def sample_action(self, state, reparameterize=False):
-        mean, log_std = self(state)
-        std = tf.exp(log_std)
-        dist = tfp.distributions.Normal(mean, std)
-
-        if reparameterize: # Reparameterization trick
-            z = mean + std * tf.random.normal(tf.shape(mean))
-        else:
-            z = dist.sample()
-
-        action = tf.tanh(z) * self.max_action 
-        squash = 1 - tf.math.pow(tf.tanh(z), 2)
-        squash = tf.clip_by_value(squash, 1e-6, 1.0)  # Avoid division by zero
-        log_prob = dist.log_prob(z) 
-        log_prob -= tf.math.log(squash)
-        log_prob = tf.math.reduce_sum(log_prob,  axis=-1, keepdims=True)
-        return action, log_prob
-    
-    
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.save_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.load_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
+from sac_utils import Critic, ReplayBuffer, dense_network, unpack
 
 
-class Critic:
-    """
-    Approximates Q(s,a) function
-    """
-    def __init__(self, obs_shape, action_shape, 
-                 learning_rate=1e-3,
-                 model=None):
-        self.obs_shape = obs_shape    # shape: (m,)
-        self.action_shape = action_shape  # shape: (n, )
-        self.lr = learning_rate        
-        # create NN model
-        if model is None:
-            self.model = self._build_net()
-        else:
-            self.model = tf.keras.models.clone_model(model)
-        self.optimizer = tf.keras.optimizers.Adam(self.lr)
+class Actor(keras.Model):       # a = tanh(mu + sigma * eps)
+  def __init__(self, n_states, n_actions, hidden=(128, 128)):
+    super().__init__()
+    self.net = dense_network(n_states, 2 * n_actions, hidden,
+                             last_scale=0.01)
 
-    def _build_net(self):
-        state_input = tf.keras.layers.Input(shape=self.obs_shape)
-        action_input = tf.keras.layers.Input(shape=self.action_shape)
-        concat = tf.keras.layers.Concatenate()([state_input, action_input])
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(concat)
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        net_out = tf.keras.layers.Dense(1)(out)
-        model = tf.keras.Model(inputs=[state_input, action_input], outputs=net_out,
-                               name='critic')
-        model.summary()
-        return model
-
-    def __call__(self, states, actions):
-        """
-        Returns Q(s,a) value
-        """
-        return self.model([states, actions])
-    
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.save_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")    
-        
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.model.load_weights(filename)
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
+  def call(self, s, eps):
+    """Return an action for each state and log pi(a|s)."""
+    mu, log_std = tf.split(self.net(s), 2, axis=1)
+    log_std = tf.clip_by_value(log_std, -20.0, 2.0)
+    u = mu + tf.exp(log_std) * eps           # reparameterisation
+    log_normal = -0.5 * (eps**2 + np.log(2 * np.pi)) - log_std
+    # log(1 - tanh(u)^2), written so that it never becomes log(0)
+    log_slope = 2.0 * (np.log(2.0) - u - tf.nn.softplus(-2.0 * u))
+    return tf.tanh(u), tf.reduce_sum(log_normal - log_slope, axis=1)
 
 
 class SACAgent:
-    def __init__(self, obs_shape, action_shape, 
-                 lr_a=1e-4, lr_c=3e-4, 
-                 lr_alpha=1e-4, alpha=0.2,
-                 gamma=0.99, polyak=0.995, 
-                 action_upper_bound=1.0,
-                 buffer_size=100000, 
-                 batch_size=256,
-                 reward_scale=1.0,
-                 max_grad_norm=None, # required for gradient clipping
-                 actor_model=None,
-                 critic_model=None ):
+  def __init__(self, n_states, n_actions, hidden=(128, 128),
+               lr=1e-3, gamma=0.99, tau=0.005, batch_size=256,
+               buffer_size=1_000_000, train_start=1000, seed=0):
+    self.gamma, self.tau = gamma, tau
+    self.n_actions, self.batch_size = n_actions, batch_size
+    self.train_start = train_start
+    self.target_entropy = -float(n_actions)
+    self.rng = np.random.default_rng(seed)
+    self.memory = ReplayBuffer(buffer_size, seed=seed)
+    self.actor = Actor(n_states, n_actions, hidden)
+    self.critics = [Critic(n_states, n_actions, hidden)
+                    for _ in range(2)]
+    self.log_alpha = tf.Variable(0.0)        # the temperature is 1
+    s, a = tf.zeros((1, n_states)), tf.zeros((1, n_actions))
+    for net, x in [(self.actor, (s, a)), (self.critics[0], (s, a)),
+                   (self.critics[1], (s, a))]:
+      net(*x)                   # the first call creates the weights
+    self.create_targets(n_states, hidden)
+    self.actor_optimizer, self.critic_optimizer, \
+        self.alpha_optimizer = [keras.optimizers.Adam(lr)
+                                for _ in range(3)]
 
-        self.obs_shape = obs_shape
-        self.action_shape = action_shape
-        self.gamma = gamma  # Discount factor
-        self.polyak = polyak # Polyak averaging coefficient
-        self.batch_size = batch_size
-        self.buffer_size = buffer_size
-        self.actor_lr = lr_a
-        self.critic_lr = lr_c
-        self.alpha_lr = lr_alpha
-        self.reward_scale = reward_scale
-        self.max_grad_norm = max_grad_norm
-        self.name = 'SAC'
+  def create_targets(self, n_states, hidden):
+    self.critic_targets = [Critic(n_states, self.n_actions, hidden)
+                           for _ in range(2)]
+    for net, target in zip(self.critics, self.critic_targets):
+      target(tf.zeros((1, n_states)), tf.zeros((1, self.n_actions)))
+      target.set_weights(net.get_weights())
+    self.pairs = list(zip(self.critics, self.critic_targets))
 
-        # Initialize actor and critic networks
-        self.actor = Actor(obs_shape, action_shape, self.actor_lr, action_upper_bound, model=actor_model)
-        self.critic_1 = Critic(obs_shape, action_shape, self.critic_lr, model=critic_model)
-        self.critic_2 = Critic(obs_shape, action_shape, self.critic_lr, model=critic_model)
+  @tf.function(jit_compile=True)
+  def act(self, s, eps):
+    return self.actor(s, eps)[0]
 
-        # Target networks for soft updates
-        self.target_critic_1 = Critic(obs_shape, action_shape, self.critic_lr, model=critic_model)
-        self.target_critic_2 = Critic(obs_shape, action_shape, self.critic_lr, model=critic_model)
+  def greedy(self, state):      # no noise: a = tanh(mu)
+    eps = np.zeros((1, self.n_actions), np.float32)
+    return self.act(np.float32(state[None]), eps)[0].numpy()
 
-        # make alpha a trainable variable
-        self.log_alpha = tf.Variable(tf.math.log(alpha), dtype=tf.float32, trainable=True, name='log_alpha')
-        self.alpha_optimizer = tf.keras.optimizers.Adam(learning_rate=self.alpha_lr)
+  def explore(self, state):
+    if len(self.memory) < self.train_start:  # random at first
+      return self.rng.uniform(-1, 1, self.n_actions).astype(
+          np.float32)
+    return self.act(np.float32(state[None]), self.noise(1))[0].numpy()
 
-        # Target entropy for action space 
-        self.target_entropy = tf.constant(-np.prod(self.action_shape), dtype=tf.float32)  
+  def noise(self, n):
+    return self.rng.normal(size=(n, self.n_actions)).astype(
+        np.float32)
 
-        # Replay buffer
-        self.buffer = ReplayBuffer(self.buffer_size)  
+  def observe(self, *transition):
+    self.memory.add(transition)
+    if len(self.memory) >= self.train_start:
+      batch = unpack(self.memory.sample(self.batch_size))
+      self.update(*[x.astype(np.float32) for x in batch],
+                  self.noise(self.batch_size),
+                  self.noise(self.batch_size))
 
-        # Initialize target networks with the same weights as the main networks
-        self.target_critic_1.model.set_weights(self.critic_1.model.get_weights())
-        self.target_critic_2.model.set_weights(self.critic_2.model.get_weights())
+  def soft_value(self, critics, s, a, log_pi):
+    q = tf.minimum(critics[0](s, a), critics[1](s, a))
+    return q - tf.exp(self.log_alpha) * log_pi
 
-    def update_target_networks(self):
-        """
-        Soft update target networks using Polyak averaging
-        """
-        for target_var, var in zip(self.target_critic_1.model.trainable_variables, 
-                                self.critic_1.model.trainable_variables):
-            target_var.assign(self.polyak * target_var + (1 - self.polyak) * var)
+  def next_value(self, s_next, eps):
+    a_next, log_pi = self.actor(s_next, eps)
+    return self.soft_value(self.critic_targets, s_next, a_next,
+                           log_pi)
 
-        for target_var, var in zip(self.target_critic_2.model.trainable_variables, 
-                                self.critic_2.model.trainable_variables):
-            target_var.assign(self.polyak * target_var + (1 - self.polyak) * var)
+  @tf.function(jit_compile=True)
+  def update(self, s, a, r, s_next, terminated, eps, eps_next):
+    # critics: both learn the same target
+    y = r + self.gamma * (1.0 - terminated) * self.next_value(
+        s_next, eps_next)
+    with tf.GradientTape() as tape:
+      loss = tf.add_n([tf.reduce_mean((y - critic(s, a))**2)
+                       for critic in self.critics])
+    weights = [w for c in self.critics for w in c.trainable_variables]
+    self.critic_optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+    # actor: a high Q value and a high entropy
+    with tf.GradientTape() as tape:
+      a_new, log_pi = self.actor(s, eps)
+      value = self.soft_value(self.critics, s, a_new, log_pi)
+      loss = -tf.reduce_mean(value)
+    weights = self.actor.trainable_variables
+    self.actor_optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+    self.update_value(s, value)
+    # temperature: rises while the entropy is below its target
+    with tf.GradientTape() as tape:
+      loss = -tf.exp(self.log_alpha) * tf.reduce_mean(
+          log_pi + self.target_entropy)
+    self.alpha_optimizer.apply_gradients(
+        [(tape.gradient(loss, self.log_alpha), self.log_alpha)])
+    # target networks: Polyak averaging
+    for net, target in self.pairs:
+      for w, w_target in zip(net.trainable_variables,
+                             target.trainable_variables):
+        w_target.assign(self.tau * w + (1.0 - self.tau) * w_target)
 
-    def choose_action(self, state, evaluate=False):
-        """
-        Choose an action based on the current state
-        """
-        state = tf.expand_dims(tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        action, _ = self.actor.sample_action(state, reparameterize=not evaluate)
-        action = tf.squeeze(action, axis=0)  # Remove batch dimension
-        return action.numpy()
+  def update_value(self, s, value):
+    pass        # only used by the version with a value network
 
-    def store_transition(self, state, action, reward, next_state, done):
-        """
-        Store a transition in the replay buffer
-        : inputs are numpy arrays
-        """
-        self.buffer.add((state, action, reward, next_state, done))
 
-    def update_critic(self, states, actions, rewards, next_states, dones):
-        """
-        Update the critic networks using the sampled transitions
-        : inputs are tensors
-        """
-
-        with tf.GradientTape(persistent=True) as tape:
-            # predict next_actions and log_probs for next states
-            next_actions, next_log_probs = self.actor.sample_action(next_states) 
-
-            # compute target Q-values using the target critic networks
-            target_q1 = self.target_critic_1(next_states, next_actions)
-            target_q2 = self.target_critic_2(next_states, next_actions)
-            min_target_q_next = tf.minimum(target_q1, target_q2) 
-
-            # Soft Bellman backup equation for target Q-value
-            # y = r + gamma * (1 - done) * (min_Q_target(s', a') - alpha * log_pi(a'|s'))
-            target_q_values = self.reward_scale * rewards + self.gamma * (tf.ones_like(dones) - dones) * \
-                        (min_target_q_next - tf.exp(self.log_alpha) * next_log_probs)
-            
-            # compute current Q-values
-            current_q1 = self.critic_1(states, actions)
-            current_q2 = self.critic_2(states, actions)
-
-            # compute critic losses
-            critic_1_loss = tf.reduce_mean(tf.square(current_q1 - target_q_values))
-            critic_2_loss = tf.reduce_mean(tf.square(current_q2 - target_q_values))
-
-        # compute gradients for critic networks
-        critic_1_grads = tape.gradient(critic_1_loss, self.critic_1.model.trainable_variables)
-        critic_2_grads = tape.gradient(critic_2_loss, self.critic_2.model.trainable_variables)  
-
-        if self.max_grad_norm is not None:
-            # Clip gradients to avoid exploding gradients
-            critic_1_grads, _ = tf.clip_by_global_norm(critic_1_grads, self.max_grad_norm)
-            critic_2_grads, _ = tf.clip_by_global_norm(critic_2_grads, self.max_grad_norm)
-
-        # apply gradients to the critic networks if gradients are not None
-        if critic_1_grads is not None:
-            self.critic_1.optimizer.apply_gradients(zip(critic_1_grads, 
-                                            self.critic_1.model.trainable_variables))
-        if critic_2_grads is not None:
-            self.critic_2.optimizer.apply_gradients(zip(critic_2_grads, 
-                                            self.critic_2.model.trainable_variables))
-
-        mean_c_loss = (critic_1_loss + critic_2_loss) / 2.0
-        return mean_c_loss
-
-    def update_actor(self, states):
-        """
-        Update the actor network
-        inputs are tensors
-        outputs: actor_loss and alpha_loss
-        """
-
-        with tf.GradientTape(persistent=True) as tape:
-            # Sample actions and log probabilities for current states
-            new_actions, log_probs = self.actor.sample_action(states)
-
-            # Compute Q-values for the sampled actions
-            q1_new = self.critic_1(states, new_actions)
-            q2_new = self.critic_2(states, new_actions)
-            min_q = tf.minimum(q1_new, q2_new)
-
-            # Actor loss is the mean of the Q-values minus the entropy term
-            # Actor loss (maximize soft Q-value, incorporating entropy)
-            # J_pi = E_s,a~pi [alpha * log_pi(a|s) - Q(s,a)] -> minimize -J_pi
-            actor_loss = tf.reduce_mean(tf.exp(self.log_alpha) * log_probs - min_q)
-
-            # alpha loss is computed as the mean of the target entropy minus the log probability
-            alpha_loss = tf.reduce_mean(tf.negative(self.log_alpha) * (log_probs + self.target_entropy))
-
-        # Compute gradients for the actor network
-        actor_grads = tape.gradient(actor_loss, self.actor.model.trainable_variables)
-        # Compute gradients for alpha
-        alpha_grads = tape.gradient(alpha_loss, [self.log_alpha])
-
-        if self.max_grad_norm is not None:
-            # Clip gradients to avoid exploding gradients
-            actor_grads, _ = tf.clip_by_global_norm(actor_grads, self.max_grad_norm)
-            alpha_grads, _ = tf.clip_by_global_norm(alpha_grads, self.max_grad_norm)
-
-        # Apply gradients to the actor network if gradients are not None
-        if actor_grads is not None:
-            self.actor.optimizer.apply_gradients(zip(actor_grads, 
-                                            self.actor.model.trainable_variables)) 
-
-        # Apply gradients to alpha if gradients are not None
-        if alpha_grads is not None: 
-            self.alpha_optimizer.apply_gradients(zip(alpha_grads, [self.log_alpha]))
-        
-        return actor_loss, alpha_loss
-
-    def train(self, update_per_step=1, critic_update_steps=1):
-        # do not use @tf.function decorator - it leads to issues with replay buffer sampling
-        if len(self.buffer) < self.batch_size:
-            return 0, 0, 0
-
-        c_losses, a_losses, alpha_losses = [], [], []
-        for _ in range(update_per_step):
-
-            # Sample a batch of transitions from the replay buffer
-            states, actions, rewards, next_states, dones = self.buffer.sample_unpacked(self.obs_shape, 
-                                                                                        self.action_shape,
-                                                                                        self.batch_size)
-
-            states = tf.convert_to_tensor(states, dtype=tf.float32)
-            actions = tf.convert_to_tensor(actions, dtype=tf.float32)       
-            rewards = tf.convert_to_tensor(rewards, dtype=tf.float32)
-            next_states = tf.convert_to_tensor(next_states, dtype=tf.float32)
-            dones = tf.convert_to_tensor(dones, dtype=tf.float32)
-
-            # Update Actor network
-            actor_loss, alpha_loss = self.update_actor(states)
-
-            a_losses.append(actor_loss.numpy())
-            alpha_losses.append(alpha_loss.numpy())
-
-            critic_losses = []
-            for _ in range(critic_update_steps):
-                # Update Critic networks
-                # Note: we can update critic networks multiple times per actor update
-                # to stabilize training
-                critic_loss = self.update_critic(states, actions, rewards, next_states, dones)
-
-                # Update target networks
-                self.update_target_networks()
-
-                critic_losses.append(critic_loss)
-            mean_critic_loss = tf.reduce_mean(critic_losses)
-            c_losses.append(mean_critic_loss.numpy())
-
-        # Return the average losses
-        critic_loss = np.mean(c_losses)
-        actor_loss = np.mean(a_losses)
-        alpha_loss = np.mean(alpha_losses)
-        return critic_loss, actor_loss, alpha_loss
-
-    def save_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.actor.save_weights(filename.replace('.weights.h5', '_actor.weights.h5'))
-            self.critic_1.save_weights(filename.replace('.weights.h5', '_critic1.weights.h5'))
-            self.critic_2.save_weights(filename.replace('.weights.h5', '_critic2.weights.h5'))
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-
-    def load_weights(self, filename: str):
-        if filename.lower().endswith(".weights.h5"):
-            self.actor.load_weights(filename.replace('.weights.h5', '_actor.weights.h5'))
-            self.critic_1.load_weights(filename.replace('.weights.h5', '_critic1.weights.h5'))
-            self.critic_2.load_weights(filename.replace('.weights.h5', '_critic2.weights.h5'))
-        else:
-            raise ValueError("filename must end with '.weights.h5'")
-        
-
+def train_sac(env, agent, n_steps, seed=0):
+  end_steps, scores, alphas = [], [], []
+  state, _ = env.reset(seed=seed)
+  score = 0.0
+  for step in range(1, n_steps + 1):
+    action = agent.explore(state)
+    next_state, reward, terminated, truncated, _ = env.step(action)
+    agent.observe(state, action, float(reward), next_state,
+                  terminated)
+    state = next_state
+    score += float(reward)
+    if terminated or truncated:
+      end_steps.append(step)
+      scores.append(score)
+      alphas.append(float(np.exp(agent.log_alpha.numpy())))
+      state, _ = env.reset()
+      score = 0.0
+  return end_steps, scores, alphas

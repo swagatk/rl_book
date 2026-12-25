@@ -3,1257 +3,733 @@
 \index{Actor-Critic!SAC}
 \index{Soft Actor-Critic (SAC)}
 
+DDPG (Section~\ref{sec:ddpg}) learns from a replay buffer and therefore
+needs few environment steps, but its policy is deterministic. It explores only
+because we add noise to its actions, and we have to choose that noise ourselves. A2C and
+PPO learn a stochastic policy, which explores by itself, but they discard their data
+after each update. Soft actor-critic (SAC)
+\cite{haarnoja2018offpolicy,haarnoja2018soft} combines the two: it is an
+\emph{off-policy} method with a \emph{stochastic} policy. To keep the policy from
+becoming deterministic too early, it rewards the agent for the entropy of its
+policy.
 
-The \textbf{Soft Actor-Critic (SAC)} algorithm \cite{haarnoja2018soft} stands as a cornerstone in
-modern deep reinforcement learning, particularly for \textbf{continuous control tasks}. Unlike
-traditional reinforcement learning methods that solely focus on maximizing expected cumulative
-reward, SAC operates within the framework of \textbf{maximum entropy reinforcement learning}. This
-paradigm not only seeks to achieve high rewards but also encourages the policy to be as random as
-possible, given the reward constraints. This inherent drive for \textbf{exploration} makes SAC
-robust, stable, and highly effective in complex environments.
+This chapter derives the algorithm, implements it, and tests it on three problems with continuous
+actions: Pendulum, Lunar Lander, and a simulated robot arm. It also
+compares two versions of SAC, with and without a separate value network.
 
 \section{The Maximum Entropy Objective}
 \label{sec:max_entropy_objective}
-
-The standard RL objective is to maximize the expected cumulative reward:
+So far, the goal was to maximise the expected discounted return. SAC adds
+the entropy of the policy to the reward of every step:
 \begin{equation}
-  J(\pi) = \mathbb{E}_{(s_t, a_t) \sim \rho_\pi} \left[ \sum_t \gamma^t r(s_t, a_t) \right],
-  \label{eq:rl_obj}
+  J(\pi) = \mathbb{E}_{\pi}\left[\sum_{t=0}^{\infty} \gamma^t \Big(r_{t+1} +
+  \alpha\, \mathcal{H}\big(\pi(\cdot|s_t)\big)\Big)\right], \qquad
+  \mathcal{H}\big(\pi(\cdot|s)\big) = \mathbb{E}_{a\sim\pi(\cdot|s)}\big[-\log\pi(a|s)\big]
+  \label{eq:sac_obj}
 \end{equation}
+This is the \emph{maximum entropy} objective. The entropy
+\index{Entropy} $\mathcal{H}$ measures how random the policy is in a state. The factor
+$\alpha>0$ is called the \emph{temperature}. It sets how much reward the
+agent is willing to give up for more randomness. With $\alpha\to 0$, we get back the usual
+objective. (This $\alpha$ is not the learning rate of earlier chapters.)
 
-SAC modifies this objective by including an entropy term to encourage exploration. Therefore, SAC's
-power stems from optimizing a policy that simultaneously maximizes both the expected cumulative
-reward and the \textbf{entropy of the policy}. This objective is formally expressed as:
-\begin{equation}
-J(\pi) = \sum_{t=0}^T \mathbb{E}_{(s_t, a_t) \sim \rho_\pi} \left[\gamma^t r(s_t, a_t) + \alpha H(\pi(\cdot|s_t)) \right]
-\label{eq:sac_obj}
-\end{equation}
+A2C in Chapter~\ref{chap:ac} also had an entropy bonus, but there is a
+difference. The bonus of A2C only acts on the policy in the states of the current batch. In
+\eqref{eq:sac_obj}, the entropy is part of the return, so the agent also
+prefers actions that lead to states where it can act randomly \emph{later}.
 
-Let's break down the components of this crucial objective:
-\begin{itemize}
-    \item $r(s_t, a_t)$ represents the \textbf{reward} obtained at time $t$ for executing action
-      $a_t$ in state $s_t$ and \(\gamma \in [0, 1)\) is the discount factor.
-    \item $\rho_\pi$ signifies the \textbf{state-action marginal visitation probability
-      distribution} when following policy $\pi$. See \ref{sec:samvp} for more details.
+For discrete actions, entropy is never negative. For continuous
+actions, $\pi(a|s)$ is a density and can be greater than 1, so the entropy
+can be negative. A uniform distribution between $-1$ and 1 has the entropy
+$\log 2 \approx 0.69$, the highest possible in this interval, and the
+entropy goes to $-\infty$ as the policy becomes deterministic.
 
-    \item $H(\pi(\cdot|s_t))$ denotes the \textbf{entropy of the policy} at state $s_t$. Entropy, in
-      information theory, quantifies the uncertainty or randomness of a probability distribution.
-      For a discrete distribution $P$, it's $H(P) = -\sum_x P(x) \log P(x)$. For continuous
-      distributions, it's the differential entropy, typically $H(P) = \mathbb{E}_{x \sim P}[-\log
-      P(x)]$. A higher entropy value implies a more uncertain or exploratory policy.
-
-    \item $\alpha$ is the \textbf{temperature parameter}. This critical hyperparameter dictates the
-      trade-off between maximizing reward and maximizing entropy. A larger $\alpha$ value places a
-      greater emphasis on exploration and randomness, while a smaller $\alpha$ prioritizes reward
-      accumulation. Interestingly, $\alpha$ can also be adaptively learned during the training
-      process, a common enhancement in SAC implementations.
-
-\end{itemize}
-
-\section{Soft Value Functions: The Foundation of SAC}
+\section{Soft Value Functions}
 \label{sec:soft_value_functions}
+The value functions of this objective are called \emph{soft} value
+functions. The soft Q-function $Q^\pi(s,a)$ is the expected return, including all
+later entropy bonuses, after taking action $a$ in state $s$. The bonus for
+the state $s$ itself is not included, because $a$ has already been chosen. It
+appears in the soft value function:
+\begin{align}
+  V^\pi(s) &= \mathbb{E}_{a\sim\pi(\cdot|s)}\left[Q^\pi(s,a) -
+  \alpha\log\pi(a|s)\right] \label{eq:soft_v}\\
+  Q^\pi(s,a) &= \mathbb{E}_{s'}\left[r + \gamma V^\pi(s')\right]
+  \label{eq:soft_q}
+\end{align}
+These are the Bellman equations of Chapter~\ref{chap:mdp} with one
+additional term. As $-\log\pi(a|s)$ is large for unlikely actions, it
+increases the value of states in which the policy is random.
 
-From the maximum entropy objective, SAC defines "soft" versions of the traditional value functions, which explicitly incorporate the entropy term.
-
-\subsection{The Soft Q-Function}
-\label{subsec:soft_q_function}
-
-The \textbf{soft Q-function}, denoted $Q^\pi(s, a)$, quantifies the expected return from taking
-action $a$ in state $s$ and subsequently following policy $\pi$, with the added entropy bonus. Its
-Bellman equation is:
+Which policy is best for a given $Q$? If we maximise \eqref{eq:soft_v} over all
+distributions for one state, the solution is
 \begin{equation}
-Q^\pi(s_t, a_t) = r(s_t, a_t) + \gamma \mathbb{E}_{s_{t+1} \sim P, a_{t+1} \sim \pi} \left[ Q^\pi(s_{t+1}, a_{t+1}) - \alpha \log \pi(a_{t+1}|s_{t+1}) \right]
-\label{eq:soft_q}
+  \pi^*(a|s) = \frac{\exp\left(Q(s,a)/\alpha\right)}{\int
+  \exp\left(Q(s,a')/\alpha\right)\,da'}
+  \label{eq:sac_boltzmann}
 \end{equation}
+For discrete actions, the integral is a sum, and this is the softmax
+function. The greedy policy takes the best action, however small its
+advantage. The policy \eqref{eq:sac_boltzmann} prefers good actions but gives
+similar probabilities to actions of similar value. As an
+example, take three actions with $Q=(1, 0.9, 0)$. With $\alpha=1$, their
+probabilities are $(0.44, 0.40, 0.16)$, and with $\alpha=0.1$, they are $(0.73,
+0.27, 0.00)$. The second action is still tried often, and the bad one almost never.
 
-Notice the crucial distinction from the standard Bellman equation: an entropy term, $\alpha \log
-\pi(a_{t+1}|s_{t+1})$, is \textit{subtracted} from the future Q-value. This subtraction effectively
-incentivizes the policy to favor actions that lead to states with higher subsequent policy entropy,
-thereby promoting diverse behavior.
+\section{The Algorithm} \label{sec:sac_arch}
+We cannot compute the integral in \eqref{eq:sac_boltzmann} for continuous
+actions. SAC therefore trains an actor $\pi_\theta$ to come close to this
+policy. It uses five networks:
+\begin{itemize}
+  \item the actor $\pi_\theta(a|s)$;
+  \item two critics, $Q_{\phi_1}(s,a)$ and $Q_{\phi_2}(s,a)$, which are trained
+    in the same way from different initial weights;
+  \item a target network for each critic, with the weights $\phi'_1$ and
+    $\phi'_2$, which follow the critics slowly.
+\end{itemize}
+All transitions $(s,a,r,s',d)$ are stored in a replay buffer
+$\mathscr{D}$, where $d=1$ if $s'$ is a terminal state, and $d=0$ if the
+episode continues or was only cut off by a time limit.
 
-\subsection{The Soft Value Function}
-\label{subsec:soft_value_function}
+\subsection{Training the Critics}
+Equations \eqref{eq:soft_v} and \eqref{eq:soft_q} give the target for the
+critics. The action $\tilde{a}'$ in the next state is \emph{sampled from the
+current policy}, not taken from the buffer:
+\begin{align}
+  y &= r + \gamma(1-d)\left(\min_{i=1,2} Q_{\phi'_i}(s',\tilde{a}') -
+  \alpha\log\pi_\theta(\tilde{a}'|s')\right), \qquad
+  \tilde{a}'\sim\pi_\theta(\cdot|s') \label{eq:sac_critic_target}\\
+  L(\phi_i) &= \mathbb{E}_{(s,a,r,s',d)\sim\mathscr{D}}
+  \left[\left(y - Q_{\phi_i}(s,a)\right)^2\right], \qquad i=1,2
+  \label{eq:sac_loss_critic}
+\end{align}
+The minimum of the two critics is a remedy for the overestimation that we met with DQN in
+Chapter~\ref{chap:dqn}. The actor searches for actions with a high Q
+value, and so it also finds those whose value is too high by mistake. Two
+critics usually make different mistakes, and the minimum ignores the more
+optimistic of the two. This idea was introduced with the algorithm TD3
+\cite{fujimoto2018addressing}, where it is called \emph{clipped double
+Q-learning}.\index{TD3}\index{Clipped double Q-learning}
 
-Similarly, the \textbf{soft value function}, $V^\pi(s)$, represents the expected return from state
-$s$ under policy $\pi$, inherently including the entropy bonus:
+\subsection{Training the Actor}
+The actor is trained to maximise the soft value \eqref{eq:soft_v} of the states in the batch, that is, to
+minimise
 \begin{equation}
-V^\pi(s_t) = \mathbb{E}_{a_t \sim \pi} \left[ Q^\pi(s_t, a_t) - \alpha \log \pi(a_t|s_t) \right]
-\label{eq:soft_v}
+  J(\theta) = \mathbb{E}_{s\sim\mathscr{D},\,\tilde{a}\sim\pi_\theta(\cdot|s)}
+  \left[\alpha\log\pi_\theta(\tilde{a}|s) - \min_{i=1,2}
+  Q_{\phi_i}(s,\tilde{a})\right]
+  \label{eq:sac_actor_loss}
 \end{equation}
+Up to a constant factor and terms that do not depend on $\theta$, this is the KL
+divergence between $\pi_\theta$ and the policy
+\eqref{eq:sac_boltzmann}, so the actor moves towards the best soft policy.
 
-This equation explicitly highlights that the value of a state in SAC is not solely based on the
-expected Q-value but also receives a bonus proportional to the entropy of the policy within that
-state.
+There is a difficulty: the actions are sampled from a distribution that depends on
+$\theta$. REINFORCE solves this with the gradient of $\log\pi_\theta$. SAC
+uses the \emph{reparameterisation trick} \cite{kingma2013auto}\index{Reparameterisation trick}: it
+draws noise $\epsilon$ from a standard normal distribution, which does not depend on
+$\theta$, and computes the action from it,
+\begin{equation}
+  u = \mu_\theta(s) + \sigma_\theta(s)\odot\epsilon, \qquad
+  \tilde{a} = \tanh(u), \qquad \epsilon\sim\mathcal{N}(0,I)
+  \label{eq:sac_reparam}
+\end{equation}
+where $\odot$ is the elementwise product. For a given $\epsilon$, the action is a differentiable function
+of $\theta$. The gradient can flow from the critic through the action into the actor, as in DDPG. The
+trick does not add exploration. It is another way of drawing the same
+sample.
 
-\section{Architecture and Training Dynamics} \label{sec:sac_arch}
-\label{sec:architecture_training}
+\subsection{The Squashed Gaussian Policy}
+The function $\tanh$ in \eqref{eq:sac_reparam} keeps the actions between $-1$
+and 1, but it also changes their density. Where $\tanh$ is flat, many values of $u$
+are squeezed into a small interval of $a$, and the density
+increases. The rule for a change of variables gives, for an action with $n$
+components,
+\begin{equation}
+  \log\pi_\theta(a|s) = \log\mathcal{N}\big(u;\,\mu_\theta(s),\sigma^2_\theta(s)\big) -
+  \sum_{j=1}^{n}\log\left(1-\tanh^2(u_j)\right)
+  \label{eq:sac_logprob}
+\end{equation}
+Figure~\ref{fig:sac_squash} shows three such densities. For large
+$|u|$, $1-\tanh^2(u)$ is rounded to 0 and its logarithm becomes infinite. A common
+repair is to add a small constant. It is better to use the identity
+\begin{equation}
+  \log\left(1-\tanh^2(u)\right) = 2\left(\log 2 - u - \log(1+e^{-2u})\right)
+  \label{eq:sac_softplus}
+\end{equation}
+which is exact and stays finite. The last term is available in TensorFlow as
+\texttt{softplus}$(-2u)$.
 
-SAC typically employs a set of interconnected neural networks and an experience replay buffer to facilitate its learning process.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.8\textwidth]{./figures/chap08/squashed_gaussian.png}
+  \caption{The density of the action $a=\tanh(u)$, where $u$ has a normal distribution with
+    mean $\mu$ and standard deviation $\sigma$. With a large $\sigma$, most actions are
+    close to the limits.}
+  \label{fig:sac_squash}
+\end{figure}
 
-\subsection{Key Components:}
-\label{subsec:key_components}
+\subsection{Learning the Temperature}
+A good temperature depends on the scale of the rewards, and
+changes during training. The second version of SAC \cite{haarnoja2018soft}
+therefore learns it. We choose the entropy that the policy should have
+on average, the \emph{target entropy} $\mathcal{H}_0$, and minimise
+\begin{equation}
+  L(\alpha) = \mathbb{E}_{s\sim\mathscr{D},\,\tilde{a}\sim\pi_\theta(\cdot|s)}
+  \left[-\alpha\left(\log\pi_\theta(\tilde{a}|s) +
+  \mathcal{H}_0\right)\right]
+  \label{eq:sac_alpha_loss}
+\end{equation}
+If the entropy is below the target, $\log\pi_\theta + \mathcal{H}_0$ is positive on average and
+$\alpha$ rises, which makes randomness more valuable. If the entropy is above
+the target, $\alpha$ falls. In practice, we train $\log\alpha$,
+so that $\alpha$ is always positive.
 
-\begin{enumerate}
-    \item \textbf{Actor Network ($\pi_\theta$)}: Parameterized by $\theta$, this network represents the \textbf{stochastic policy}. For continuous action spaces, it commonly outputs the mean and standard deviation of a Gaussian distribution, from which actions are sampled.
-    \item \textbf{Critic Networks (Q-functions $Q_{\phi_1}, Q_{\phi_2}$)}: SAC utilizes \textbf{two separate Q-function networks}, parameterized by $\phi_1$ and $\phi_2$. These critics estimate the soft Q-value for a given state-action pair. Employing dual critics is a technique borrowed from \textbf{TD3 (Twin Delayed DDPG)}, designed to mitigate the problem of \textbf{Q-value overestimation}, a common pitfall in deep Q-learning algorithms.
-    \item \textbf{Target Critic Networks ($Q'_{\phi_1}, Q'_{\phi_2}$)}: These are smoothed, delayed copies of the primary critic networks. They provide stable targets for Q-value updates, crucial for learning stability. Their parameters are typically updated using \textbf{Polyak averaging} (e.g., $\phi' \leftarrow \rho \phi' + (1-\rho) \phi$, where $\rho$ is a small constant like $0.995$) or periodically copied from the main critics.
-    \item \textbf{Replay Buffer}: As an \textbf{off-policy algorithm}, SAC extensively uses a \textbf{replay buffer} to store past transitions (state, action, reward, next state, done flag). This mechanism allows for efficient reuse of historical data, significantly boosting \textbf{sample efficiency} compared to on-policy methods.
-\end{enumerate}
+The usual choice is $\mathcal{H}_0=-n$ for $n$ action components between $-1$ and 1. For one
+component, this is the entropy of a normal distribution with a standard
+deviation of about 0.09, so the policy keeps a moderate amount of noise. Entropy depends on
+the units of the action: for the torque of the pendulum, which is between $-2$ and 2, the same
+policy would have an entropy that is higher by $\log 2$. We avoid such effects by letting the agent work
+with actions between $-1$ and 1 in every environment.
 
-\subsection{Training Objectives and Updates:}
-\label{subsec:training_objectives}
+Algorithm~\ref{alg:sac} puts the parts together.
 
-The training of SAC involves a simultaneous and iterative update of the policy network, the two Q-function networks, and optionally, the temperature parameter.
-
-\begin{enumerate}
-    \item \textbf{Q-Network Update (Critic Update)}:
-    The Q-networks are trained to minimize the \textbf{soft Bellman residual}. For each Q-network $Q_{\phi_i}$, the loss function is typically a squared error:
-    \begin{equation}
-    L(\phi_i) = \mathbb{E}_{(s,a,r,s') \sim D} \left[ \left( Q_{\phi_i}(s,a) - y \right)^2 \right]
-    \label{eq:sac_loss_critic}
-  \end{equation}
-
-    Here, $D$ denotes the experience replay buffer. The \textbf{target value $y$} is computed as:
-    \begin{equation}
-    y = r + \gamma \left( \min_{j=1,2} Q'_{\phi_j}(s', \tilde{a}') - \alpha \log \pi_\theta(\tilde{a}'|s') \right)
-      \label{eq:sac_critic_target}
-    \end{equation}
-
-    In this equation, $\tilde{a}'$ is an action \textit{sampled from the current policy}
-    $\pi_\theta(\cdot|s')$, and $Q'_{\phi_j}$ are the target Q-networks. The $\min$ operator (a
-    feature of clipped double Q-learning) is critical for preventing overestimation bias in the
-    Q-value targets.
-
-    \item \textbf{Policy Network Update (Actor Update)}:
-    The actor network is updated to maximize the soft Q-value, while simultaneously maintaining a
-    high level of policy entropy. The policy objective can be derived from minimizing the KL
-    divergence between the policy and a "soft-max" distribution of Q-values. More directly, it's
-    often expressed as minimizing:
-    \begin{equation}
-    J(\theta) = \mathbb{E}_{s \sim D, \epsilon \sim \mathcal{N}(0,1)} \left[ \alpha \log \pi_\theta(\tilde{a}|s) - \min_{j=1,2} Q_{\phi_j}(s, \tilde{a}) \right]
-      \label{eq:sac_actor_loss}
-    \end{equation}
-
-    A crucial technique used here is the \textbf{reparameterization trick}. For a continuous policy
-    (e.g., Gaussian), the sampled action $\tilde{a}$ can be expressed as a deterministic function of
-    the policy parameters and a noise variable $\epsilon$. For instance, if the policy outputs mean
-    $\mu_\theta(s)$ and standard deviation $\sigma_\theta(s)$, then $\tilde{a} = \mu_\theta(s) +
-    \sigma_\theta(s) \odot \epsilon$, where $\epsilon \sim \mathcal{N}(0,1)$. This trick makes the
-    objective function differentiable with respect to $\theta$, enabling gradient-based
-    optimization.
-
-    \item \textbf{Temperature Parameter Update (Optional)}:
-    Many SAC implementations include an adaptive learning mechanism for the temperature parameter
-    $\alpha$. This is typically achieved by minimizing a loss function that drives the policy's
-    entropy towards a predefined \textbf{target entropy} $H_0$:
-    \begin{align}
-    L(\alpha) = \mathbb{E}_{s \sim D, a \sim \pi_\theta} \left[ -\alpha (\log \pi_\theta(a|s) + H_0) \right]
-      \label{eq:sac_alpha_loss}
-    \end{align}
-
-    By learning $\alpha$, the algorithm can automatically adjust the balance between exploration and exploitation throughout the training process, adapting to the specific task's requirements.
-\end{enumerate}
-
-\subsection{Soft Actor-Critic Pseudocode}
-\label{subsec:sac_pseudocode}
-
-Algorithm \ref{alg:sac} provides a summary of the Soft Actor-Critic training process.
-
-\begin{algorithm}
-\caption{Soft Actor-Critic (SAC)}\label{alg:sac}
-\begin{algorithmic}[1]
-\Require Initial policy parameters $\theta$, Q-function parameters $\phi_1, \phi_2$, target Q-function parameters $\phi_1^{\text{target}}, \phi_2^{\text{target}}$, temperature $\alpha$ (or its initial log value $\log\alpha$), learning rates $\eta_\theta, \eta_\phi, \eta_\alpha$, discount factor $\gamma$, Polyak averaging coefficient $\rho$, replay buffer capacity $M$, target entropy $H_0$ (if learning $\alpha$).
-\State Initialize replay buffer $\mathcal{D} \leftarrow \emptyset$
-\State Initialize $\phi_1^{\text{target}} \leftarrow \phi_1$, $\phi_2^{\text{target}} \leftarrow \phi_2$
-\For{each iteration $k = 1, \dots, N_{\text{iterations}}$}
-    \State Sample state $s_t$ from environment
-    \State Sample action $a_t \sim \pi_\theta(s_t)$
-    \State Execute $a_t$ in environment, observe $r_t, s_{t+1}, \text{done}_t$
-    \State Store $(s_t, a_t, r_t, s_{t+1}, \text{done}_t)$ in $\mathcal{D}$
-    \For{each gradient step $m = 1, \dots, N_{\text{gradient\_steps}}$}
-        \State Sample a batch of transitions $(s, a, r, s', \text{done})$ from $\mathcal{D}$
-        \State Compute $\tilde{a}' \sim \pi_\theta(s')$ using reparameterization trick
-        \State Compute $\log \pi_\theta(\tilde{a}'|s')$
-        \State Compute target Q-values:
-        \State $y = r + \gamma (1 - \text{done}) \left( \min(Q_{\phi_1}^{\text{target}}(s', \tilde{a}'), Q_{\phi_2}^{\text{target}}(s', \tilde{a}')) - \alpha \log \pi_\theta(\tilde{a}'|s') \right)$
-        \State Update Q-function parameters:
-        \State $\phi_1 \leftarrow \phi_1 - \eta_\phi \nabla_{\phi_1} \left( Q_{\phi_1}(s,a) - y \right)^2$
-        \State $\phi_2 \leftarrow \phi_2 - \eta_\phi \nabla_{\phi_2} \left( Q_{\phi_2}(s,a) - y \right)^2$
-        \State Compute $\tilde{a} \sim \pi_\theta(s)$ using reparameterization trick
-        \State Compute $\log \pi_\theta(\tilde{a}|s)$
-        \State Update policy parameters:
-        \State $\theta \leftarrow \theta - \eta_\theta \nabla_\theta \left( \alpha \log \pi_\theta(\tilde{a}|s) - \min(Q_{\phi_1}(s, \tilde{a}), Q_{\phi_2}(s, \tilde{a})) \right)$
-        \If{learning $\alpha$}
-            \State Update temperature parameter $\alpha$:
-            \State $\log\alpha \leftarrow \log\alpha - \eta_\alpha \nabla_{\log\alpha} \left( -\alpha (\log \pi_\theta(\tilde{a}|s) + H_0) \right)$
-        \EndIf
-        \State Update target Q-function networks (Polyak averaging):
-        \State $\phi_1^{\text{target}} \leftarrow \rho \phi_1^{\text{target}} + (1-\rho) \phi_1$
-        \State $\phi_2^{\text{target}} \leftarrow \rho \phi_2^{\text{target}} + (1-\rho) \phi_2$
+\begin{algorithm}[htbp]
+  \caption{Soft actor-critic (SAC)}
+  \label{alg:sac}
+  \begin{algorithmic}[1]
+    \State Initialise $\pi_\theta$, $Q_{\phi_1}$, $Q_{\phi_2}$ and $\alpha$, set
+    $\phi'_i\leftarrow\phi_i$ for $i=1,2$, and create an empty replay
+    buffer $\mathscr{D}$.
+    \State Observe the initial state $s$.
+    \For{each environment step}
+      \State Sample $a\sim\pi_\theta(\cdot|s)$ (during the first steps: choose $a$ at
+      random).
+      \State Take $a$, and observe $r$, $s'$ and $d$ ($d=1$ if $s'$ is
+      terminal).
+      \State Store $(s,a,r,s',d)$ in $\mathscr{D}$.
+      \State Sample a random batch of transitions from
+      $\mathscr{D}$.
+      \State Compute the targets $y$ with \eqref{eq:sac_critic_target}.
+      \State Update $\phi_1$ and $\phi_2$ by gradient descent on
+      \eqref{eq:sac_loss_critic}.
+      \State Update $\theta$ by gradient descent on
+      \eqref{eq:sac_actor_loss}, with $\tilde{a}$ from \eqref{eq:sac_reparam}.
+      \State Update $\log\alpha$ by gradient descent on \eqref{eq:sac_alpha_loss}.
+      \State Update the targets: $\phi'_i\leftarrow\tau\phi_i +
+      (1-\tau)\phi'_i$ for $i=1,2$.
+      \State Set $s\leftarrow s'$, or start a new episode if the
+      episode has ended.
     \EndFor
-\EndFor
-\end{algorithmic}
+  \end{algorithmic}
 \end{algorithm}
 
-\section{Advantages of Soft Actor-Critic}
-\label{sec:advantages}
-
-SAC has gained significant traction in the reinforcement learning community due to several compelling advantages:
-
-\begin{itemize}
-    \item \textbf{Exceptional Sample Efficiency}: Thanks to its off-policy nature and reliance on experience replay, SAC can effectively reuse collected data. This is a major benefit in scenarios where data acquisition is costly or time-consuming, such as in robotics.
-    \item \textbf{Enhanced Stability}: The explicit \textbf{entropy regularization} helps to stabilize the training process. By encouraging diverse actions, SAC is less prone to collapsing into suboptimal deterministic policies or exhibiting brittle behavior due to minor estimation errors in value functions.
-    \item \textbf{State-of-the-Art Performance}: SAC has consistently demonstrated top-tier performance across a wide array of continuous control tasks, ranging from simulated locomotion to complex robotic manipulation.
-    \item \textbf{Robustness}: The combination of the maximum entropy framework, the use of dual critics, and often, an adaptively learned temperature parameter, contributes to SAC's robustness against varying hyperparameter choices and environmental stochasticity.
-\end{itemize}
-
-\section{Implementing SAC Algorithm using Python}
-In this section, we will discuss the details of implementing the SAC algorithm using Tensorflow 2.x
-and Python. SAC is implemented using an actor-critic architecture where the actor is to used
-estimate the action policies while a critic is used to evaluate the actor by estimating a Q or value
-function. The details are discussed in the following subsections.
-
-\subsection{Actor Network}
-As stated in section \ref{sec:sac_arch}, the actor learns a stochastic policy. The actor uses a
-sequential deep network to estimate mean ($\mu$) and log of standard deviation ($\sigma$),
-\texttt{log\_std}, for a given
-input state. It is also possible to output standard deviation \texttt{std} instead of
-\texttt{log\_std}. It is important to note that the \texttt{log\_std} value is clipped in the range
-$(-20.0, 2)$ to avoid instability. The method \texttt{sample\_action()} is used to sample an action
-from a Gaussian distribution created using the output of the actor network $(\mu, \sigma)$. During
-the training phase, a reparameterization trick is used that adds noise to a deterministic policy to
-improve exploration.  It is also important to avoid numerical instability (\texttt{NaN} values) by
-ensuring that actor output is quashed by using a $\tanh()$ function and scaled to its actual range.
-Similarly, the values to the \texttt{log\_prob} function is quashed to a range (0, 1) to avoid zero
-values or negative values which can result in a NaN value. 
-
+\section{Implementation in Python}
+\subsection{The Environment}
+The function \texttt{make\_env()} in Listing~\ref{lst:sac_env} prepares an
+environment for the agent. A wrapper of Gymnasium scales the actions, so that the agent
+always works with values between $-1$ and 1. Some environments, such as the robot arm in
+Section~\ref{sec:fetch}, return a dictionary of several vectors as the
+observation. A second wrapper joins them into one vector.
 
 \begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class Actor():
-    def __init__(self, obs_shape, action_shape,
-                 learning_rate=0.0001, 
-                 action_upper_bound=1.0,
-                model=None):
-        self.obs_shape = obs_shape
-        self.action_size = action_shape[0]
-        self.lr = learning_rate
-        self.max_action = action_upper_bound
+\begin{pygments}[frame=single,indent=L]{python}
+def make_env(name, hide_goal=False, **kwargs):
+  """An environment with vector states and actions from -1 to 1."""
+  if name.startswith("Fetch"):
+    import gymnasium_robotics
+    gym.register_envs(gymnasium_robotics)
+  env = gym.make(name, **kwargs)
+  if isinstance(env.observation_space, gym.spaces.Dict):
+    # put the goal and the state of the robot into one vector
+    if hide_goal:               # only to show what happens without it
+      env = wrappers.FilterObservation(env, ["observation"])
+    env = wrappers.FlattenObservation(env)
+  return wrappers.RescaleAction(env, np.float32(-1), np.float32(1))
+\end{pygments}
+  \caption{The environment for a SAC agent (\texttt{chap08/sac\_utils.py}).}
+  \label{lst:sac_env}
+\end{listing}
 
-        if model is None:
-            self.model = self._build_model()
-        else:
-            self.model = tf.keras.models.clone_model(model)
-        self.optimizer = tf.keras.optimizers.Adam(learning_rate=self.lr)
+\subsection{The Actor}
+The network of the actor (Listing~\ref{lst:sac_actor}) has two outputs for each action component, the
+mean $\mu$ and $\log\sigma$. The latter is limited to the range from $-20$ to
+2. The noise $\epsilon$ is an argument of the function. With
+$\epsilon=0$, we get the action $\tanh(\mu)$, which we use for
+evaluation. The function \texttt{dense\_network()} is that of
+Listing~\ref{lst:policy_net}.
 
-        # Constraints for log_std to ensure numerical stability 
-        # and reasonable exploration
-        # log_std values are usually clipped to a range like [-20, 2]        
-        self.max_log_std = tf.constant(2.0, dtype=tf.float32)
-        self.min_log_std = tf.constant(-20.0, dtype=tf.float32)
-        
-    def _build_model(self):
-        x = tf.keras.layers.Input(shape=self.obs_shape)
-        f = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(x)
-        f = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        mu = tf.keras.layers.Dense(self.action_size, activation=None,
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        log_std = tf.keras.layers.Dense(self.action_size, activation=None,
-                kernel_initializer=tf.keras.initializers.HeUniform())(f)
-        model = tf.keras.models.Model(inputs=x, 
-               outputs=[mu, log_std], name='actor')
-        model.summary()
-        return model
-    
-    def __call__(self, states):
-        mean, log_std = self.model(states)
-        log_std = tf.clip_by_value(log_std, self.min_log_std, 
-                                       self.max_log_std)
-        return mean, log_std
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class Actor(keras.Model):       # a = tanh(mu + sigma * eps)
+  def __init__(self, n_states, n_actions, hidden=(128, 128)):
+    super().__init__()
+    self.net = dense_network(n_states, 2 * n_actions, hidden,
+                             last_scale=0.01)
 
-    def sample_action(self, state, reparameterize=False):
-        mean, log_std = self(state)
-        std = tf.exp(log_std)
-        dist = tfp.distributions.Normal(mean, std)
-
-        if reparameterize: # Reparameterization trick
-            z = mean + std * tf.random.normal(tf.shape(mean))
-        else:
-            z = dist.sample()
-
-        action = tf.tanh(z) * self.max_action 
-        squash = 1 - tf.math.pow(tf.tanh(z), 2) # squash values to (0,1)
-        squash = tf.clip_by_value(squash, 1e-6, 1.0)  # Avoid division by zero
-        log_prob = dist.log_prob(z) 
-        log_prob -= tf.math.log(squash)
-        log_prob = tf.math.reduce_sum(log_prob,  axis=-1, keepdims=True)
-        return action, log_prob
-  \end{pygments}
-\end{small}
-  \caption{Python code for the SAC Actor Class}
+  def call(self, s, eps):
+    """Return an action for each state and log pi(a|s)."""
+    mu, log_std = tf.split(self.net(s), 2, axis=1)
+    log_std = tf.clip_by_value(log_std, -20.0, 2.0)
+    u = mu + tf.exp(log_std) * eps           # reparameterisation
+    log_normal = -0.5 * (eps**2 + np.log(2 * np.pi)) - log_std
+    # log(1 - tanh(u)^2), written so that it never becomes log(0)
+    log_slope = 2.0 * (np.log(2.0) - u - tf.nn.softplus(-2.0 * u))
+    return tf.tanh(u), tf.reduce_sum(log_normal - log_slope, axis=1)
+\end{pygments}
+  \caption{The squashed Gaussian policy (\texttt{chap08/sac.py}).}
   \label{lst:sac_actor}
 \end{listing}
 
-\subsection{Critic Network}
-The \texttt{Critic} class estimates the Q-function $Q(s,a)$ by using a sequential deep network from
-the input state and action values. The output is a scalar value. 
+\subsection{The Agent}
+Listing~\ref{lst:sac_agent} shows the agent. The class
+\texttt{Critic} is that of DDPG (Listing~\ref{lst:ddpg_actor}), and the replay
+buffer is that of Chapter~\ref{chap:dqn}. The first 1000 actions are
+chosen uniformly at random to fill the buffer with varied data. After that, the
+policy explores by itself, and one update follows each environment step.
 
 \begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class Critic:
-    """ Approximates Q(s,a) function """
-    def __init__(self, obs_shape, action_shape, 
-                 learning_rate=1e-3,
-                 model=None):
-        self.obs_shape = obs_shape    # shape: (m,)
-        self.action_shape = action_shape  # shape: (n, )
-        self.lr = learning_rate        
-        # create NN model
-        if model is None:
-            self.model = self._build_net()
-        else:
-            self.model = tf.keras.models.clone_model(model)
-        self.optimizer = tf.keras.optimizers.Adam(self.lr)
-
-    def _build_net(self):
-        state_input = tf.keras.layers.Input(shape=self.obs_shape)
-        action_input = tf.keras.layers.Input(shape=self.action_shape)
-        concat = tf.keras.layers.Concatenate()([state_input, action_input])
-        out = tf.keras.layers.Dense(256, activation='relu',
-           kernel_initializer=tf.keras.initializers.HeUniform())(concat)
-        out = tf.keras.layers.Dense(256, activation='relu',
-           kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        out = tf.keras.layers.Dense(256, activation='relu',
-           kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        net_out = tf.keras.layers.Dense(1)(out)
-        model = tf.keras.Model(inputs=[state_input, action_input], 
-            outputs=net_out, name='critic')
-        model.summary()
-        return model
-
-    def __call__(self, states, actions):
-        """ Returns Q(s,a) value """
-        return self.model([states, actions])
-    
-  \end{pygments}
-\end{small}
-  \caption{Python code for the SAC Critic class definition}
-  \label{sec:sac_critic}
-\end{listing}
-
-\subsection{SAC Agent}
-The \texttt{SACAgent} class creates two critic models \texttt{self.critic\_1} and
-\texttt{self.critic\_2} and the corresponding two target models \texttt{self.target\_critic\_1} and
-\texttt{self.target\_critic\_2} respectively, one actor model \texttt{self.actor} and a replay
-buffer \texttt{self.buffer}. The target critic networks and the primary critic networks share the
-same weights in the beginning. The target weights are updated slowly over time using Polyak's
-averaging method. The temperature parameter $\alpha$ is also updated to minimize the loss function
-given by equation \eqref{eq:sac_alpha_loss}. The critic parameters are updated to minimize the soft
-Bellman residual loss functions given by equation \eqref{eq:sac_loss_critic}. The actor parameters
-are updated to maximize the loss function given by equation \eqref{eq:sac_actor_loss} which
-essentially tries to maximize the soft Q function while maintaining a high level of policy
-entropy. The performance of SAC algorithm can be improved by having multiple critic update steps for
-each actor update step. This helps in learning the Q function faster leading to better training
-stability and improved performance. 
-
-
-\begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
+\begin{pygments}[frame=single,indent=L]{python}
 class SACAgent:
-    def __init__(self, obs_shape, action_shape, 
-                 lr_a=1e-4, lr_c=3e-4, 
-                 lr_alpha=3e-4, alpha=0.2,
-                 gamma=0.99, polyak=0.999, 
-                 action_upper_bound=1.0,
-                 buffer_size=1000000, 
-                 batch_size=256,
-                 reward_scale=1.0,
-                 max_grad_norm=None, # required for gradient clipping
-                 actor_model=None,
-                 critic_model=None ):
+  def __init__(self, n_states, n_actions, hidden=(128, 128),
+               lr=1e-3, gamma=0.99, tau=0.005, batch_size=256,
+               buffer_size=1_000_000, train_start=1000, seed=0):
+    self.gamma, self.tau = gamma, tau
+    self.n_actions, self.batch_size = n_actions, batch_size
+    self.train_start = train_start
+    self.target_entropy = -float(n_actions)
+    self.rng = np.random.default_rng(seed)
+    self.memory = ReplayBuffer(buffer_size, seed=seed)
+    self.actor = Actor(n_states, n_actions, hidden)
+    self.critics = [Critic(n_states, n_actions, hidden)
+                    for _ in range(2)]
+    self.log_alpha = tf.Variable(0.0)        # the temperature is 1
+    s, a = tf.zeros((1, n_states)), tf.zeros((1, n_actions))
+    for net, x in [(self.actor, (s, a)), (self.critics[0], (s, a)),
+                   (self.critics[1], (s, a))]:
+      net(*x)                   # the first call creates the weights
+    self.create_targets(n_states, hidden)
+    self.actor_optimizer, self.critic_optimizer, \
+        self.alpha_optimizer = [keras.optimizers.Adam(lr)
+                                for _ in range(3)]
 
-        self.obs_shape = obs_shape
-        self.action_shape = action_shape
-        self.gamma = gamma  # Discount factor
-        self.polyak = polyak # Polyak averaging coefficient
-        self.batch_size = batch_size
-        self.buffer_size = buffer_size
-        self.actor_lr = lr_a
-        self.critic_lr = lr_c
-        self.alpha_lr = lr_alpha
-        self.reward_scale = reward_scale
-        self.max_grad_norm = max_grad_norm
-        self.name = 'SAC'
+  def create_targets(self, n_states, hidden):
+    self.critic_targets = [Critic(n_states, self.n_actions, hidden)
+                           for _ in range(2)]
+    for net, target in zip(self.critics, self.critic_targets):
+      target(tf.zeros((1, n_states)), tf.zeros((1, self.n_actions)))
+      target.set_weights(net.get_weights())
+    self.pairs = list(zip(self.critics, self.critic_targets))
 
-        # Initialize actor and critic networks
-        self.actor = Actor(obs_shape, action_shape, self.actor_lr, 
-                           action_upper_bound, model=actor_model)
-        self.critic_1 = Critic(obs_shape, action_shape, self.critic_lr, 
-                                                   model=critic_model)
-        self.critic_2 = Critic(obs_shape, action_shape, self.critic_lr, 
-                                                model=critic_model)
+  @tf.function(jit_compile=True)
+  def act(self, s, eps):
+    return self.actor(s, eps)[0]
 
-        # Target networks for soft updates
-        self.target_critic_1 = Critic(obs_shape, action_shape, 
-                           self.critic_lr, model=critic_model)
-        self.target_critic_2 = Critic(obs_shape, action_shape, 
-                           self.critic_lr, model=critic_model)
+  def greedy(self, state):      # no noise: a = tanh(mu)
+    eps = np.zeros((1, self.n_actions), np.float32)
+    return self.act(np.float32(state[None]), eps)[0].numpy()
 
-        # make alpha a trainable variable
-        self.log_alpha = tf.Variable(tf.math.log(alpha), 
-            dtype=tf.float32, trainable=True, name='log_alpha')
-        self.alpha_optimizer = tf.keras.optimizers.Adam(
-                                 learning_rate=self.alpha_lr)
+  def explore(self, state):
+    if len(self.memory) < self.train_start:  # random at first
+      return self.rng.uniform(-1, 1, self.n_actions).astype(
+          np.float32)
+    return self.act(np.float32(state[None]), self.noise(1))[0].numpy()
 
-        # Target entropy for action space 
-        self.target_entropy = tf.constant(-np.prod(self.action_shape), 
-                                                   dtype=tf.float32)  
+  def noise(self, n):
+    return self.rng.normal(size=(n, self.n_actions)).astype(
+        np.float32)
 
-        # Replay buffer
-        self.buffer = ReplayBuffer(self.buffer_size)  
-
-        # Initialize target networks with the same weights as the main networks
-        self.target_critic_1.model.set_weights(
-                     self.critic_1.model.get_weights())
-        self.target_critic_2.model.set_weights(
-                     self.critic_2.model.get_weights())
-
-    def update_target_networks(self):
-        """
-        Soft update target networks using Polyak averaging
-        """
-        for target_var, var in zip(self.target_critic_1.model.trainable_variables, 
-                                self.critic_1.model.trainable_variables):
-            target_var.assign(self.polyak * target_var + (1 - self.polyak) * var)
-
-        for target_var, var in zip(self.target_critic_2.model.trainable_variables, 
-                                self.critic_2.model.trainable_variables):
-            target_var.assign(self.polyak * target_var + (1 - self.polyak) * var)
-
-    def choose_action(self, state, evaluate=False):
-        """
-        Choose an action based on the current state
-        """
-        state = tf.expand_dims(tf.convert_to_tensor(state, dtype=tf.float32), axis=0)
-        action, _ = self.actor.sample_action(state, reparameterize=not evaluate)
-        action = tf.squeeze(action, axis=0)  # Remove batch dimension
-        return action.numpy()
-
-    def store_transition(self, state, action, reward, next_state, done):
-        """
-        Store a transition in the replay buffer
-        : inputs are numpy arrays
-        """
-        self.buffer.add((state, action, reward, next_state, done))
-
-    def update_critic(self, states, actions, rewards, next_states, dones):
-        """
-        Update the critic networks using the sampled transitions
-        : inputs are tensors
-        """
-
-        with tf.GradientTape(persistent=True) as tape:
-            # predict next_actions and log_probs for next states
-            next_actions, next_log_probs = self.actor.sample_action(next_states) 
-
-            # compute target Q-values using the target critic networks
-            target_q1 = self.target_critic_1(next_states, next_actions)
-            target_q2 = self.target_critic_2(next_states, next_actions)
-            min_target_q_next = tf.minimum(target_q1, target_q2) 
-
-            # Soft Bellman backup equation for target Q-value
-            # y = r + gamma * (1 - done) * (min_Q_target(s', a') - alpha * log_pi(a'|s'))
-            target_q_values = self.reward_scale * rewards + \
-                  self.gamma * (tf.ones_like(dones) - dones) * \
-                  (min_target_q_next - tf.exp(self.log_alpha) * next_log_probs)
-            
-            # compute current Q-values
-            current_q1 = self.critic_1(states, actions)
-            current_q2 = self.critic_2(states, actions)
-
-            # compute critic losses
-            critic_1_loss = tf.reduce_mean(tf.square(current_q1 - target_q_values))
-            critic_2_loss = tf.reduce_mean(tf.square(current_q2 - target_q_values))
-
-        # compute gradients for critic networks
-        critic_1_grads = tape.gradient(critic_1_loss, self.critic_1.model.trainable_variables)
-        critic_2_grads = tape.gradient(critic_2_loss, self.critic_2.model.trainable_variables)  
-
-        if self.max_grad_norm is not None:
-            # Clip gradients to avoid exploding gradients
-            critic_1_grads, _ = tf.clip_by_global_norm(critic_1_grads, self.max_grad_norm)
-            critic_2_grads, _ = tf.clip_by_global_norm(critic_2_grads, self.max_grad_norm)
-
-        # apply gradients to the critic networks if gradients are not None
-        if critic_1_grads is not None:
-            self.critic_1.optimizer.apply_gradients(zip(critic_1_grads, 
-                                            self.critic_1.model.trainable_variables))
-        if critic_2_grads is not None:
-            self.critic_2.optimizer.apply_gradients(zip(critic_2_grads, 
-                                            self.critic_2.model.trainable_variables))
-
-        mean_c_loss = (critic_1_loss + critic_2_loss) / 2.0
-        return mean_c_loss
-
-    def update_actor(self, states):
-        """
-        Update the actor network
-        inputs are tensors
-        outputs: actor_loss and alpha_loss
-        """
-
-        with tf.GradientTape(persistent=True) as tape:
-            # Sample actions and log probabilities for current states
-            new_actions, log_probs = self.actor.sample_action(states)
-
-            # Compute Q-values for the sampled actions
-            q1_new = self.critic_1(states, new_actions)
-            q2_new = self.critic_2(states, new_actions)
-            min_q = tf.minimum(q1_new, q2_new)
-
-            # Actor loss is the mean of the Q-values minus the entropy term
-            # Actor loss (maximize soft Q-value, incorporating entropy)
-            # J_pi = E_s,a~pi [alpha * log_pi(a|s) - Q(s,a)] -> minimize -J_pi
-            actor_loss = tf.reduce_mean(tf.exp(self.log_alpha) * log_probs - min_q)
-
-            # alpha loss is computed as the mean of the target entropy minus the log probability
-            alpha_loss = tf.reduce_mean(tf.negative(self.log_alpha) * \
-                                          (log_probs + self.target_entropy))
-
-        # Compute gradients for the actor network
-        actor_grads = tape.gradient(actor_loss, self.actor.model.trainable_variables)
-        # Compute gradients for alpha
-        alpha_grads = tape.gradient(alpha_loss, [self.log_alpha])
-
-        if self.max_grad_norm is not None:
-            # Clip gradients to avoid exploding gradients
-            actor_grads, _ = tf.clip_by_global_norm(actor_grads, self.max_grad_norm)
-            alpha_grads, _ = tf.clip_by_global_norm(alpha_grads, self.max_grad_norm)
-
-        # Apply gradients to the actor network if gradients are not None
-        if actor_grads is not None:
-            self.actor.optimizer.apply_gradients(zip(actor_grads, 
-                                            self.actor.model.trainable_variables)) 
-
-        # Apply gradients to alpha if gradients are not None
-        if alpha_grads is not None: 
-            self.alpha_optimizer.apply_gradients(zip(alpha_grads, [self.log_alpha]))
-        return actor_loss, alpha_loss
-
-    def train(self, update_per_step=1):
-        if len(self.buffer) < self.batch_size:
-            return 0, 0, 0
-
-        c_losses, a_losses, alpha_losses = [], [], []
-        for _ in range(update_per_step):
-
-            # Sample a batch of transitions from the replay buffer
-            states, actions, rewards, next_states, dones = \
-                  self.buffer.sample_unpacked(self.obs_shape, self.action_shape, self.batch_size)
-
-            states = tf.convert_to_tensor(states, dtype=tf.float32)
-            actions = tf.convert_to_tensor(actions, dtype=tf.float32)       
-            rewards = tf.convert_to_tensor(rewards, dtype=tf.float32)
-            next_states = tf.convert_to_tensor(next_states, dtype=tf.float32)
-            dones = tf.convert_to_tensor(dones, dtype=tf.float32)
-
-            # Update Critic networks
-            critic_loss = self.update_critic(states, actions, rewards, next_states, dones)
-            actor_loss, alpha_loss = self.update_actor(states)
-
-            # Update target networks
-            self.update_target_networks()
-
-            c_losses.append(critic_loss)
-            a_losses.append(actor_loss)
-            alpha_losses.append(alpha_loss)
-        mean_critic_loss = tf.reduce_mean(c_losses)
-        mean_actor_loss = tf.reduce_mean(a_losses)
-        mean_alpha_loss = tf.reduce_mean(alpha_losses)
-        return mean_critic_loss, mean_actor_loss, mean_alpha_loss
-  \end{pygments}
-\end{scriptsize}
-\caption{Python code for implementing SAC agent class}
-\label{lst:sac_agent}
+  def observe(self, *transition):
+    self.memory.add(transition)
+    if len(self.memory) >= self.train_start:
+      batch = unpack(self.memory.sample(self.batch_size))
+      self.update(*[x.astype(np.float32) for x in batch],
+                  self.noise(self.batch_size),
+                  self.noise(self.batch_size))
+\end{pygments}
+  \caption{The SAC agent (\texttt{chap08/sac.py}).}
+  \label{lst:sac_agent}
 \end{listing}
 
-\subsection{Replay Buffer}
-As mentioned before, SAC is an off-policy algorithm where the experiences are first stored in a replay
-buffer and then sampled in batches during training phase. The replay buffer used here is the same
-one discussed in Section \ref{sec:replay_buffer}. The Python class for implementing replay buffer is
-provided in the code listing \ref{lst:replay_buffer}. We augment this class by providing an
-additional method \texttt{sample\_unpacked()} that unpacks the samples into 
+The method \texttt{update()} in Listing~\ref{lst:sac_update} follows
+Algorithm~\ref{alg:sac}. The target $y$ is computed outside the gradient
+tape, so it is treated as a constant. In the actor's update, the gradient flows
+through the critics, but only the weights of the actor are changed.
 
 \begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
-    def sample_unpacked(self, obs_shape, action_shape, batch_size=24):
-        """ Returns a batch of experiences as a tuple of numpy arrays.
-        Input: 
-            batch_size: int
-            obs_shape: tuple, shape of the observation space
-        returns: (states, actions, rewards, next_states, dones) """
+\begin{pygments}[frame=single,indent=L]{python}
+  def soft_value(self, critics, s, a, log_pi):
+    q = tf.minimum(critics[0](s, a), critics[1](s, a))
+    return q - tf.exp(self.log_alpha) * log_pi
 
-        mini_batch = self.sample(batch_size)
-        assert len(mini_batch[0]) == 5, "Each experience tuple must have 5 elements: (s,a,r,s',d)"
-        states = np.zeros((batch_size, *obs_shape))
-        next_states = np.zeros((batch_size, *obs_shape))
-        actions = np.zeros((batch_size, *action_shape))
-        rewards = np.zeros((batch_size, 1))
-        dones = np.zeros((batch_size, 1))
+  def next_value(self, s_next, eps):
+    a_next, log_pi = self.actor(s_next, eps)
+    return self.soft_value(self.critic_targets, s_next, a_next,
+                           log_pi)
 
-        for i in range(len(mini_batch)):
-            states[i] = mini_batch[i][0]
-            actions[i] = mini_batch[i][1]
-            rewards[i] = mini_batch[i][2]
-            next_states[i] = mini_batch[i][3]
-            dones[i]  = mini_batch[i][4]
-        return states, actions, rewards, next_states, dones
-  \end{pygments}
-\end{scriptsize}
-  \caption{Method to sample experiences from the replay buffer and convert them into numpy arrays}
-  \label{lst:sample_unpacked}
+  @tf.function(jit_compile=True)
+  def update(self, s, a, r, s_next, terminated, eps, eps_next):
+    # critics: both learn the same target
+    y = r + self.gamma * (1.0 - terminated) * self.next_value(
+        s_next, eps_next)
+    with tf.GradientTape() as tape:
+      loss = tf.add_n([tf.reduce_mean((y - critic(s, a))**2)
+                       for critic in self.critics])
+    weights = [w for c in self.critics for w in c.trainable_variables]
+    self.critic_optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+    # actor: a high Q value and a high entropy
+    with tf.GradientTape() as tape:
+      a_new, log_pi = self.actor(s, eps)
+      value = self.soft_value(self.critics, s, a_new, log_pi)
+      loss = -tf.reduce_mean(value)
+    weights = self.actor.trainable_variables
+    self.actor_optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+    self.update_value(s, value)
+    # temperature: rises while the entropy is below its target
+    with tf.GradientTape() as tape:
+      loss = -tf.exp(self.log_alpha) * tf.reduce_mean(
+          log_pi + self.target_entropy)
+    self.alpha_optimizer.apply_gradients(
+        [(tape.gradient(loss, self.log_alpha), self.log_alpha)])
+    # target networks: Polyak averaging
+    for net, target in self.pairs:
+      for w, w_target in zip(net.trainable_variables,
+                             target.trainable_variables):
+        w_target.assign(self.tau * w + (1.0 - self.tau) * w_target)
+\end{pygments}
+  \caption{One SAC update of the critics, the actor, the temperature and the target
+  networks (\texttt{chap08/sac.py}).}
+  \label{lst:sac_update}
 \end{listing}
 
-
-\subsection{Value Network}
-The above implementation uses the minimum of two target critics minus the entropy term as the target
-for training the critic networks. In practice, this target can be noisy or biased early in training
-when the critics are not yet accurate. This can destabilize the learning process. This can be
-avoided by using a separate value network to provide a smoother target for critic training. The use
-a separate value network reduces variances and stabilizes learning. The Python code for creating a
-value network class is provided in code listing \ref{lst:value_net}.
+The training loop in Listing~\ref{lst:sac_train} is almost the same as that of
+DDPG. It stores \texttt{terminated} and not \texttt{truncated}: Pendulum
+and the robot arm never reach a terminal state, and their episodes are only cut off by the
+time limit.
 
 \begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class ValueNetwork():
-    """  Approximates V(s) function   """
-    def __init__(self, obs_shape, 
-                 learning_rate=1e-3,
-                 model=None):
-        self.obs_shape = obs_shape
-        self.lr = learning_rate
-        # create NN model
-        if model is None:
-            self.model = self._build_net()
-        else:
-            self.model = tf.keras.models.clone_model(model)
-        self.optimizer = tf.keras.optimizers.Adam(self.lr)
-
-    def _build_net(self):
-        inp = tf.keras.layers.Input(shape=self.obs_shape)
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(inp)
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        out = tf.keras.layers.Dense(256, activation='relu',
-                kernel_initializer=tf.keras.initializers.HeUniform())(out)
-        net_out = tf.keras.layers.Dense(1)(out)
-        model = tf.keras.Model(inputs=inp, outputs=net_out, name='value_network')
-        model.summary()
-        return model
-
-    def __call__(self, states):
-        """ Returns V(s) value  """
-        v = self.model(states)  
-        return v  
-  \end{pygments}
-\end{small}
-  \caption{Python class for creating a value network}
-  \label{lst:value_net}
+\begin{pygments}[frame=single,indent=L]{python}
+def train_sac(env, agent, n_steps, seed=0):
+  end_steps, scores, alphas = [], [], []
+  state, _ = env.reset(seed=seed)
+  score = 0.0
+  for step in range(1, n_steps + 1):
+    action = agent.explore(state)
+    next_state, reward, terminated, truncated, _ = env.step(action)
+    agent.observe(state, action, float(reward), next_state,
+                  terminated)
+    state = next_state
+    score += float(reward)
+    if terminated or truncated:
+      end_steps.append(step)
+      scores.append(score)
+      alphas.append(float(np.exp(agent.log_alpha.numpy())))
+      state, _ = env.reset()
+      score = 0.0
+  return end_steps, scores, alphas
+\end{pygments}
+  \caption{Training a SAC agent (\texttt{chap08/sac.py}).}
+  \label{lst:sac_train}
 \end{listing}
 
-\subsection{SAC Agent with a separate value network}
-The SAC agent class remains mostly same as before with the following changes. The agent has one
-actor model, two critic models, a replay buffer and one primary value model and a target value
-model. The two critics are updated by using value network to compute the q-target values. It reduces
-variance and enhances the stability of the algorithm.  The target value network is updated using
-Polyak averaging. We call this agent as 'SAC2' agent to differentiate from the previous
-implementation that does not use a value network.
-
+\subsection{The Version with a Value Network}
+\label{sec:sac_value}
+The first version of SAC \cite{haarnoja2018offpolicy} had a fixed temperature and a
+fourth trained network, the value network $V_\psi(s)$. Its target network $V_{\psi'}$ takes
+the place of the two target critics:
+\begin{align}
+  y &= r + \gamma(1-d)\,V_{\psi'}(s') \label{eq:sac_v_target}\\
+  L(\psi) &= \mathbb{E}_{s\sim\mathscr{D},\,\tilde{a}\sim\pi_\theta(\cdot|s)}
+  \left[\Big(V_\psi(s) - \big(\min_{i=1,2}Q_{\phi_i}(s,\tilde{a}) -
+  \alpha\log\pi_\theta(\tilde{a}|s)\big)\Big)^2\right]
+  \label{eq:sac_v_loss}
+\end{align}
+The value network learns \eqref{eq:soft_v}. Its target must therefore be computed for
+the \emph{same} state $s$, with an action of the current policy, and not
+for the next state $s'$. Listing~\ref{lst:sac_value} implements this version as a subclass. The
+only difference from Listing~\ref{lst:sac_agent} is the value network. In
+particular, the temperature is learned here too, so that the comparison is
+only about the value network.
 
 \begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
-class SACAgent:
-    """  Soft Actor-Critic Agent """
-    def __init__(self, obs_shape, action_shape,
-               action_upper_bound=1.0, <other args ...>):
-        self.obs_shape = obs_shape
-        self.action_shape = action_shape
-        self.action_size = action_shape[0]
-        self.action_upper_bound = action_upper_bound
-        self.batch_size = batch_size
-        self.name = 'SAC2'
-        self.target_entropy = -np.prod(action_shape)  # Target entropy = -|A|
-        <snip>
-        
-        # Initialize networks
-        self.actor = Actor(obs_shape, action_shape, lr_a, 
-                                 action_upper_bound, model=actor_model)
-        self.critic_1 = Critic(obs_shape, action_shape, 
-                                 learning_rate=self.actor_lr, model=critic_model)
-        self.critic_2 = Critic(obs_shape, action_shape, 
-                                 learning_rate=self.critic_lr, model=critic_model)
-        self.value_network = ValueNetwork(obs_shape, 
-                                 learning_rate=self.critic_lr, model = value_model)
+\begin{pygments}[frame=single,indent=L]{python}
+class SACValueAgent(SACAgent):
+  def __init__(self, *args, lr=1e-3, **kwargs):
+    super().__init__(*args, lr=lr, **kwargs)
+    self.value_optimizer = keras.optimizers.Adam(lr)
 
-        # create a replay buffer
-        self.buffer = ReplayBuffer(self.buffer_size)
+  def create_targets(self, n_states, hidden):
+    self.value, self.value_target = [
+        dense_network(n_states, 1, hidden) for _ in range(2)]
+    self.value_target.set_weights(self.value.get_weights())
+    self.pairs = [(self.value, self.value_target)]
 
-        # Target networks for stability
-        self.target_value_network = ValueNetwork(obs_shape, learning_rate=self.critic_lr)
-        self.target_value_network.model.set_weights(self.value_network.model.get_weights())
+  def next_value(self, s_next, eps):
+    return self.value_target(s_next)[:, 0]
 
-        # Initialize alpha (temperature parameter)
-        self.log_alpha = tf.Variable(tf.math.log(alpha), trainable=True, dtype=tf.float32)
-        self.alpha_optimizer = tf.keras.optimizers.Adam(learning_rate=self.alpha_lr)
-
-
-    def choose_action(self, state, evaluate=False):
-        """ same as before """  
-        pass
-    
-    def store_transition(self, state, action, reward, next_state, done):
-        """ same as before """
-        pass
-
-    def update_target_networks(self):
-        """ Update only target value network using Polyak averaging   """
-        for target_var, var in zip(self.target_value_network.model.trainable_variables,
-                                   self.value_network.model.trainable_variables):
-            target_var.assign(self.polyak * target_var + (1 - self.polyak) * var)
-            
-    def update_value_network(self, states, next_states):
-        with tf.GradientTape() as tape:
-            next_actions, next_log_probs = self.actor.sample_action(next_states)
-            next_q1 = self.critic_1(next_states, next_actions)
-            next_q2 = self.critic_2(next_states, next_actions)
-            next_q = tf.minimum(next_q1, next_q2)
-            value_target = next_q - tf.exp(self.log_alpha) * next_log_probs
-            value = self.value_network(states)
-            value_loss = tf.reduce_mean(tf.square(value - value_target))
-
-        value_grads = tape.gradient(value_loss, self.value_network.model.trainable_variables)
-
-        if self.max_grad_norm is not None:
-            value_grads, _ = tf.clip_by_global_norm(value_grads, self.max_grad_norm)
-
-        if value_grads is not None:
-            # Apply gradients to the value network
-            self.value_network.optimizer.apply_gradients(zip(value_grads, \
-                                            self.value_network.model.trainable_variables))
-        return value_loss 
-
-    def update_critic(self, states, actions, rewards, next_states, dones):
-        with tf.GradientTape(persistent=True) as tape:
-            q1 = self.critic_1(states, actions)
-            q2 = self.critic_2(states, actions)
-            next_v = self.target_value_network(next_states)
-            target_q = self.reward_scale * rewards + self.gamma * (1 - dones) * next_v
-            critic_1_loss = tf.reduce_mean(tf.square(target_q - q1))
-            critic_2_loss = tf.reduce_mean(tf.square(target_q - q2))
-
-        critic_1_grads = tape.gradient(critic_1_loss, self.critic_1.model.trainable_variables)
-        critic_2_grads = tape.gradient(critic_2_loss, self.critic_2.model.trainable_variables)
-
-        if self.max_grad_norm is not None:
-            critic_1_grads, _ = tf.clip_by_global_norm(critic_1_grads, self.max_grad_norm)
-            critic_2_grads, _ = tf.clip_by_global_norm(critic_2_grads, self.max_grad_norm)
-
-        if critic_1_grads is not None:
-            self.critic_1.optimizer.apply_gradients(zip(critic_1_grads, \
-                                            self.critic_1.model.trainable_variables))
-        if critic_2_grads is not None:
-            self.critic_2.optimizer.apply_gradients(zip(critic_2_grads, \
-                                            self.critic_2.model.trainable_variables))
-        return critic_1_loss, critic_2_loss
-
-    def update_actor(self, states):
-        """ same as before """  
-        pass
-
-    def train(self):
-        """
-        Train the agent using a batch of transitions from the replay buffer
-        """
-
-        if len(self.buffer) < self.batch_size:
-            return 0, 0, 0, 0
-        
-        # Sample a batch of transitions from the replay buffer
-        states, actions, rewards, next_states, dones = \
-               self.buffer.sample_unpacked(self.obs_shape,
-                           self.action_shape, self.batch_size)
-        # Convert to tensors
-        states = tf.convert_to_tensor(states, dtype=tf.float32)
-        actions = tf.convert_to_tensor(actions, dtype=tf.float32)
-        rewards = tf.convert_to_tensor(rewards, dtype=tf.float32)
-        next_states = tf.convert_to_tensor(next_states, dtype=tf.float32)
-        dones = tf.convert_to_tensor(dones, dtype=tf.float32)
-
-        # Update value network
-        value_loss = self.update_value_network(states, next_states)
-
-        # Update critic networks
-        critic_1_loss, critic_2_loss = self.update_critic(states, actions, 
-                                             rewards, next_states, dones)
-
-        critic_loss = (critic_1_loss + critic_2_loss)/2.0 
-
-        # Update actor network
-        actor_loss, alpha_loss = self.update_actor(states)
-
-        # Update target networks
-        self.update_target_networks()
-        return value_loss, critic_loss, actor_loss, alpha_loss
-  \end{pygments}
-\end{scriptsize}
-  \caption{SAC agent class with a separate value network}
-  \label{lst:sac_agent_2}
+  def update_value(self, s, value):
+    # the target is the soft value of the SAME state s, with an
+    # action of the current policy
+    with tf.GradientTape() as tape:
+      loss = tf.reduce_mean((value - self.value(s)[:, 0])**2)
+    weights = self.value.trainable_variables
+    self.value_optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+\end{pygments}
+  \caption{SAC with a value network (\texttt{chap08/sac\_value.py}).}
+  \label{lst:sac_value}
 \end{listing}
 
+\section{Experiments}
+All experiments use networks with two hidden layers of 128 units and a learning
+rate of 0.001. On Lunar Lander, we set $\gamma=0.995$, because the reward for landing comes late in
+the episode, and $\gamma=0.99$ otherwise. We chose these settings in 29 preliminary
+runs with other seeds (\texttt{chap08/results/preliminary\_runs.json}), 17 of them on Lunar Lander, almost all with plain
+SAC. The version with a value network uses the same settings, which were not tuned for it.
 
-\subsection{Training a SAC agent}
-The function for training a SAC agent on a given problem environment is provided in the code listing
-\ref{lst:train_sac}. The agent generates action as per its own policy and saves the experiences in a
-replay buffer. 
+Table~\ref{tab:sac_results} summarises the results. The following sections discuss
+the three problems in turn.
 
-\begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
-def train_sac_agent(env, agent, num_episodes=1500, 
-                    stop_score=-200, 
-                    warmup_steps=1000,
-                    update_per_step=1,
-                    log_freq=100):
-    
-    print('Environment name: ', env.spec.id)
-    print('RL Agent name:', agent.name)
-    
-    ep_scores = []
-    best_score = -np.inf
-    total_steps = 0
-    a_loss, c_loss, alpha_loss = 0, 0, 0 
-    if SAC2:
-        v_loss = 0
-    for e in range(num_episodes):
-        done = False
-        truncated = False
-        state = env.reset()[0]
-        ep_score = 0
-        ep_steps = 0
-        c_losses, a_losses, alpha_losses = [], [], []
-        if SAC2:    
-            v_losses = []
-        while not done and not truncated:
-            
-            if total_steps < warmup_steps:
-                action = env.action_space.sample()
-            else:
-                # Use the agent's policy to select an action
-                action = agent.choose_action(state)
-                
-            next_state, reward, done, truncated, _ = env.step(action)
-            agent.store_transition(state, action, reward, next_state, done)
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap08_sac}
+  \caption{Results of SAC. Each trained policy was evaluated without
+    noise on the same 100 episodes; the mean return is averaged over the
+    training seeds, with the lowest and the highest seed in brackets. For the robot arm, the success rate is the
+    share of episodes that end with the gripper within 5~cm of the goal, averaged over the seeds.}
+  \label{tab:sac_results}
+\end{table}
 
-            state = next_state
-            ep_score += reward
-            ep_steps += 1
-            total_steps += 1
-
-            # train the agent
-            if total_steps >= warmup_steps: 
-                c_l, a_l, ap_l = agent.train(update_per_step=update_per_step)   
-                c_losses.append(c_l)
-                a_losses.append(a_l)
-                alpha_losses.append(ap_l)            
-        # while loop ends here - end of episode
-        ep_scores.append(ep_score)
-        c_loss = np.mean(c_losses) 
-        a_loss = np.mean(a_losses) 
-        alpha_loss = np.mean(alpha_losses) 
-
-        if e % log_freq == 0:
-            print(f'e:{e}, ep_score:{ep_score:.2f}, avg_ep_score:{np.mean(ep_scores):.2f},\
-            avg100score:{np.mean(ep_scores[-100:]):.2f}, \
-                best_score:{best_score:.2f}')
-        
-        if ep_score > best_score:
-            best_score = ep_score
-            agent.save_weights(filename='ll_sac.weights.h5')
-            print(f'Best Score: {ep_score:.2f}, episode: {e}. Model saved.')
-
-        if np.mean(ep_scores[-100:]) > stop_score:
-            print('The problem is solved in {} episodes'.format(e))
-            break
-    # for loop ends here
-  \end{pygments}
-\end{scriptsize}
-  \caption{Function for training a SAC agent on a given problem environment}
-  \label{lst:train_sac}
-\end{listing}
-
-\subsection{Solving \texttt{Pendulum-v1} Problem using SAC}
-The main code for training the SAC agent on \texttt{Pendulum-v1} is provided in the code listing
-\ref{lst:pendu_sac}. It is an environment with continuous action space. The training performance of the SAC
-agent for this environment is shown in Figure \ref{fig:pendu_sac2}. As one can see, the problem is
-solved in about 100 episodes when the average of last 100 episodes (\texttt{Avg100Score}) exceeds a
-value of -200. The best episodic score achieved is about -0.6. 
+\subsection{Pendulum}
+\index{Environment!Gym!Pendulum}
+Listing~\ref{lst:pendu_sac} trains SAC on \texttt{Pendulum-v1}, which was
+described in Chapter~\ref{chap:pgm}. The settings are the default values of
+the agent.
 
 \begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-from sac import SACAgent
-if __name__ == "__main__":
-    # Create the gym environment
-    env = gym.make('Pendulum-v1', g=9.81)
+\begin{pygments}[frame=single,indent=L]{python}
+import numpy as np
+from sac import SACAgent, train_sac
+from sac_utils import evaluate, make_env, seed_everything
 
-    obs_shape = env.observation_space.shape
-    action_shape = env.action_space.shape
-    print(f"Observation shape: {obs_shape}, Action shape: {action_shape}")
-    action_upper_bound = env.action_space.high[0]  # Assuming continuous action space
-    print(f"Action upper bound: {action_upper_bound}")
-    print(f"Action lower bound: {env.action_space.low}")
-
-    # Initialize the SAC agent
-    agent = SACAgent(obs_shape, action_shape,
-                     action_upper_bound=action_upper_bound,
-                     reward_scale=1.0,
-                     buffer_size=1000000,
-                     batch_size=256,
-                     max_grad_norm=None)
-
-
-    # train the agent
-    train_sac_agent(env, agent, num_episodes=1500,
-                    stop_score=-200)
-    
-  \end{pygments}
-\end{scriptsize}
-  \begin{framed}
-    \begin{scriptsize}
-    \begin{verbatim}
-Output:
-Observation shape: (3,), Action shape: (1,)
-Action upper bound: 2.0
-Action lower bound: [-2.]
-Environment name:  Pendulum-v1
-RL Agent name: SAC
-e:0, ep_score:-773.44, avg_ep_score:-773.44, avg100score:-773.44, best_score:-inf
-Best Score: -773.44, episode: 0. Model saved.
-Best Score: -662.23, episode: 50. Model saved.
-Best Score: -522.63, episode: 55. Model saved.
-Best Score: -388.88, episode: 56. Model saved.
-Best Score: -261.68, episode: 61. Model saved.
-Best Score: -132.35, episode: 62. Model saved.
-Best Score: -129.37, episode: 66. Model saved.
-Best Score: -129.07, episode: 68. Model saved.
-Best Score: -127.75, episode: 74. Model saved.
-Best Score: -126.07, episode: 76. Model saved.
-Best Score: -1.27, episode: 79. Model saved.
-Best Score: -1.17, episode: 83. Model saved.
-e:100, ep_score:-120.53, avg_ep_score:-788.01, avg100score:-788.15, best_score:-1.17
-Best Score: -1.13, episode: 109. Model saved.
-Best Score: -0.98, episode: 116. Model saved.
-Best Score: -0.85, episode: 122. Model saved.
-The problem is solved in 154 episodes
-    \end{verbatim}
-  \end{scriptsize}
-  \end{framed}
-  \caption{Main program for solving \texttt{Pendulum-v1} using SAC}
+seed_everything(0)
+env = make_env("Pendulum-v1")
+agent = SACAgent(n_states=3, n_actions=1)
+end_steps, scores, alphas = train_sac(env, agent, n_steps=20_000)
+for i in range(0, 100, 20):
+  print(f"episodes {i:2d}-{i + 19:2d}: "
+        f"mean return {np.mean(scores[i:i + 20]):8.1f}, "
+        f"temperature {alphas[i + 19]:.3f}")
+result = evaluate(env, agent.greedy, n_episodes=100)
+print(f"Greedy policy: mean return {result['mean_return']:.1f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap08_pendulum.out}
+\end{framed}
+  \caption{SAC on Pendulum (\texttt{chap08/pendu\_sac.py}).}
   \label{lst:pendu_sac}
 \end{listing}
 
+Figure~\ref{fig:sac_pendu} shows the learning curves. After about 5000 steps, or 25 episodes, the agents
+swing the pendulum up. The final mean return is $-132$, and all five seeds lie between $-133$ and
+$-131$. In Chapter~\ref{chap:pgm}, DDPG reached $-139$ after the same number of steps, with seeds between $-149$ and
+$-133$. SAC is slightly better and varies less, but both
+solve the problem. The comparison is not exact, as the DDPG agents used larger networks
+and smaller batches. The two versions of SAC can hardly be distinguished here.
+
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.15]{./figures/chap08/pendulum_v1_sac.png}
-  \caption{Training performance of SAC2 agent for solving \texttt{Pendulum-v1} problem}
-  \label{fig:pendu_sac2}
+  \includegraphics[width=0.85\textwidth]{./figures/chap08/pendulum_curves.png}
+  \caption{SAC on Pendulum: the return of the training episodes, averaged
+    over the last 10 episodes. The line is the mean over five seeds and
+    the band the range from the lowest to the highest seed.}
+  \label{fig:sac_pendu}
 \end{figure}
 
-\subsection{Solving \texttt{LunarLander-v3-Continuous} Problem using SAC}
-\index{Environment!Gym!LunarLander-Continuous-v3}
-In this version of the environment, both the observation and the action spaces are continuous. The
-specific details of the environment is provided in Table \ref{tab:llv3cont_param}. An episode is
-considered a solution if it scores at least 200 points. The main code for training a SAC agent to
-solve this problem is provide in the listing \ref{lst:llv3cont_sac}. The training performance of the
-SAC agent on this environment is shown in Figure \ref{fig:llv3cont_sac}. As one can observe, the
-agent successfully solves this problem by achieving an \texttt{avg100score} of about 200 and best
-episodic score of about 300 by training over 350 episodes.  
+\subsection{Lunar Lander with Continuous Actions}
+\index{Environment!Gym!Lunar Lander}
+In the continuous version of Lunar Lander, the action has two components between $-1$ and
+1, for the main engine and the side engines. We trained both versions of SAC for
+200\,000 steps (\texttt{chap08/ll\_sac.py}; Figure~\ref{fig:sac_ll}).
 
-
-\begin{table*}[htbp]
-  \caption{\small Parameters for \texttt{LunarLanderContinuous-v3} Environment}
-  \label{tab:llv3cont_param}
+\begin{figure}[htbp]
   \centering
-  \resizebox{\textwidth}{!}{
-  \begin{tabular}{|c|c|c|c|c|c|}\hline
-    Variables & Shape & Type & Elements & Min & Max \\ \hline 
-    Observation, state $s$ & (8,) & Box (Continuous) & {\scriptsize Position $(x,y,\theta)$,
-    and velocities $(\dot{x}, \dot{y},
-  \dot{\theta})$, two booleans representing leg contact with ground} & -10 & 10 \\ \hline
-  Action, $a$ & (2, ) & Box (Continuous) & {\scriptsize Throttle of left and right engines} & -1 & 1 \\ \hline
-  Reward, $r$ & () & - & {\scriptsize Variable reward is granted for each step} & - & - \\ \hline 
-\end{tabular}}
-\end{table*}
+  \includegraphics[width=0.85\textwidth]{./figures/chap08/lunarlander_curves.png}
+  \caption{SAC on Lunar Lander with continuous actions: the return of the
+    training episodes, averaged over the last 20 episodes. The line is the
+    mean over five seeds and the band the range from the lowest to the
+    highest seed.}
+  \label{fig:sac_ll}
+\end{figure}
+
+Four of the five SAC agents solve the problem, with mean returns between 262 and 273, and
+they score at least 200 in 96 to 100\% of the evaluation
+episodes. The fifth has a mean return of $-15$ and never reaches 200. Its episodes last 994 steps on average, close to the
+limit of 1000. We trained this agent again and recorded its flights
+(\texttt{chap08/ll\_failed\_seed.py}). It sinks so slowly that the time runs out before
+it lands: in 98 of the 100 episodes, neither leg touches the ground at the end. It has learned
+not to crash, but not to land. The mean of 212 in the table hides this difference between success and
+failure. In our preliminary runs, all three seeds with these settings had solved the
+problem, so three seeds were not enough to see how often SAC fails.
+
+PPO in Chapter~\ref{chap:pgm} solved the same problem with two of three
+seeds after 300\,000 steps. SAC needed fewer steps, but each step costs
+more, because SAC makes one update of all networks for every step. In our runs, 200\,000 steps of SAC took
+about 34 minutes on one processor core, and 300\,000 steps of PPO
+less than 10 minutes. SAC is the better choice when the environment is slow or expensive, as with a
+real robot. When simulation is cheap, PPO can be faster.
+
+\subsection{A Robot Arm: FetchReachDense}
+\label{sec:fetch}
+\index{Environment!Gym!Fetch Reach}
+The last problem is a simulated robot arm with seven joints
+\cite{plappert2018multi,fetchreachgym}. It is part of the package
+\texttt{gymnasium-robotics} and uses the physics simulator
+MuJoCo.\footnote{\url{https://mujoco.org/}} The task is to move the gripper to a goal position, which is
+chosen at random at the start of each episode, and to keep it there. In
+\texttt{FetchReachDense-v4}, the reward of each step is the negative distance between
+the gripper and the goal in metres. An episode always has 50 steps and counts as a
+success if the distance at the end is less than 5~cm. Table~\ref{tab:freach_param} describes the
+environment.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{lp{0.68\textwidth}}
+    \hline
+    Observation & Dictionary with three vectors: \texttt{observation} (10 numbers: position and
+      velocity of the gripper and its two fingers), \texttt{achieved\_goal} (position of the
+      gripper, 3 numbers) and \texttt{desired\_goal} (position of the goal, 3 numbers)\\
+    Action & 4 numbers between $-1$ and 1: the desired movement of the gripper in the directions
+      $x$, $y$ and $z$, and the opening of the fingers, which has no effect on this task\\
+    Reward & Negative distance between the gripper and the goal\\
+    Episode & 50 steps, no terminal states\\
+    \hline
+  \end{tabular}
+  \caption{The environment \texttt{FetchReachDense-v4}.}
+  \label{tab:freach_param}
+\end{table}
+
 \begin{listing}
-  \begin{scriptsize}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-from sac2 import SACAgent
-if __name__ == "__main__":
-    # Create the LunarLanderContinuous-v3 environment
-    env = gym.make('LunarLander-v3', continuous=True)
+\begin{pygments}[frame=single,indent=L]{python}
+import numpy as np
+from sac import SACAgent, train_sac
+from sac_utils import evaluate, make_env, seed_everything
 
-    obs_shape = env.observation_space.shape
-    action_shape = env.action_space.shape
-    print(f"Observation shape: {obs_shape}, Action shape: {action_shape}")
-    action_upper_bound = env.action_space.high  # Assuming continuous action space
-    print(f"Action upper bound: {action_upper_bound}")
-    print(f"Action lower bound: {env.action_space.low}")
-
-    # Initialize the SAC agent
-    agent = SACAgent(obs_shape, action_shape,
-                 buffer_size=1000000,
-                 batch_size=256,
-                 action_upper_bound=action_upper_bound,
-                 reward_scale=1.0,
-                 lr_a=0.001, lr_c=1e-4, lr_alpha=1e-4,
-                 polyak=0.995)
-
-    # train the agent
-    train_sac_agent(env, agent, num_episodes=1500,
-                    max_score=500, min_score=-300,
-                    stop_score=200,
-                    update_per_step=1,
-                    wandb_log=True)
-    
-  \end{pygments}
-\end{scriptsize}
+seed_everything(0)
+env = make_env("FetchReachDense-v4")
+n_states = env.observation_space.shape[0]
+print("State:", n_states, "numbers; action:", env.action_space)
+agent = SACAgent(n_states, n_actions=4)
+end_steps, scores, alphas = train_sac(env, agent, n_steps=20_000)
+for i in range(0, 400, 80):
+  print(f"episodes {i:3d}-{i + 79:3d}: "
+        f"mean return {np.mean(scores[i:i + 80]):6.2f}")
+result = evaluate(env, agent.greedy, n_episodes=100)
+print(f"Greedy policy: mean return {result['mean_return']:.2f}, "
+      f"success rate {result['success_rate']:.2f}")
+\end{pygments}
 \begin{framed}
-  \begin{scriptsize}
-  \begin{verbatim}
-Environment name:  LunarLander-v3
-RL Agent name: SAC2
-e:0, ep_score:-304.12, avg_ep_score:-304.12, avg100score:-304.12, best_score:-inf
-Best Score: -304.11826608741774, episode: 0. Model saved.
-Best Score: -64.66004638633584, episode: 2. Model saved.
-Best Score: -58.68014608926175, episode: 17. Model saved.
-Best Score: 232.4166849492071, episode: 29. Model saved.
-Best Score: 261.54218244093954, episode: 79. Model saved.
-e:100, ep_score:-58.37, avg_ep_score:-92.34, avg100score:-90.22, best_score:261.54
-Best Score: 276.6843418882439, episode: 110. Model saved.
-Best Score: 295.11690047683317, episode: 180. Model saved.
-Best Score: 306.79686798603245, episode: 192. Model saved.
-e:200, ep_score:262.25, avg_ep_score:-16.02, avg100score:61.06, best_score:306.80
-e:300, ep_score:252.19, avg_ep_score:43.81, avg100score:164.06, best_score:306.80
-Best Score: 314.70652883744344, episode: 330. Model saved.
-The problem is solved in 358 episodes
-  \end{verbatim}
-\end{scriptsize}
+\noindent Program output:
+\VerbatimInput{outputs/chap08_fetch.out}
 \end{framed}
-  \caption{Code for training SAC agent to solve \texttt{LunarLanderContinous-v3} environment}
-  \label{lst:llv3cont_sac}
+  \caption{SAC on the robot arm (\texttt{chap08/fetch\_sac.py}).}
+  \label{lst:fetch_sac}
 \end{listing}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[scale=0.15]{./figures/chap08/lunarlander-v3-cont-sac.png}
-  \caption{Training performance of SAC agent on \texttt{LunarLanderContinous-v3} environment}
-  \label{fig:llv3cont_sac}
-\end{figure}
-
-\subsection{Solving \texttt{FetchReachDense-v3} problem with SAC}
-\index{Environment!Gym!Fetch Reach}
-This environment was introduced in \cite{plappert2018multi} and is now available with Gymnasium
-\cite{fetchreachgym}. The task in the environment is for a manipulator to move the end effector to a randomly selected
-position in the robot’s workspace. The robot is a 7-DoF Fetch Mobile Manipulator with a two-fingered
-parallel gripper. The robot is controlled by small displacements of the gripper in Cartesian
-coordinates and the inverse kinematics are computed internally by the
-MuJoCo\footnote[1]{\url{https://mujoco.org/}} framework. The task is also continuing which means
-that the robot has to maintain the end effector’s position for an indefinite period of time. The
-observation space and the action space for this environment are continuous making it a challenging
-problem to solve. The specific details about the environment is provided in Table
-\ref{tab:freach_param}. Few screenshots of the problem environment is shown in Figure
-\ref{fig:fr_obs}. The last picture shows the case when the end-effector successfully reaches the
-desired goal location (shown as a red dot).  The main Python code for training a SAC agent on this environment
-is provided in Listing \ref{lst:frd_sac}. The training performance of the SAC agent on
-\texttt{FetchReachDense-v3} environment is shown in Figure \ref{fig:freach_sac}. It can be seen that
-the agent achieves an \texttt{average100score} of about -19 and the best score of about -6 after
-training over 1400 episodes. Ideally, average episodic score should be 0 for successfully solving
-this problem. The corresponding loss functions of the SAC agent is shown in Figure
-\ref{fig:frd_sac_loss}. The value and critic losses are minimized and,  actor and alpha losses are maximized
-during training as is being seen in this plot.  
-
-\begin{table*}[htbp]
-  \caption{\small Parameters for \texttt{FetchReachDense-v3} Environment}
-  \label{tab:freach_param}
-  \centering
-  \resizebox{\textwidth}{!}{
-  \begin{tabular}{|c|c|c|c|c|c|}\hline
-    Variables & Shape & Type & Elements & Min & Max \\ \hline 
-    Observation, state $s$ & (10,) & Box (Continuous) & {\scriptsize End-effector position $(x,y,z)$,
-    and velocities $(\dot{x}, \dot{y},
-  \dot{z})$, left and right gripper finger position and velocities } & - & - \\ \hline
-  Action, $a$ & (4, ) & Box (Continuous) & {\scriptsize Displacement of end-effector $(dx, dy, dz)$ and last variable
-  controlling the opening and closing of gripper}& -1 & 1 \\ \hline
-  Reward, $r$ & () & Continuous & {\scriptsize Negative Euclidean distance between achieved goal and desired
-    goal} & $-\infty$ & 0 \\ \hline 
-\end{tabular}}
-\end{table*}
+Listing~\ref{lst:fetch_sac} trains the agent, and Figure~\ref{fig:fr_obs} shows
+one episode of a trained agent. All five SAC agents learn the task: the success rate is 99 or
+100\% for every seed, and the mean return is $-1.2$.
+In a smaller run on Google Colab with two seeds, one agent reached 100\% and the other 92\%, so
+SAC is not always as reliable as our five seeds suggest.
 
 \begin{figure}[htbp]
   \centering
-  \begin{tabular}{cccc}
-    \includegraphics[scale=0.2]{./figures/chap08/fetch_reach_step_0.png}  & 
-    \includegraphics[scale=0.2]{./figures/chap08/fetch_reach_step_1.png}  & 
-    \includegraphics[scale=0.27]{./figures/chap08/fetch_reach_step_5.png}  &
-    \includegraphics[scale=0.27]{./figures/chap08/fetch_reach_final.png}   
-\end{tabular}
-\caption{\small Screenshots of a few observation states of \texttt{FetchReachDense-v3} environment. The red dot
-is the desired goal that the robot end-effector expected to reach for successful completion of task.}
+  \includegraphics[width=\textwidth]{./figures/chap08/fetch_episode.png}
+  \caption{An episode of a trained SAC agent. The red dot is the goal. After five steps, the gripper is less than
+    1~cm away from the goal, and it then stays at a distance of about 1~cm
+    (\texttt{chap08/render\_fetch.py}).}
   \label{fig:fr_obs}
 \end{figure}
 
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-import gymnasium as gym
-from sac2 import SACAgent
-if __name__ == "__main__":
-
-    # Create the LunarLanderContinuous-v3 environment
-    env = gym.make('FetchReachDense-v3', 
-            max_episode_steps=100, render_mode='rgb_array')
-
-    obs_shape = env.observation_space['observation'].shape
-    action_shape = env.action_space.shape
-    print(f"Observation shape: {obs_shape}, Action shape: {action_shape}")
-    action_upper_bound = env.action_space.high  
-    print(f"Action upper bound: {action_upper_bound}")
-    print(f"Action lower bound: {env.action_space.low}")
-
-    # Initialize the SAC agent
-    agent = SACAgent(obs_shape, action_shape,
-                    action_upper_bound=action_upper_bound,
-                    reward_scale=2.0,
-                    buffer_size=1000000,
-                    batch_size=256, )
-
-    # train the agent
-    train_sac_agent(env, agent, num_episodes=1500,
-                    max_score=None, min_score=None,
-                    stop_score=0,
-                    ep_max_steps=None,
-                    update_per_step=1)
-  \end{pygments}
-\end{small}
-\begin{framed}
-  \begin{scriptsize}
-    \begin{verbatim}
-Output:
-Observation shape: (10,), Action shape: (4,)
-Action upper bound: [1. 1. 1. 1.]
-Action lower bound: [-1. -1. -1. -1.]
-Environment name:  FetchReachDense-v3
-RL Agent name: SAC2
-e:0, ep_score:-42.39, avg_ep_score:-42.39, avg100score:-42.39,  best_score:-inf
-Best Score: -42.39, episode: 0. Model saved.
-Best Score: -41.00, episode: 1. Model saved.
-Best Score: -40.82, episode: 6. Model saved.
-Best Score: -30.89, episode: 19. Model saved.
-Best Score: -30.21, episode: 34. Model saved.
-Best Score: -29.32, episode: 37. Model saved.
-Best Score: -23.87, episode: 43. Model saved.
-Best Score: -12.88, episode: 84. Model saved.
-e:100, ep_score:-15.25, avg_ep_score:-40.83, avg100score:-40.82,  best_score:-12.88
-Best Score: -10.64, episode: 124. Model saved.
-Best Score: -10.37, episode: 154. Model saved.
-Best Score: -8.45, episode: 179. Model saved.
-Best Score: -8.21, episode: 192. Model saved.
-e:200, ep_score:-20.71, avg_ep_score:-30.78, avg100score:-20.62,  best_score:-8.21
-Best Score: -6.61, episode: 223. Model saved.
-e:300, ep_score:-20.45, avg_ep_score:-27.05, avg100score:-19.56,  best_score:-6.61
-e:400, ep_score:-10.52, avg_ep_score:-25.32, avg100score:-20.12,  best_score:-6.61
-e:500, ep_score:-32.46, avg_ep_score:-24.26, avg100score:-20.01,  best_score:-6.61
-e:600, ep_score:-18.83, avg_ep_score:-23.54, avg100score:-19.89,  best_score:-6.61
-e:700, ep_score:-14.12, avg_ep_score:-22.76, avg100score:-18.08,  best_score:-6.61
-e:800, ep_score:-17.94, avg_ep_score:-22.13, avg100score:-17.70,  best_score:-6.61
-Best Score: -5.96, episode: 808. Model saved.
-e:900, ep_score:-20.48, avg_ep_score:-21.76, avg100score:-18.84,  best_score:-5.96
-e:1000, ep_score:-23.76, avg_ep_score:-21.43, avg100score:-18.42, best_score:-5.96
-e:1100, ep_score:-27.59, avg_ep_score:-21.17, avg100score:-18.61, best_score:-5.96
-e:1200, ep_score:-23.49, avg_ep_score:-20.97, avg100score:-18.79, best_score:-5.96
-e:1300, ep_score:-23.06, avg_ep_score:-20.80, avg100score:-18.67, best_score:-5.96
-e:1400, ep_score:-20.86, avg_ep_score:-20.64, avg100score:-18.59, best_score:-5.96
-    \end{verbatim}
-  \end{scriptsize}
-\end{framed}
-\caption{\small Main code for training SAC agent on \texttt{FetchReachDense-v3} environment}
-\label{lst:frd_sac}
-\end{listing}
-
+\subsubsection{What the state must contain}
+It is easy to make a mistake here. The dictionary has an entry called
+\texttt{observation}, and it seems natural to give only this vector to the
+agent. The first edition of this book did so. But the goal is in another entry, and without it, the agent
+cannot know where to go. The program runs without an error, and the return even improves during
+training, as the curve ``goal hidden'' in Figure~\ref{fig:sac_fetch} shows. The success rate at the end, however, is only 4\%. The mean return of these
+agents is $-7.0$. An arm that does not move at all gets $-6.8$. The
+gripper moves to the same point in every episode, about 5~cm from the centre of the goals
+(\texttt{chap08/fetch\_goal\_hidden.py}, three seeds). Without
+knowing the goal, there is little more that the agent can do. If an agent stops improving early,
+check first whether its state contains all the information that a good decision needs.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.15]{./figures/chap08/fetchreachdense_v3_sac.png}
-  \caption{\small Training performance of SAC algorithm on \texttt{FetchReachDense-v3} environment}
-  \label{fig:freach_sac}
+  \includegraphics[width=0.85\textwidth]{./figures/chap08/fetch_curves.png}
+  \caption{SAC on FetchReachDense: the return of the training episodes,
+    averaged over the last 20 episodes, for five seeds. For the green curve, the agent was not told where the
+    goal is.}
+  \label{fig:sac_fetch}
 \end{figure}
 
-\begin{figure*}[htbp]
-  \centering
-  \begin{tabular}{cc}
-    \includegraphics[scale=0.08]{./figures/chap08/fetchreachdense_v3_sac_actor_loss.png} & 
-    \includegraphics[scale=0.08]{./figures/chap08/fetchreachdense_v3_sac_critic_loss.png} 
-  \end{tabular}
-    \caption{\small SAC agent's soss functions: (a) Actor \& Alpha losses, (b) Value \& Critic losses}
-  \label{fig:frd_sac_loss}
-\end{figure*}
+\subsubsection{Comparison with a simple controller}
+The program \texttt{chap08/fetch\_baselines.py} evaluates simple policies on the
+same episodes. One of them is a
+controller that always moves the gripper towards the goal. In each direction, the speed is
+proportional to the distance, up to the maximum speed. It needs only a few lines of code and no training. It succeeds in all 100
+episodes, with a mean return of $-0.4$, which is better than every SAC agent. This task is
+a good test for an algorithm, but not a problem that needs reinforcement
+learning. Such a baseline should always be tried first.
 
-\subsection{Comparing SAC vs SAC2}
-As discussed above, two different implementations of SAC algorithm is presented. The first version,
-called SAC, uses an actor model, two critic models and two target critic models for training. On the
-other hand, SAC2 uses a separate value network and a target value network in addition to an actor
-model and two critic models. In terms of parameters, there is not much difference as both use 5 deep
-network models. In terms of performances, SAC2 performs slightly better in general as estimating
-value separately reduces variance and provides better training stability. The performance comparison between
-these two variants is shown in Figure \ref{fig:sac_comp}. We see that the performance of these
-variants are mostly same for the \texttt{FetchReachDense-v3} environment. However, SAC2 performs
-better in case of \texttt{Pendulum-v1} and \texttt{LunarLanderContinuous-v3} environments.  
+\subsection{The Temperature}
+Figure~\ref{fig:sac_temperature} shows how the temperature changes during
+training. It starts at 1 and falls, because the policy is at first more random than the
+target entropy requires. On Lunar Lander, it soon stays between about 0.03 and
+0.2. For the robot arm, it is about 0.001 after 20\,000 steps and still falling, so this is
+not its final value. The rewards of this task are small, so we expect a small temperature to
+suit it. Learning the temperature saves us from choosing one for each problem. We did not test
+fixed temperatures.
 
 \begin{figure}[htbp]
   \centering
-  \begin{tabular}{ccc}
-    \includegraphics[scale=0.07]{./figures/chap08/pendulum_v1_sac_comp.png} & 
-    \includegraphics[scale=0.07]{./figures/chap08/frd_sac_comp.png} & 
-    \includegraphics[scale=0.07]{./figures/chap08/lunarlandercont_v3_sac_comp.png}  
- \end{tabular}
-  \caption{Comparing performances of two implementations: SAC \& SAC2}
-  \label{fig:sac_comp}
+  \includegraphics[width=\textwidth]{./figures/chap08/temperature.png}
+  \caption{The temperature $\alpha$ of SAC during training, on a logarithmic
+    scale, with one line for each of the five seeds.}
+  \label{fig:sac_temperature}
 \end{figure}
 
-\section{Conclusion}
-In conclusion, Soft Actor-Critic represents a sophisticated yet practical approach to reinforcement
-learning. By seamlessly integrating the pursuit of reward with the encouragement of exploration
-through entropy maximization, SAC provides a powerful, stable, and sample-efficient algorithm for
-tackling challenging continuous control problems. It outperforms DDPG due to better exploration and
-reduced bias, surpasses A2C in sample efficiency and performance in complex tasks, and often
-outshines PPO in continuous control due to its off-policy nature. However, it can  be
-computationally intensive due to multiple networks and entropy calculations. We discussed two
-implementations of SAC algorithm - one that uses two target critic networks and the other that uses
-a separate value network and its corresponding target network. We demonstrate the performance of SAC
-algorithm in solving three benchmark problems with continuous action spaces, namely, \texttt{Pendulum-v1},
-\texttt{LunarLanderContinuous-v3} and \texttt{FetchReachDense-v3} environments. In general, we see
-that SAC algorithm provides superior performance compared to the algorithms discussed in previous
-chapters.  
+\subsection{Is a Value Network Useful?}
+On Pendulum, the two versions of SAC are equally good. On the other two problems, the
+version with a value network does worse. On Lunar Lander, its mean return is 110, compared with 212, and two of its five agents
+end below zero, compared with one. As the ranges over the seeds overlap widely, this is only weak
+evidence. The robot arm gives a clearer picture. The version with a value network learns more slowly, and three of its five
+agents have a success rate of only 64 to 70\%.
 
+One possible reason is that the value network adds a step. The critics learn from $V_{\psi'}$, which
+follows $V_\psi$ slowly, and $V_\psi$ must itself first learn from the critics. We have not
+tested this explanation, and other settings might suit this version
+better. In any case, the value network brought no advantage in our experiments, and it
+is one more network to train. The authors of SAC also left it out of
+their second version \cite{haarnoja2018soft}.
 
+\section{Summary}
+SAC maximises the expected return and the entropy of the policy together. The
+temperature sets the balance between the two, and it can be learned by choosing a
+target entropy. The critics learn soft Q values, and the smaller of two
+critics is used to avoid overestimation. The actor is a
+Gaussian whose samples pass through $\tanh$, and the reparameterisation trick carries the
+gradient from the critics to the actor.
+
+In our experiments, SAC solved Pendulum and the robot arm with all five seeds,
+each with 20\,000 steps. On Lunar Lander, four of five agents learned to
+land, and one stayed in the air until the time ran out. SAC used fewer environment steps than
+PPO there, but more computing time. A separate value network did not
+help.
+
+Two lessons go beyond SAC. An agent can only learn what its state allows it to
+know, and a simple baseline shows whether a problem needs reinforcement learning at all.

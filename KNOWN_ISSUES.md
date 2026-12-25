@@ -55,7 +55,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
   - `chap09/images/dreamerv1.py` (a script inside an image folder);
   - `chap07/test_fetch.py` (removed **(fixed)**);
   - `chap07/ll_a3c _v2.py`, whose name contains a space (removed **(fixed)**).
-- **Hard-coded paths:** `sys.path.append("/Share/rl_book/chap05|06")` in `chap07/ll_ac.py`, `ll_a2c.py`, `ll_a2c_v2.py` (**fixed**), `chap08/sac.py` and `sac2.py`.
+- **Hard-coded paths:** `sys.path.append("/Share/rl_book/chap05|06")` in `chap07/ll_ac.py`, `ll_a2c.py`, `ll_a2c_v2.py` (**fixed**), `chap08/sac.py` and `sac2.py` (**fixed**).
 - **No dependency pinning.** The `Dockerfile` copies a `requirements.txt` that does not exist. It also has a trailing space after a line-continuation `\`, runs `usermod -aG sudo app` for a user that was never created, and has a broken `CMD` quote. No versions of Gymnasium, TF, TFP or Keras are recorded anywhere, so none of the printed outputs can be traced to package versions.
 - **`readme.md` is out of date.** It stops at chapter 8 and still lists `LunarLander-v2` and `pip install gymnasium[accept-rom-license]`.
 - **Code with no matching text:**
@@ -232,12 +232,14 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Results] "A3C clearly outperforms A2C" compares 20 workers against 1 per episode index, with one run each.
 - The chapter was rewritten. The one-step actor-critic, A2C and A3C share the same conventions: linear critic output, constant targets, separate handling of terminated and truncated episodes, and a fixed number of environment steps. A2C now uses several environments and n-step returns. A3C is asynchronous: worker processes update weights in shared memory (`chap07/a3c.py`) without waiting for each other. TensorFlow Probability is no longer needed. Results come from several training seeds (`run_experiments.py`, `make_table.py`, `make_figures.py`; provenance in `chap07/results/ac_results.json`). Tests check the gradients, the n-step returns, the shared Adam optimiser against Keras, and the handling of the last state of an episode. `a2c_v2.py`, `a3c_v2.py`, `cp_a2c.py`, `ll_ac.py`, `ll_a2c_v2.py`, `ll_a3c _v2.py` and `test_fetch.py` were removed.
 
-**Chapter 8**
-- [Wrong] **SAC2's value-network target is computed at the next state and regressed onto $V(s)$.** It should be $\mathbb{E}_{a\sim\pi(s)}[\min Q(s,a)-\alpha\log\pi(a\mid s)]$ at $s$. This is also in `chap08/sac2.py:264–272`, which produced the SAC2 figures and the "SAC2 performs better" claim.
-- [Wrong] In SAC2, `critic_1` is built with `learning_rate=self.actor_lr` (also `sac2.py:225`). The tanh log-prob correction ignores the `max_action` scale. `choose_action(evaluate=True)` still samples stochastically.
-- [Breaks] The SAC2 class contains `<other args ...>` and `<snip>` placeholders and `pass` stubs. `train_sac_agent` references `SAC2`, calls `agent.train(update_per_step=…)` and unpacks 3 values, but SAC2's `train()` takes no arguments and returns 4. The FetchReach and LunarLander mains pass keyword arguments `train_sac_agent` does not accept. FetchReach observations are dicts, but the loop passes them straight to the agent.
-- [Results] Fig. `pendu_sac2` is captioned "SAC2", but the listing imports `sac.SACAgent` (SAC). The text says "solved in about 100 episodes"; the output says 154.
-- [Minor] "soss functions", "LunarLanderContinous". The conclusion claims SAC "outperforms DDPG … outshines PPO" without citation.
+**Chapter 8** (revised on 2026-12-24; all items below are fixed)
+- **(fixed)** [Wrong] **SAC2's value-network target is computed at the next state and regressed onto $V(s)$.** It should be $\mathbb{E}_{a\sim\pi(s)}[\min Q(s,a)-\alpha\log\pi(a\mid s)]$ at $s$. This is also in `chap08/sac2.py:264–272`, which produced the SAC2 figures and the "SAC2 performs better" claim.
+- **(fixed)** [Wrong] In SAC2, `critic_1` is built with `learning_rate=self.actor_lr` (also `sac2.py:225`). The tanh log-prob correction ignores the `max_action` scale. `choose_action(evaluate=True)` still samples stochastically.
+- **(fixed)** [Breaks] The SAC2 class contains `<other args ...>` and `<snip>` placeholders and `pass` stubs. `train_sac_agent` references `SAC2`, calls `agent.train(update_per_step=…)` and unpacks 3 values, but SAC2's `train()` takes no arguments and returns 4. The FetchReach and LunarLander mains pass keyword arguments `train_sac_agent` does not accept. FetchReach observations are dicts, but the loop passes them straight to the agent.
+- **(fixed)** [Results] Fig. `pendu_sac2` is captioned "SAC2", but the listing imports `sac.SACAgent` (SAC). The text says "solved in about 100 episodes"; the output says 154.
+- **(fixed)** [Minor] "soss functions", "LunarLanderContinous". The conclusion claims SAC "outperforms DDPG … outshines PPO" without citation.
+- **(fixed)** [Wrong] Found during the revision: `chap08/fr_sac.py` gave the agent only the `observation` entry of FetchReach, without the goal, so the task could not be learned.
+- **(fixed)** [Results] Found during the revision: "SAC2 performs better" was based on single runs. With the corrected code and five seeds, the value network brings no advantage.
 
 **Chapter 9**
 - [Missing] No implementation, even though `chap09/` contains Dyna-Q and DreamerV1 code and two Dyna-Q plots.

@@ -1,0 +1,6 @@
+episodes  0-19: mean return  -1080.2, temperature 0.253
+episodes 20-39: mean return   -123.7, temperature 0.093
+episodes 40-59: mean return   -154.8, temperature 0.046
+episodes 60-79: mean return   -172.7, temperature 0.029
+episodes 80-99: mean return   -161.0, temperature 0.032
+Greedy policy: mean return -132.4
