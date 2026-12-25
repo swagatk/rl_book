@@ -71,6 +71,12 @@ def test_colab_notebook_is_up_to_date():
       "run make_colab.py"
 
 
+def test_table_is_up_to_date():
+  runs = json.load(open(os.path.join(HERE, "results", "sac_results.json")))
+  table = open(os.path.join(ROOT, "latex", "tables", "chap08_sac.tex")).read()
+  assert table == load("make_table").make_table(runs["runs"])
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("demo,output", DEMOS)
 def test_printed_output_is_current(demo, output):
@@ -78,7 +84,7 @@ def test_printed_output_is_current(demo, output):
   fresh = subprocess.run([sys.executable, demo], cwd=HERE, capture_output=True,
                          text=True, check=True, env=env).stdout
   book = open(os.path.join(ROOT, "latex", "outputs", output)).read()
-  # training is reproducible on one machine, but the numbers can differ
-  # between CPUs and library versions, so compare only the wording
+  # training is reproducible on one machine with the same number of
+  # threads, but the numbers can differ between CPUs and library versions, so compare only the wording
   words = lambda text: re.sub(r"-?\d+(\.\d+)?|\s+", "", text)
   assert words(fresh) == words(book)

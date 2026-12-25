@@ -42,7 +42,7 @@ def make_table(runs):
       rs = [r for r in here if r["method"] == method]
       success = "--"
       if rs[0]["success_rate"] is not None:
-        success = f"{100 * np.mean([r['success_rate'] for r in rs]):.0f}"
+        success = f"{100 * np.mean([r['success_rate'] for r in rs]):.1f}"
       lines.append(f"{method} & {rs[0]['steps'] // 1000} & "
                    f"{cell([r['mean_return'] for r in rs], 2 if env == 'fetch' else 1)} & "
                    f"{success} & {len(rs)} \\\\")

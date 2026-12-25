@@ -31,8 +31,7 @@ This is the \emph{maximum entropy} objective. The entropy
 \index{Entropy} $\mathcal{H}$ measures how random the policy is in a state. The factor
 $\alpha>0$ is called the \emph{temperature}. It sets how much reward the
 agent is willing to give up for more randomness. With $\alpha\to 0$, we get back the usual
-objective. (This $\alpha$ is not the learning rate of earlier chapters. In this chapter,
-learning rates are written as $\eta$.)
+objective. (This $\alpha$ is not the learning rate of earlier chapters.)
 
 A2C in Chapter~\ref{chap:ac} also had an entropy bonus, but there is a
 difference. The bonus of A2C only acts on the policy in the states of the current batch. In
@@ -438,7 +437,7 @@ def train_sac(env, agent, n_steps, seed=0):
 \subsection{The Version with a Value Network}
 \label{sec:sac_value}
 The first version of SAC \cite{haarnoja2018offpolicy} had a fixed temperature and a
-fifth trained network, the value network $V_\psi(s)$. Its target network $V_{\psi'}$ takes
+fourth trained network, the value network $V_\psi(s)$. Its target network $V_{\psi'}$ takes
 the place of the two target critics:
 \begin{align}
   y &= r + \gamma(1-d)\,V_{\psi'}(s') \label{eq:sac_v_target}\\
@@ -487,7 +486,7 @@ class SACValueAgent(SACAgent):
 All experiments use networks with two hidden layers of 128 units and a learning
 rate of 0.001. On Lunar Lander, we set $\gamma=0.995$, because the reward for landing comes late in
 the episode, and $\gamma=0.99$ otherwise. We chose these settings in 29 preliminary
-runs with other seeds, 17 of them on Lunar Lander, almost all with plain
+runs with other seeds (\texttt{chap08/results/preliminary\_runs.json}), 17 of them on Lunar Lander, almost all with plain
 SAC. The version with a value network uses the same settings, which were not tuned for it.
 
 Table~\ref{tab:sac_results} summarises the results. The following sections discuss
@@ -539,7 +538,8 @@ Figure~\ref{fig:sac_pendu} shows the learning curves. After about 5000 steps, or
 swing the pendulum up. The final mean return is $-132$, and all five seeds lie between $-133$ and
 $-131$. In Chapter~\ref{chap:pgm}, DDPG reached $-139$ after the same number of steps, with seeds between $-149$ and
 $-133$. SAC is slightly better and varies less, but both
-solve the problem. The two versions of SAC can hardly be distinguished here.
+solve the problem. The comparison is not exact, as the DDPG agents used larger networks
+and smaller batches. The two versions of SAC can hardly be distinguished here.
 
 \begin{figure}[htbp]
   \centering
@@ -659,7 +659,7 @@ It is easy to make a mistake here. The dictionary has an entry called
 \texttt{observation}, and it seems natural to give only this vector to the
 agent. The first edition of this book did so. But the goal is in another entry, and without it, the agent
 cannot know where to go. The program runs without an error, and the return even improves during
-training, as the curve ``goal hidden'' in Figure~\ref{fig:sac_fetch} shows. The success rate, however, stays at 4\%. The mean return of these
+training, as the curve ``goal hidden'' in Figure~\ref{fig:sac_fetch} shows. The success rate at the end, however, is only 4\%. The mean return of these
 agents is $-7.0$. An arm that does not move at all gets $-6.8$. The
 gripper moves to the same point in every episode, about 5~cm from the centre of the goals
 (\texttt{chap08/fetch\_goal\_hidden.py}, three seeds). Without
@@ -678,8 +678,8 @@ check first whether its state contains all the information that a good decision 
 \subsubsection{Comparison with a simple controller}
 The program \texttt{chap08/fetch\_baselines.py} evaluates simple policies on the
 same episodes. One of them is a
-controller that always moves the gripper straight towards the goal, with a speed proportional to the
-distance. It needs only a few lines of code and no training. It succeeds in all 100
+controller that always moves the gripper towards the goal. In each direction, the speed is
+proportional to the distance, up to the maximum speed. It needs only a few lines of code and no training. It succeeds in all 100
 episodes, with a mean return of $-0.4$, which is better than every SAC agent. This task is
 a good test for an algorithm, but not a problem that needs reinforcement
 learning. Such a baseline should always be tried first.
@@ -688,9 +688,10 @@ learning. Such a baseline should always be tried first.
 Figure~\ref{fig:sac_temperature} shows how the temperature changes during
 training. It starts at 1 and falls, because the policy is at first more random than the
 target entropy requires. On Lunar Lander, it soon stays between about 0.03 and
-0.2. For the robot arm, it falls to about 0.001. The rewards of
-this task are tiny, and the entropy bonus has to be small in comparison. No single fixed
-temperature would suit both problems, and this is the reason for learning it.
+0.2. For the robot arm, it is about 0.001 after 20\,000 steps and still falling, so this is
+not its final value. The rewards of this task are small, so we expect a small temperature to
+suit it. Learning the temperature saves us from choosing one for each problem. We did not test
+fixed temperatures.
 
 \begin{figure}[htbp]
   \centering

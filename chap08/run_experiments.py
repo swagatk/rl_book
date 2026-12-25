@@ -66,7 +66,7 @@ def one_run(job):
                 alphas=[round(x, 5) for x in alphas],
                 train_seconds=round(train_seconds, 1),
                 seconds=round(time.perf_counter() - start, 1),
-                provenance=provenance())
+                provenance=dict(provenance(), threads=1))
   tmp = out.with_suffix(".tmp")
   tmp.write_text(json.dumps(result))
   tmp.rename(out)

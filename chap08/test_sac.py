@@ -267,6 +267,87 @@ def test_evaluate_is_repeatable_and_counts_successes():
   assert evaluate(Success(False), lambda s: None, 2)["success_rate"] == 1.0
 
 
+class Recorder(Counter):
+  """Remembers the seeds given to reset."""
+  def __init__(self):
+    super().__init__(terminate=False)
+    self.seeds = []
+
+  def reset(self, seed=None, options=None):
+    self.seeds.append(seed)
+    return super().reset()
+
+
+def test_seeds_reach_the_environment():
+  env = Recorder()
+  evaluate(env, lambda s: None, 3, seed=50)
+  assert env.seeds == [50, 51, 52]       # another start in every episode
+  env = Recorder()
+  train_sac(env, SACAgent(1, 1, train_start=100, **SMALL), 4, seed=7)
+  assert env.seeds == [7, None]
+
+
+@pytest.mark.parametrize("cls", [SACAgent, SACValueAgent])
+def test_targets_start_as_copies_and_lr_is_used(cls):
+  agent = cls(3, 2, lr=0.02, **SMALL)
+  assert len(agent.pairs) == (2 if cls is SACAgent else 1)
+  for net, target in agent.pairs:
+    assert net is not target
+    for w, w_target in zip(weights_of(net), weights_of(target)):
+      assert np.array_equal(w, w_target)
+  optimizers = [v for k, v in vars(agent).items() if k.endswith("_optimizer")]
+  assert len(optimizers) == (3 if cls is SACAgent else 4)
+  for optimizer in optimizers:
+    assert float(optimizer.learning_rate) == pytest.approx(0.02)
+
+
+def test_noise_after_the_random_actions():
+  """The agent still explores, and the actor and the critics' target do
+  not share their noise."""
+  agent = SACAgent(1, 1, train_start=5, **SMALL)
+  noise = []
+  agent.update = lambda *batch: noise.append(batch[-2:])
+  train_sac(Counter(False), agent, 6)
+  state = np.zeros(1, np.float32)
+  actions = np.array([agent.explore(state)[0] for _ in range(20)])
+  assert actions.std() > 0.1 and np.abs(actions).max() <= 1
+  assert len(noise) == 2
+  assert not np.allclose(*noise[0]) and not np.allclose(noise[0][0],
+                                                        noise[1][0])
+
+
+@pytest.mark.parametrize("experiment,method,cls,n_states", [
+    ("pendulum", "SAC", SACAgent, 3),
+    ("pendulum", "SAC with a value network", SACValueAgent, 3),
+    ("fetch", "SAC", SACAgent, 16),
+    ("fetch", "SAC, goal hidden", SACAgent, 10)])
+def test_each_method_trains_the_right_agent(monkeypatch, tmp_path, experiment,
+                                            method, cls, n_states):
+  if experiment == "fetch":
+    pytest.importorskip("gymnasium_robotics")
+  import run_experiments
+  import sac
+  import sac_utils
+  seen = []
+
+  def fake_train(env, agent, steps, seed):
+    seen.append((type(agent), env.observation_space.shape, steps, seed))
+    return [1], [0.0], [1.0]
+  monkeypatch.setattr(sac, "train_sac", fake_train)
+  monkeypatch.setattr(sac_utils, "evaluate",
+                      lambda *args: dict(mean_return=0.0))
+  for name in ["set_intra_op_parallelism_threads",
+               "set_inter_op_parallelism_threads"]:
+    # TensorFlow is already running here and would refuse the change
+    monkeypatch.setattr(tf.config.threading, name, lambda n: None)
+  out = tmp_path / "run.json"
+  run_experiments.one_run((experiment, method, 3, 40, out))
+  assert seen == [(cls, (n_states,), 40, 3)]
+  saved = json.loads(out.read_text())
+  assert (saved["method"], saved["seed"]) == (method, 3)
+  assert saved["provenance"]["threads"] == 1
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("cls", [SACAgent, SACValueAgent])
 def test_sac_solves_a_small_problem(cls):
