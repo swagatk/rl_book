@@ -126,7 +126,7 @@ class SACAgent:
         w_target.assign(self.tau * w + (1.0 - self.tau) * w_target)
 
   def update_value(self, s, value):
-    """Only used by the version with a value network."""
+    pass        # only used by the version with a value network
 
 
 def train_sac(env, agent, n_steps, seed=0):
