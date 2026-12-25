@@ -35,12 +35,12 @@ def outcome(states, solved):
   moved = np.linalg.norm(cube[-1] - cube[0]) > 0.03
   if solved:
     return "solved"
-  if np.linalg.norm(hand - cube, axis=1)[-20:].max() < 0.02 and not moved:
-    return ("closed, not lifted" if width[-20:].mean() < 0.06
-            else "at the cube, open")
+  if (np.linalg.norm(hand - cube, axis=1)[-20:].max() < 0.02
+      and width[-20:].mean() < 0.06):
+    return "holds the cube, not at the goal"
   if not moved and np.linalg.norm((hand - cube)[-20:, :2], axis=1).max() < 0.03:
     return "waits above the cube"
-  return "cube moved, not at the goal" if moved else "other"
+  return "lost the cube" if moved else "other"
 
 
 def one_case(case):

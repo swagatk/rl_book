@@ -24,11 +24,12 @@ sys.path.append(str(HERE.parent / "chap08"))
 
 def planned(task, policy, chunk, options):
   """What settings.py says about this run; saved with the run."""
-  from settings import N_DEMOS, N_UPDATES, TASKS
+  from settings import N_DEMOS, TASKS, n_updates
   name, expert, expert_options, _ = TASKS[task]
   return json.loads(json.dumps(dict(
       env=name, expert=expert.__name__, expert_options=expert_options,
-      chunk=chunk, options=options, n_demos=N_DEMOS, n_updates=N_UPDATES)))
+      chunk=chunk, options=options, n_demos=N_DEMOS,
+      n_updates=n_updates(policy))))
 
 
 def is_done(path, plan):
@@ -69,7 +70,7 @@ def one_run(job):
   from act import ACTAgent, Runner
   from experts import collect, evaluate, make_env
   from sac_utils import provenance, seed_everything
-  from settings import N_DEMOS, N_UPDATES, TASKS
+  from settings import N_DEMOS, TASKS, n_updates
   start = time.perf_counter()
   seed_everything(seed)
   name, expert, expert_options, _ = TASKS[task]
@@ -79,7 +80,7 @@ def one_run(job):
                    chunk, seed=seed, **options)
   agent.set_data(demos)
   t = time.perf_counter()
-  losses = agent.fit(N_UPDATES)
+  losses = agent.fit(n_updates(policy))
   train_seconds = time.perf_counter() - t
   runners = {"whole chunk": Runner(agent)}
   if chunk > 1:
@@ -100,7 +101,7 @@ def one_run(job):
   tmp = out.with_suffix(".tmp")
   tmp.write_text(json.dumps(result))
   tmp.rename(out)
-  print(f"{task:9s} {policy:13s} chunk {chunk:2d} seed {seed}: " + ", ".join(
+  print(f"{task:9s} {policy:18s} chunk {chunk:2d} seed {seed}: " + ", ".join(
       f"{k} {r['success_rate']:.2f}" for k, r in results.items())
       + f" ({result['seconds']:.0f} s)", flush=True)
 
@@ -112,6 +113,8 @@ def main():
                       choices=list(TASKS))
   parser.add_argument("--chunks", nargs="+", type=int, default=None,
                       help="only these chunk sizes (default: all)")
+  parser.add_argument("--without-long", action="store_true",
+                      help="leave out the runs with longer training")
   parser.add_argument("--seeds", type=int, default=SEEDS)
   parser.add_argument("--jobs", type=int, default=os.cpu_count())
   parser.add_argument("--runs", type=pathlib.Path, default=HERE / "runs")
@@ -122,6 +125,8 @@ def main():
   jobs = []
   for seed in range(args.seeds):
     for task, policy, chunk, options in runs():
+      if args.without_long and "long" in policy:
+        continue
       if task in args.tasks and chunk in (args.chunks or [chunk]):
         name = "".join(c for c in policy if c.isalnum())
         out = args.runs / f"{task}_{name}_{chunk}_{seed}.json"

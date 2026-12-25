@@ -104,7 +104,7 @@ training amplifies such differences.
     cells.append(md(f"Output of `{script}` in the book:\n```\n{book.rstrip()}\n```"))
   cells += [md("## Experiments"),
             code("""
-!CUDA_VISIBLE_DEVICES="" python run_experiments.py --chunks {CHUNKS} --seeds {SEEDS} --jobs 2 --runs "{RUNS}"
+!CUDA_VISIBLE_DEVICES="" python run_experiments.py --chunks {CHUNKS} --seeds {SEEDS} --jobs 2 --without-long --runs "{RUNS}"
 """),
             code("""
 BOOK = """ + json.dumps(book_summary(), indent=1) + """

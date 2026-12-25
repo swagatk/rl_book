@@ -255,6 +255,12 @@ def test_saved_runs_with_other_settings_are_refused(tmp_path):
     run.is_done(path, run.planned("lander", "ACT", 5, {"cvae": False}))
 
 
+def test_longer_training_is_part_of_the_plan():
+  import run_experiments as run
+  assert run.planned("hesitant", "ACT", 20, {})["n_updates"] == 5000
+  assert run.planned("hesitant", "ACT, long", 20, {})["n_updates"] == 20_000
+
+
 def test_training_and_evaluation_episodes_differ():
   """Demonstrations use the seeds 1000 s + i, evaluation 100,000 and up."""
   from settings import N_DEMOS, SEEDS
@@ -268,17 +274,16 @@ def test_outcomes_of_an_episode():
   s[:, :3] = s[:, 3:6]
   s[:, 9:11] = 0.025
   assert outcome(s, 1.0) == "solved"
-  assert outcome(s, 0.0) == "closed, not lifted"
+  assert outcome(s, 0.0) == "holds the cube, not at the goal"
   wide = s.copy()
   wide[:, 9:11] = 0.05
-  assert outcome(wide, 0.0) == "at the cube, open"
   above = wide.copy()
   above[:, 2] += 0.08
   assert outcome(above, 0.0) == "waits above the cube"
   above[:, 0] += 0.1
   assert outcome(above, 0.0) == "other"
-  s[20:, 3] += 0.1
-  assert outcome(s, 0.0) == "cube moved, not at the goal"
+  wide[10:, 3] += 0.1
+  assert outcome(wide, 0.0) == "lost the cube"
 
 
 @pytest.mark.slow

@@ -35,7 +35,8 @@ def cell(rs, mode, key="success_rate", digits=2):
 def rows_of(runs, task):
   """The (policy, chunk size) pairs of this task, in a fixed order."""
   found = {(r["policy"], r["chunk"]) for r in runs if r["task"] == task}
-  order = ["without CVAE", "ACT", "ACT, beta 1"]
+  order = ["without CVAE", "ACT", "ACT, beta 1", "without CVAE, long",
+           "ACT, long"]
   return sorted(found, key=lambda x: (order.index(x[0]), x[1]))
 
 
@@ -56,7 +57,7 @@ def table(runs, tasks, key="success_rate", digits=2):
     for policy, chunk in rows:
       rs = select(runs, task, policy, chunk)
       name = policy.replace("beta 1", "$\\beta=1$").replace(
-          "without", "Without")
+          "without", "Without").replace("long", "4$\\times$ training")
       lines.append(f"{name} & {chunk} & " + " & ".join(
           cell(rs, mode, key, digits) for mode in MODES) + " \\\\")
   return "\n".join(lines + ["\\hline", "\\end{tabular}"]) + "\n"
