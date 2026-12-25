@@ -48,9 +48,10 @@ FetchReachDense.
 
 **Runtime:** CPU is enough (*Runtime → Change runtime type → CPU*). Then use *Runtime → Run all*.
 
-**Time:** roughly 70 to 90 minutes in total with the settings below, about half of it for the
-single Lunar Lander run. This is an estimate from runs on another computer, not a measurement
-on Colab. Set `RUN_LUNARLANDER = False` for a shorter run.
+**Time:** training took about 45 minutes on a Colab CPU machine with the settings below: 22 minutes
+for Pendulum and FetchReachDense together, and 23 minutes for the single Lunar Lander run.
+Installing the packages and running the tests take extra time, which we did not measure.
+Set `RUN_LUNARLANDER = False` for a shorter run.
 
 **If the session is interrupted:** every finished run is saved, and running the experiment
 cell again continues with the runs that are missing. The files are lost when Colab deletes
