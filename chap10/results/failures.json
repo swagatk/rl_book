@@ -1,0 +1,216 @@
+{
+ "cases": [
+  {
+   "name": "scripted, k=1",
+   "pauses": false,
+   "chunk": 1,
+   "cvae": false,
+   "n_updates": 5000,
+   "n_execute": null,
+   "counts": {
+    "holds the cube, not at the goal": 89,
+    "solved": 8,
+    "lost the cube": 3
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "scripted, k=1, longer training",
+   "pauses": false,
+   "chunk": 1,
+   "cvae": false,
+   "n_updates": 20000,
+   "n_execute": null,
+   "counts": {
+    "holds the cube, not at the goal": 93,
+    "solved": 6,
+    "lost the cube": 1
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "scripted, k=20, first action",
+   "pauses": false,
+   "chunk": 20,
+   "cvae": false,
+   "n_updates": 5000,
+   "n_execute": 1,
+   "counts": {
+    "lost the cube": 7,
+    "holds the cube, not at the goal": 88,
+    "solved": 3,
+    "other": 2
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "hesitant, k=1",
+   "pauses": true,
+   "chunk": 1,
+   "cvae": false,
+   "n_updates": 5000,
+   "n_execute": null,
+   "counts": {
+    "waits above the cube": 94,
+    "solved": 6
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "hesitant, k=1, longer training",
+   "pauses": true,
+   "chunk": 1,
+   "cvae": false,
+   "n_updates": 20000,
+   "n_execute": null,
+   "counts": {
+    "waits above the cube": 94,
+    "solved": 6
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "hesitant, k=20",
+   "pauses": true,
+   "chunk": 20,
+   "cvae": false,
+   "n_updates": 5000,
+   "n_execute": null,
+   "counts": {
+    "other": 42,
+    "lost the cube": 26,
+    "solved": 15,
+    "holds the cube, not at the goal": 5,
+    "waits above the cube": 12
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "hesitant, k=20, longer training",
+   "pauses": true,
+   "chunk": 20,
+   "cvae": false,
+   "n_updates": 20000,
+   "n_execute": null,
+   "counts": {
+    "holds the cube, not at the goal": 15,
+    "other": 10,
+    "solved": 46,
+    "lost the cube": 27,
+    "waits above the cube": 2
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  },
+  {
+   "name": "hesitant, k=20, ACT, first action",
+   "pauses": true,
+   "chunk": 20,
+   "cvae": true,
+   "n_updates": 5000,
+   "n_execute": 1,
+   "counts": {
+    "holds the cube, not at the goal": 72,
+    "waits above the cube": 20,
+    "solved": 6,
+    "lost the cube": 2
+   },
+   "provenance": {
+    "git_commit": "10182bb1ee69da5479a38742eb859d1602142615",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "failures.py --jobs 4 --out /tmp/claude-1000/s/893629640230/scratchpad/failures.json",
+    "threads": 1
+   }
+  }
+ ]
+}

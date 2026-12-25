@@ -33,8 +33,8 @@ class LanderExpert:
 class PickExpert:
   """Picks up the cube and moves it to the goal, in four phases: move
   above the cube, move down, close the gripper, move to the goal. With
-  pauses=True, it hesitates like a person before it moves down, and the
-  lengths of the pause and of the grasp differ between episodes."""
+  pauses=True, it hesitates like a person before it moves down, and
+  the lengths of the pause and the grasp differ between episodes."""
   def __init__(self, pauses=False):
     self.pauses = pauses
 

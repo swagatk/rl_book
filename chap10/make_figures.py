@@ -62,6 +62,7 @@ def latent_figure(runs):
     ax.set_title("ACT" if policy == "ACT" else "Without CVAE", fontsize=10)
     ax.set_xlabel("Planned step")
     ax.grid(alpha=0.3)
+    ax.set_ylim(-1.35, 0.06)       # room for the legend
     ax.legend(frameon=False, fontsize=8, loc="lower left")
   axes[0].set_ylabel("Vertical action")
   return fig

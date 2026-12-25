@@ -14,7 +14,7 @@ ROOT = HERE.parent
 SCRIPTS = ["chap05/dqn_utils.py", "chap05/buffer.py", "chap06/pg_utils.py", "chap06/ddpg.py",
            "chap08/sac_utils.py"] + ["chap10/" + s for s in [
                "act.py", "experts.py", "lander_act.py", "pick_act.py", "settings.py",
-               "run_experiments.py", "make_table.py", "make_figures.py", "test_act.py"]]
+               "run_experiments.py", "failures.py", "make_table.py", "make_figures.py", "test_act.py"]]
 DEMOS = [("lander_act.py", "chap10_lander.out"), ("pick_act.py", "chap10_pick.out")]
 
 
@@ -27,7 +27,7 @@ def code(text):
           "source": text.strip("\n").splitlines(True)}
 
 
-TIME = """**Time:** roughly @MIN@ minutes in total with the settings below. This is an estimate from
+TIME = """**Time:** roughly one hour in total with the settings below. This is an estimate from
 runs on another computer, not a measurement on Colab."""
 
 

@@ -1,0 +1,6 @@
+--- CVAE: False, L1 loss 0.207, KL 0.00
+whole chunks       success rate 0.07
+temporal ensemble  success rate 0.04
+--- CVAE: True, L1 loss 0.069, KL 2.49
+whole chunks       success rate 0.97
+temporal ensemble  success rate 1.00

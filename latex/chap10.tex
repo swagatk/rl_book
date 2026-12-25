@@ -1,1033 +1,677 @@
 \chapter{Imitation Learning and the Action-Chunking Transformer (ACT)} \label{chap:act}
+\index{Imitation Learning}
 \index{Imitation Learning!Action-Chunking Transformer (ACT)}
 
-\section{Introduction: The Limits of Single-Step Behavioral Cloning}
+So far, our agents have learned from rewards. For many robot tasks, a good reward is hard to
+write down, but a person can easily show what the robot should do. In \emph{imitation learning},
+the agent learns from such demonstrations. It needs no reward at all.
 
-In traditional imitation learning, the default approach is Behavioral Cloning (BC). Under the BC
-paradigm, the agent's policy is trained using standard supervised learning to map an environment
-observation $s_t$ at time $t$ to an expert action $a_t$:
+This chapter begins with the simplest method, behavioural cloning, and its problems. We then study the \emph{Action Chunking with Transformers}
+(ACT) algorithm of Zhao et al.\ \cite{zhao2023learning}, which was designed to solve them. ACT has three main ideas:
+the policy predicts many actions at once, a latent variable describes the differences between
+demonstrations, and overlapping predictions are averaged. We test each of these ideas separately, on Lunar
+Lander and on a robot arm that picks up a cube. As we will see, each of them helps in some cases and
+does harm in others.
 
+\section{Behavioural Cloning}\label{sec:bc}
+\index{Imitation Learning!Behavioural Cloning}
+A demonstration is a sequence of states and actions $(s_1,a_1,\dots,s_T,a_T)$ of an expert.
+\emph{Behavioural cloning} (BC) treats these pairs as training data for supervised learning:
 \begin{equation}
-a_t \sim \pi_\theta(a_t | s_t)
-\label{eq:il}
+  \min_\theta \; \mathbb{E}_{(s,a)\sim\mathcal{D}} \big[\, \ell(\pi_\theta(s), a) \,\big]
+  \label{eq:il}
 \end{equation}
+where $\mathcal{D}$ is the set of all demonstrated steps and $\ell$ is a loss, such as the squared or the absolute error.
 
-While conceptually simple, single-step Behavioral Cloning exhibits two catastrophic failure modes
-when applied to complex robotic manipulation and fine-motor skills:
-
+This looks like ordinary regression, but there are three difficulties:
 \begin{itemize}
-  \item \textbf{Covariate Shift and Compounding Errors}: During execution, a small prediction error
-    by the policy leads the robot into a state $s_{t+1}$ slightly outside the training distribution.
-    Because the model has never seen expert recoveries from $s_{t+1}$, its next prediction is even
-    less accurate. This feedback loop quickly compounds, leading to complete system failure—a
-    classic manifestation of the covariate shift problem.
-
-\item \textbf{High-Frequency Instability (Shaky Movements)}: Physical robotic systems often control
-  joints at high frequencies ($50\text{Hz}$ to $100\text{Hz}$). If a neural network makes
-  independent, single-step decisions at every millisecond, tiny stochastic variations in sequential
-  predictions yield jerky, unnatural, and physically destructive movements.  
+\item \textbf{Compounding errors.} \index{Compounding Errors} In supervised learning, a prediction does not influence
+  the next input. Here it does. A small error leads to a state that is slightly different from those of
+  the expert. There, the policy has less data, so the next error may be
+  larger. If the policy makes an error with a small probability $\epsilon$ in each step, the total cost can
+  grow with $\epsilon T^2$ instead of $\epsilon T$ \cite{ross2011reduction}.
+\item \textbf{Memory.} People pause, or wait until something is finished. Whether they move in the next moment then
+  depends not only on the present state, but also on how long they have already waited. A policy $\pi(s)$ does
+  not know this.
+\item \textbf{Different demonstrations.} People solve the same task in different ways, and the same person does not
+  do it twice in the same way. A policy that learns to predict one action for each state learns a compromise.
+  With the squared error, it learns the mean of all demonstrated actions, and with
+  the absolute error, the median. Neither has to be a good action.
 \end{itemize}
 
-To solve these limitations, the Action-Chunking Transformer (ACT), introduced by Tony Z. Zhao et al.
-(2023), shifts the paradigm from predicting a single action step to predicting an entire sequence of
-future actions (a chunk) simultaneously.
-
-Before we study ACT's specific architecture, we must first establish its mathematical foundations:
-the Transformer attention mechanism, Variational Autoencoders (VAEs), and Conditional Variational
-Autoencoders (CVAEs).
-
-\section{Mathematical Foundations}
-
-\subsection{The Transformer and Self-Attention}
-\index{Transformer}
-Transformers rely on the Scaled Dot-Product Attention mechanism to draw global dependencies between
-inputs. Given query matrices $Q$, key matrices $K$, and value matrices $V$ projected from input
-embeddings, the attention calculation is formulated as:
-
-$$\text{Attention}(Q, K, V) = \text{softmax}\left(\frac{QK^T}{\sqrt{d_k}}\right)V$$
-
-where $d_k$ represents the dimensionality of the key vectors, acting as a scaling factor to prevent
-the softmax function from pushing gradients into extremely flat regions.
-
-In robotic trajectory planning, self-attention allows the neural network to analyze dependencies
-across time steps. For instance, the optimal joint angle of an arm at step $t+20$ is highly
-dependent on both the current state $s_t$ and the planned orientation at $t+19$.
-
-\subsection{Variational Autoencoders (VAEs)}
-\index{Imitation Learning!Action-Chunking Transformer (ACT)!Variational Autoencoder (VAE)}
-
-Standard autoencoders compress input data $x$ into a deterministic bottle-neck vector $z$ and
-attempt to reconstruct the input. However, their latent space is often non-continuous, making them
-unsuitable as generative models. Variational Autoencoders (VAEs) resolve this by forcing the encoder
-to output the parameters of a continuous probability distribution over the latent space.
-
-Let $q_\phi(z|x)$ represent the learned encoder (or recognition model) and $p_\theta(x|z)$ represent
-the decoder (generative model). We assume a simple standard Gaussian prior over the latent space:
-$p(z) = \mathcal{N}(0, I)$.
-
-Using Jensen's Inequality, we derive the Evidence Lower Bound (ELBO), which serves as the
-optimization objective for VAE training:
-
-$$\ln p(x) \geq \mathcal{L}_{\text{ELBO}}(\theta, \phi; x) = \mathbb{E}_{q_\phi(z|x)} \left[ \ln p_\theta(x|z) \right] - D_{KL}\left(q_\phi(z|x) \parallel p(z)\right)$$
-
-The VAE objective function maximizes this lower bound by minimizing the loss function:
-
-$$\mathcal{L}_{\text{VAE}}(\theta, \phi) = \mathcal{L}_{\text{reconstruction}} + \mathcal{L}_{KL}$$
-
-$$\mathcal{L}_{\text{reconstruction}} = -\mathbb{E}_{q_\phi(z|x)} \left[ \ln p_\theta(x|z) \right]$$
-
-$$\mathcal{L}_{KL} = D_{KL}\left(q_\phi(z|x) \parallel \mathcal{N}(0, I)\right)$$
-
-The first term is the Reconstruction Loss (typically Mean Squared Error or L1 Loss), pushing the
-decoder to reconstruct the input accurately. The second term is the Kullback-Leibler (KL)
-Divergence, which penalizes the posterior distribution $q_\phi(z|x)$ for deviating from the simple
-prior $\mathcal{N}(0, I)$.
-
-\subsubsection{The Reparameterization Trick}
-
-To backpropagate gradients through the stochastic latent bottleneck, we cannot sample directly from $z \sim q_\phi(z|x)$. Instead, we isolate the stochasticity using the reparameterization trick:
-
-$$z = \mu + \sigma \odot \epsilon \quad \text{where} \quad \epsilon \sim \mathcal{N}(0, I)$$
-
-where $\mu$ and $\sigma$ (often computed as $\exp(0.5 \cdot \ln \sigma^2)$) are deterministic outputs of the encoder network.
-
-\subsection{Conditional Variational Autoencoders (CVAEs)}
-\index{Imitation Learning!Action-Chunking Transformer (ACT)!Conditional Variational Autoencoder (CVAE)}
-
-In many generative settings, we wish to control the generation process based on a context variable
-$c$. This extends the VAE into a Conditional VAE (CVAE). The encoder, decoder, and prior
-distributions are all conditioned on $c$:
-
-$$\mathcal{L}_{\text{CVAE}}(\theta, \phi; x, c) = \mathbb{E}_{q_\phi(z|x, c)} \left[ \ln p_\theta(x|z, c) \right] - D_{KL}\left(q_\phi(z|x, c) \parallel p(z|c)\right)$$
-
-In imitation learning, the context $c$ is typically the current state of the environment $s_t$, and
-the target output $x$ is the action sequence.
-
-\section{The ACT Architecture}
-
-ACT utilizes a CVAE framework combined with a Transformer Decoder to model high-precision human
-demonstrations.
-
+\section{The Ideas of ACT}
 \subsection{Action Chunking}
+\index{Action Chunking}
+Instead of one action, the policy predicts the next $k$ actions, a \emph{chunk}:
+\begin{equation}
+  \pi_\theta(s_t) = (\hat{a}_t, \hat{a}_{t+1}, \dots, \hat{a}_{t+k-1})
+  \label{eq:chunk}
+\end{equation}
+In the simplest version, the agent carries out all $k$ actions and only then looks at the state again. An
+episode of $T$ steps now contains only $T/k$ decisions, so there are fewer opportunities for errors to compound. Chunks
+also help with pauses: if a pause and the movement after it are in the same chunk, the policy does not have to know how long it
+has waited.
 
-Let $k$ be the chunk size (the temporal horizon of predicted actions). At time $t$, given the state
-$s_t$, the ACT agent does not predict $a_t$. Instead, it predicts the sequence of actions:
+The price is that the robot does not react to anything new while it carries out a chunk. In the experiments
+of the ACT paper, the average success rate rose from 1\% with $k=1$ to 44\% with $k=100$, and then fell slightly for even
+longer chunks \cite{zhao2023learning}.
 
-$$\mathbf{a}_{t:t+k-1} = \left[ a_t, a_{t+1}, \dots, a_{t+k-1} \right]$$
+\subsection{Temporal Ensembling} \label{sec:temp_ens}
+\index{Temporal Ensembling}
+The agent can also predict a new chunk in \emph{every} step. Then up to $k$ chunks contain an
+action for the present step $t$: the newest one predicted it as its first action, the one before as its second action,
+and so on. ACT executes their weighted average
+\begin{equation}
+  a_t = \frac{\sum_i w_i\, \hat{a}_t^{(i)}}{\sum_i w_i}, \qquad w_i = \exp(-m\, i)
+  \label{eq:temp_ens}
+\end{equation}
+where $\hat{a}_t^{(0)}$ is the \emph{oldest} prediction for this step. Old predictions thus have the largest weight, and a smaller $m$ gives new
+observations more influence. We use $m=0.01$, so all weights are almost equal.
 
-By generating the entire trajectory segment in one forward pass, the actions are guaranteed to be
-internally coordinated and physically smooth, dramatically reducing high-frequency jitter.
+The average makes the movement smoother and uses new observations in every step. But it costs $k$ times as many predictions as whole chunks, and
+it assumes that the average of several predictions is itself a good action.
 
-\subsection{CVAE in ACT: Modeling Multimodal Behaviors}
+\subsection{A Latent Variable for the Style}
+\index{Conditional Variational Autoencoder (CVAE)}
+To deal with different demonstrations, ACT gives the policy a second input $z$, a vector of random
+numbers that describes \emph{how} this chunk was carried out: quickly or slowly, with a long
+or a short pause. If $z$ explains the differences, the policy no longer has to compromise.
 
-Human demonstrations are often multimodal. For instance, given the task of "picking up a marker,"
-one demonstration might approach from the left, while another approaches from the right. If a
-standard network trained on MSE loss is presented with these choices, it will average the
-demonstrations, leading to an disastrous trajectory straight through the middle of the table.
+Nobody tells us the value of $z$ for a demonstration. The \emph{conditional variational autoencoder} (CVAE)
+\cite{kingma2013auto,sohn2015learning} learns it. During training, a second network, the \emph{encoder}, sees the state and the demonstrated chunk
+$a_{t:t+k-1}$, and computes the mean and the standard deviation of a Gaussian distribution
+\begin{equation}
+  q_\phi(z\,|\,s_t, a_{t:t+k-1}) = \mathcal{N}(\mu, \sigma^2), \qquad
+  z = \mu + \sigma\epsilon, \quad \epsilon\sim\mathcal{N}(0,I)
+  \label{eq:act_encoder}
+\end{equation}
+We know the second part from Chapter~\ref{chap:sac_intro}: it is the reparameterisation trick, which lets the gradient flow through $z$. The policy
+$\pi_\theta(s_t,z)$, also called the \emph{decoder}, has to reproduce the chunk (Figure~\ref{fig:act_diag}).
 
-ACT uses a CVAE to resolve this. During training:
-
-\begin{itemize}
-  \item The Encoder $q_\phi(z | \mathbf{a}_{t:t+k-1}, s_t)$ takes the entire expert action sequence
-    and the current joint state to predict the mean $\mu$ and variance $\sigma$ of a latent "style"
-    variable $z$.
-
-  \item The Decoder $p_\theta(\mathbf{a}_{t:t+k-1} | z, s_t)$ takes the sampled latent $z$ and the
-    current state $s_t$ to reconstruct the sequence of actions.
-\end{itemize}
-
-During online deployment (inference), the encoder is discarded. The latent $z$ is simply set to the
-mean of its prior distribution ($z = \mathbf{0}$) or sampled from $\mathcal{N}(0, I)$. The training
-phase of the ACT architecture is shown in Figure \ref{fig:act_diag}.
-
-\begin{figure}[!t]
+\begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.5]{./figures/chap10/ACT-Diagram.png}
-  \caption{Training Phase of ACT}
+  \includegraphics[width=0.9\textwidth]{./figures/chap10/act_model.png}
+  \caption{ACT during training. The encoder (orange) compresses the demonstrated chunk into $z$. The decoder (blue)
+    predicts the chunk from the state and $z$. After training, only the decoder is used, with $z=0$.}
   \label{fig:act_diag}
 \end{figure}
 
+After training, there is no demonstrated chunk and therefore no encoder. ACT simply uses $z=0$. For this to work, the encoder must not put too
+much information into $z$, and its values must lie around zero. The loss therefore has two parts:
+\begin{equation}
+  L = \frac{1}{k}\sum_{i=0}^{k-1} \big|\hat{a}_{t+i} - a_{t+i}\big|
+    + \beta\, \mathrm{KL}\big(q_\phi(z|s_t,a_{t:t+k-1})\,\|\,\mathcal{N}(0,I)\big)
+  \label{eq:act_loss}
+\end{equation}
+The first part is the error of the actions. ACT uses the absolute error (L1), which gave more precise actions than the squared error. The second part is the
+Kullback-Leibler divergence between the distribution of $z$ and the standard Gaussian. For a Gaussian with independent components, it is
+\begin{equation}
+  \mathrm{KL} = \frac{1}{2}\sum_j \big(\mu_j^2 + \sigma_j^2 - \ln\sigma_j^2 - 1\big)
+  \label{eq:act_kl}
+\end{equation}
+The weight $\beta$ decides how much the encoder may tell the decoder. If it is too large, $z$ contains nothing: the KL divergence
+is zero, and the decoder has to compromise again. This is called \emph{posterior collapse}. \index{Posterior Collapse}
+If it is too small, the decoder relies on information in $z$ that it does not have when $z=0$. We will meet both cases.
 
-\subsection{The Transformer Encoder-Decoder Pipeline}
+\section{Transformers}\label{sec:transformer}
+\index{Transformer}
+The encoder and the decoder of ACT are \emph{transformers} \cite{vaswani2017attention}, networks for sequences. Their central part is
+\emph{attention}. \index{Attention} Each element of a sequence, a vector of $d$ numbers, is turned into a \emph{query} $q$. Each element of another sequence, the memory, is turned into
+a \emph{key} $k$ and a \emph{value} $v$. The query is compared with all keys, and the result is the average of the values, weighted by the similarity:
+\begin{equation}
+  \mathrm{Attention}(Q,K,V) = \mathrm{softmax}\!\left(\frac{QK^T}{\sqrt{d_k}}\right)V
+  \label{eq:attention}
+\end{equation}
+The rows of $Q$, $K$ and $V$ are the queries, keys and values, and $d_k$ is the length of a key. Without the factor $1/\sqrt{d_k}$, the products would grow
+with the length of the vectors, and the softmax function would put almost all weight on a single element.
 
-The complete execution pipeline of ACT consists of four steps:
+In \emph{self-attention}, a sequence is its own memory: every action of a chunk can look at all the others. In \emph{cross-attention}, the memory is another sequence. In ACT, the actions
+look at the state and $z$. \emph{Multi-head} attention divides the vectors into several parts, the heads, and computes the attention for each of them
+separately, so that one element can look for several things at once.
 
-\begin{enumerate}
-  \item \textbf{State Projection}: The current robot state $s_t$ (e.g., joint angles and velocities)
-    is projected into a $d_{\text{model}}$-dimensional embedding space using a linear layer:
+Listing~\ref{lst:attention} is a direct translation of \eqref{eq:attention}. The argument \texttt{valid} excludes elements that do not exist, such as the actions
+after the end of an episode.
 
-$$E_{\text{state}} = \text{Linear}(s_t)$$
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class Attention(keras.layers.Layer):
+  """Every row of x looks up information in all rows of memory."""
+  def __init__(self, d, n_heads):
+    super().__init__()
+    self.d, self.n_heads = d, n_heads
+    self.q, self.k, self.v, self.out = [keras.layers.Dense(d)
+                                        for _ in range(4)]
 
-\item \textbf{Latent Projection}: During training, the encoder computes $z$ from the current state
-  and target action sequence. During inference, $z$ is sampled from the prior. It is then projected
-  into the embedding space:
+  def split(self, x):           # (batch, heads, rows, d / heads)
+    x = tf.reshape(x, (-1, x.shape[1], self.n_heads,
+                       self.d // self.n_heads))
+    return tf.transpose(x, (0, 2, 1, 3))
 
-$$E_{\text{latent}} = \text{Linear}(z)$$
+  def call(self, x, memory, valid=None):
+    q, k, v = [self.split(f(y)) for f, y in
+               ((self.q, x), (self.k, memory), (self.v, memory))]
+    score = (tf.matmul(q, k, transpose_b=True)
+             / (self.d // self.n_heads)**0.5)
+    if valid is not None:       # do not look at rows after the end
+      score += -1e9 * (1.0 - valid[:, None, None])
+    y = tf.transpose(tf.matmul(tf.nn.softmax(score), v), (0, 2, 1, 3))
+    return self.out(tf.reshape(y, (-1, x.shape[1], self.d)))
+\end{pygments}
+  \caption{Multi-head attention (\texttt{chap10/act.py}).}
+  \label{lst:attention}
+\end{listing}
 
-\item \textbf{Constructing the Decoder Memory}: The Transformer Decoder is conditioned by
-  constructing its memory sequence as a concatenation of the state embedding and the latent style
-  embedding:
+A layer of a transformer (Listing~\ref{lst:block}) combines attention with a small network that is applied to each element.
+The sums \texttt{x + ...} are \emph{residual connections}: each part only has to learn a change of its input. They and the normalisation make deep networks
+easier to train.
 
-$$\text{Memory} = \left[ E_{\text{state}}, E_{\text{latent}} \right]$$
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class Block(keras.layers.Layer):
+  """One layer of a transformer: attention and a small network."""
+  def __init__(self, d, n_heads, cross=False):
+    super().__init__()
+    norm = lambda: keras.layers.LayerNormalization(epsilon=1e-5)
+    self.self_attention, self.norm1 = Attention(d, n_heads), norm()
+    if cross:
+      self.cross_attention, self.norm2 = Attention(d, n_heads), norm()
+    self.net = keras.Sequential([keras.layers.Dense(2 * d, "relu"),
+                                 keras.layers.Dense(d)])
+    self.norm3 = norm()
 
-\item \textbf{Target Queries and Sequence Generation}: To predict $k$ discrete action steps in
-  parallel without autoregressive looping, ACT utilizes a set of $k$ learned query embeddings $Q \in
-  \mathbb{R}^{k \times d_{\text{model}}}$. These queries are passed to the Transformer Decoder,
-  which cross-attends to the conditioned $\text{Memory}$ sequence:
+  def call(self, x, memory=None, valid=None):
+    x = self.norm1(x + self.self_attention(x, x, valid))
+    if memory is not None:
+      x = self.norm2(x + self.cross_attention(x, memory))
+    return self.norm3(x + self.net(x))
+\end{pygments}
+  \caption{A transformer layer (\texttt{chap10/act.py}).}
+  \label{lst:block}
+\end{listing}
 
-  \begin{eqnarray}
-    H = \text{TransformerDecoder}(\text{Target}=Q, \text{Memory}=\text{Memory}) \\
-    \mathbf{\hat{a}}_{t:t+k-1} = \text{Linear}(H)
-  \end{eqnarray}
+\section{Python Implementation}
+\subsection{The Model}
+Listing~\ref{lst:act} is the complete model. The input of the encoder is a sequence with an extra learned element called \texttt{cls}, the state, and the $k$ actions. Attention itself does not know the order of the
+elements, so we add a different pattern of sine and cosine values to each position. The output at the position of \texttt{cls} gives $\mu$ and $\ln\sigma^2$.
 
-\end{enumerate}
+The input of the decoder is a set of $k$ learned vectors, the queries, one for each action of the chunk. They look at the state and $z$, and all $k$ actions are computed at once, not one after another.
 
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class ACT(keras.Model):
+  def __init__(self, n_states, n_actions, chunk=20, n_z=16, d=64,
+               n_heads=4, n_layers=2, cvae=True):
+    super().__init__()
+    self.chunk, self.n_z, self.d, self.cvae = chunk, n_z, d, cvae
+    dense = keras.layers.Dense
+    if cvae:                    # only needed during training
+      self.cls = self.add_weight(shape=(1, 1, d), name="cls")
+      self.enc_state, self.enc_action = dense(d), dense(d)
+      self.encoder = [Block(d, n_heads) for _ in range(n_layers)]
+      self.to_z = dense(2 * n_z)
+      self.from_z = dense(d)
+    self.from_state = dense(d)
+    self.queries = self.add_weight(shape=(1, chunk, d),
+                                   name="queries")
+    self.decoder = [Block(d, n_heads, True) for _ in range(n_layers)]
+    self.to_action = dense(n_actions)
 
-\subsection{Temporal Ensembling}  \label{sec:temp_ens}
+  def encode(self, state, actions, valid):
+    """Mean and log variance of z; reads the demonstrated chunk."""
+    n = tf.shape(state)[0]
+    x = tf.concat([tf.repeat(self.cls, n, axis=0),
+                   self.enc_state(state)[:, None],
+                   self.enc_action(actions)], axis=1)
+    x += positions(self.chunk + 2, self.d)
+    valid = tf.concat([tf.ones((n, 2)), valid], axis=1)
+    for block in self.encoder:
+      x = block(x, valid=valid)
+    return tf.split(self.to_z(x[:, 0]), 2, axis=1)
 
-If a robot only predicts a chunk of actions at step $t$ and executes them blindly until $t+k-1$, it
-remains vulnerable to drift. To prevent this, ACT is run reciprocally at every single time step.
+  def decode(self, state, z):
+    """The policy: all actions of a chunk at once."""
+    memory = self.from_state(state)[:, None]
+    if self.cvae:
+      memory = tf.concat([memory, self.from_z(z)[:, None]], axis=1)
+    x = tf.repeat(self.queries, tf.shape(state)[0], axis=0)
+    for block in self.decoder:
+      x = block(x, memory)
+    return self.to_action(x)
+\end{pygments}
+  \caption{The ACT model (\texttt{chap10/act.py}).}
+  \label{lst:act}
+\end{listing}
 
-This means that at step $t$, the robot has access to multiple overlapping action predictions
-generated by historical chunks. For instance, if the chunk size is $k=3$, then at step $t=2$:
+The model of the paper is much larger. It has four encoder and seven decoder layers of size 512, and its input contains the images of four cameras, which are first processed by
+convolutional networks and another transformer. Our observations are short vectors, so two layers of size 64 are enough.
 
+\subsection{Training}
+The training data are all chunks of all demonstrations (Listing~\ref{lst:act_data}). Near the end of an episode, fewer than $k$ actions are left. These steps must not be left out, or the
+policy never learns how the task ends. We fill the chunk with copies of the last action and mark them as not valid, so that they do not
+count in the loss. States and actions are normalised with the mean and the standard deviation of the
+demonstrations.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+  def set_data(self, demos):
+    """demos: a list of (states, actions), one pair per episode."""
+    s, a = [np.concatenate(x) for x in zip(*demos)]
+    self.scale = [np.float32(x) for x in (
+        s.mean(0), s.std(0) + 1e-2, a.mean(0), a.std(0) + 1e-2)]
+    s_mean, s_std, a_mean, a_std = self.scale
+    states, chunks, valid = [], [], []
+    for s, a in demos:
+      i = np.arange(len(s))[:, None] + np.arange(self.chunk)
+      states.append((s - s_mean) / s_std)
+      # after the end of an episode: the last action, not valid
+      chunks.append(((a - a_mean) / a_std)[np.minimum(i, len(s) - 1)])
+      valid.append(i < len(s))
+    self.data = [np.concatenate(x).astype(np.float32)
+                 for x in (states, chunks, valid)]
+\end{pygments}
+  \caption{Dividing demonstrations into chunks (\texttt{chap10/act.py}).}
+  \label{lst:act_data}
+\end{listing}
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+  def update(self, state, actions, valid, eps):
+    with tf.GradientTape() as tape:
+      z, kl = None, 0.0
+      if self.net.cvae:
+        mean, log_var = self.net.encode(state, actions, valid)
+        z = mean + tf.exp(0.5 * log_var) * eps
+        kl = 0.5 * tf.reduce_mean(tf.reduce_sum(
+            mean**2 + tf.exp(log_var) - log_var - 1.0, axis=1))
+      error = tf.abs(self.net.decode(state, z) - actions)
+      l1 = (tf.reduce_sum(error * valid[..., None])
+            / (tf.reduce_sum(valid) * self.n_actions))
+      loss = l1 + self.beta * kl
+    weights = self.net.trainable_variables
+    self.optimizer.apply_gradients(
+        zip(tape.gradient(loss, weights), weights))
+    return l1, kl
+\end{pygments}
+  \caption{One training step of ACT (\texttt{chap10/act.py}).}
+  \label{lst:act_update}
+\end{listing}
+
+Listing~\ref{lst:act_update} is one training step with the loss \eqref{eq:act_loss}. With \texttt{cvae=False}, the model has no encoder and no $z$. We use this version to find out
+what the latent variable contributes.
+
+\subsection{From Chunks to Actions}
+The class in Listing~\ref{lst:runner} turns the predicted chunks into actions. It either carries out \texttt{n\_execute} actions of each chunk or uses temporal ensembling.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class Runner:
+  """Turns chunks into actions. Without the ensemble, a new chunk is
+  predicted after n_execute steps. With it, a chunk is predicted in
+  every step, and all predictions for the present step are averaged
+  with the weights exp(-m i), where i = 0 is the oldest one."""
+  def __init__(self, agent, n_execute=None, ensemble=False, m=0.01):
+    self.agent, self.ensemble, self.m = agent, ensemble, m
+    self.n_execute = 1 if ensemble else n_execute or agent.chunk
+    self.reset()
+
+  def reset(self):              # at the start of every episode
+    self.t, self.chunks = 0, []
+
+  def act(self, state):
+    if self.t % self.n_execute == 0:
+      self.chunks.append((self.t, self.agent.predict(state)))
+      self.chunks = self.chunks[-self.agent.chunk:]
+    if self.ensemble:           # oldest first
+      now = [c[self.t - start] for start, c in self.chunks]
+      w = np.exp(-self.m * np.arange(len(now)))
+      action = (w / w.sum()) @ np.array(now)
+    else:
+      start, chunk = self.chunks[-1]
+      action = chunk[self.t - start]
+    self.t += 1
+    return np.float32(action)
+\end{pygments}
+  \caption{Executing chunks (\texttt{chap10/act.py}).}
+  \label{lst:runner}
+\end{listing}
+
+\section{Lunar Lander: Do We Need Chunks at All?}\label{sec:act_lander}
+\index{Environment!Gym!Lunar Lander}
+We begin with a simple case. Gymnasium contains a heuristic controller for the continuous version of Lunar Lander. It is a short
+formula that computes both engine commands from the state, and it solves almost every episode. We record 50 solved
+episodes (Listing~\ref{lst:collect}) and train a policy with $k=1$, which is ordinary behavioural cloning with a transformer, and one with $k=20$. In both cases, we
+leave out the latent variable.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def collect(env, expert, n_demos, seed=0, hold=10):
+  """Records n_demos solved episodes as pairs (states, actions). They
+  end soon after the task is solved: many steps in which the expert
+  only waits would teach the policy to wait."""
+  demos, rng, i = [], np.random.default_rng(seed), 0
+  while len(demos) < n_demos:
+    expert.reset(rng)
+    states, actions, _, solved = run_episode(env, expert.act,
+                                             1000 * seed + i, hold)
+    if solved:
+      demos.append((states, actions))
+    i += 1
+  return demos
+\end{pygments}
+  \caption{Recording demonstrations (\texttt{chap10/experts.py}).}
+  \label{lst:collect}
+\end{listing}
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+from act import ACTAgent, Runner
+from experts import LanderExpert, collect, evaluate, make_env
+from sac_utils import seed_everything
+
+env = make_env("LunarLander-v3")
+demos = collect(env, LanderExpert(), n_demos=50)
+for chunk in [1, 20]:
+  seed_everything(0)
+  agent = ACTAgent(n_states=8, n_actions=2, chunk=chunk, cvae=False)
+  agent.set_data(demos)
+  agent.fit(5000)
+  result = evaluate(env, Runner(agent))
+  print(f"chunk size {chunk:2d}: mean return "
+        f"{result['mean_return']:6.1f}, "
+        f"solved {result['success_rate']:.0%}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap10_lander.out}
+\end{framed}
+  \caption{Behavioural cloning on Lunar Lander (\texttt{chap10/lander\_act.py}).}
+  \label{lst:lander_act}
+\end{listing}
+
+The result may be a surprise: behavioural cloning solves every episode, and chunks are much worse. Table~\ref{tab:act_lander} contains the results over five seeds, with and
+without the CVAE and with three ways to execute the chunks: the whole chunk, only the first action of each chunk, and temporal ensembling.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \input{tables/chap10_lander}
+  \caption{Mean return on Lunar Lander after training with 50 demonstrations. A return of 200 counts as solved. Each policy was evaluated on the same 100
+    episodes; the values are means over five training seeds, with the lowest and the highest seed in brackets.}
+  \label{tab:act_lander}
+\end{table}
+
+The three difficulties of Section~\ref{sec:bc} are absent here. The expert never waits, and its action depends only on the present state. A policy $\pi(s)$ can therefore copy it almost
+perfectly, and nothing is left for ACT to improve. Each of its parts can do harm:
 \begin{itemize}
-  \item The chunk initiated at $t=0$ predicts an action for $t=2$ (at index 2).
-
-  \item The chunk initiated at $t=1$ predicts an action for $t=2$ (at index 1).
-
-  \item The chunk initiated at $t=2$ predicts an action for $t=2$ (at index 0).
-
-  \item ACT aggregates these conflicting predictions using Temporal Ensembling.
+\item \textbf{Chunks.} The lander has to correct its flight all the time. With whole chunks, it flies blind for up to 20 steps. If the
+  agent uses only the first action of each chunk, the result is much better, though still below $k=1$.
+\item \textbf{Temporal ensembling} is the worst choice in every row. A probable reason is that the average mixes the newest prediction with many old ones. The engines also switch
+  on only above a certain command, so an average of ``on'' and ``off'' may do something that nobody has demonstrated.
+\item \textbf{The CVAE.} With $k=1$, it turns a perfect policy into one that crashes. During training, its error is even smaller (0.06 instead of 0.08), because the encoder
+  passes the action itself to the decoder: the KL divergence is 3.3. After training, with $z=0$, this information is missing. The training loss does not show the problem. With longer chunks, on the other hand, the policies with the CVAE were better on average when they executed whole chunks, but
+  far from $k=1$ without it.
 \end{itemize}
 
-Let $a_{t-i, i}$ be the action predicted for time step $t$ by the action chunk that was generated at
-step $t-i$ (using index $i$ within that chunk's output). The actual action executed by the robot
-$a_t^*$ is a weighted average of all overlapping predictions:
-
-$$a_t^* = \frac{\sum_{i=0}^{k-1} w_i a_{t-i, i}}{\sum_{i=0}^{k-1} w_i}$$
-
-The weights $w_i$ are computed using an exponential decay function based on the age of the prediction:
-
-$$w_i = \exp(-\kappa \cdot i)$$
-
-where $\kappa \geq 0$ is a hyperparameter determining how much authority is given to newer
-predictions. When $\kappa$ is small, the ensembling acts as a smooth temporal filter, preventing
-erratic changes in direction and filtering out high-frequency noise. 
-
-\section{Python implementation of ACT architecture}
-
-\subsection{Encoder class}
-The Python code for implementing an encoder class is provided in the code Listing
-\ref{lst:act_encoder}. As explained above, this class encodes the input state and action chunks into
-a latent space. It primarily consists of feed-forward or dense layers. 
-
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class ACTEncoder(tf.keras.layers.Layer):
-    """
-    The CVAE Encoder: Encodes state and expert action chunks into a latent space.
-    """
-    def __init__(self, latent_dim, eff=256, **kwargs):
-        super().__init__(**kwargs)
-        self.mlp = tf.keras.Sequential([
-            tf.keras.layers.Dense(eff, activation='relu'),
-            tf.keras.layers.Dense(eff, activation='relu')
-        ])
-        self.fc_mu = tf.keras.layers.Dense(latent_dim, name="mu")
-        self.fc_logvar = tf.keras.layers.Dense(latent_dim, name="logvar")
-
-    def call(self, state, action_chunk):
-        batch_size = tf.shape(action_chunk)[0]
-        flat_actions = tf.reshape(action_chunk, (batch_size, -1))
-        x = tf.concat([state, flat_actions], axis=-1)
-        h = self.mlp(x)
-        return self.fc_mu(h), self.fc_logvar(h)
-\end{pygments}
-\end{small}
-\caption{Python code for implementing the ACT encoder class.}
-  \label{lst:act_encoder}
-\end{listing}
-
-\subsection{Decoder Class}
-The Python implementation of a Transformer Decoder Block is provided in the code Listing
-\ref{lst:trfmr_dcdr}. It consists of standard decoder layer architecture as described in the
-original paper by Vaswani et al. \cite{vaswani2017attention} which includes multi-head attention
-layers, normalization layers and dense layers.  As stated before the decoder generates action chunk
-(discrete action steps) for the current state and a sampled latent vector $z$. 
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class TransformerDecoderLayer(tf.keras.layers.Layer):
-    """
-    A standard Transformer Decoder Block. 
-    Processes target queries with multi-head self-attention and 
-    cross-attends to CVAE memory.
-    """
-    def __init__(self, d_model, num_heads, dff, rate=0.1, **kwargs):
-        super().__init__(**kwargs)
-        self.mha1 = tf.keras.layers.MultiHeadAttention( \
-                        num_heads=num_heads, key_dim=d_model)
-        self.mha2 = tf.keras.layers.MultiHeadAttention( \
-                              num_heads=num_heads, key_dim=d_model)
-        self.ffn = tf.keras.Sequential([
-            tf.keras.layers.Dense(dff, activation='relu'),
-            tf.keras.layers.Dense(d_model)
-        ])
-        self.layernorm1 = tf.keras.layers.LayerNormalization(epsilon=1e-6)
-        self.layernorm2 = tf.keras.layers.LayerNormalization(epsilon=1e-6)
-        self.layernorm3 = tf.keras.layers.LayerNormalization(epsilon=1e-6)
-        self.dropout1 = tf.keras.layers.Dropout(rate)
-        self.dropout2 = tf.keras.layers.Dropout(rate)
-        self.dropout3 = tf.keras.layers.Dropout(rate)
-
-    def call(self, x, memory, training=None):
-        attn1 = self.mha1(query=x, value=x, key=x, training=training)
-        attn1 = self.dropout1(attn1, training=training)
-        out1 = self.layernorm1(x + attn1)
-
-        attn2 = self.mha2(query=out1, value=memory, key=memory, training=training)
-        attn2 = self.dropout2(attn2, training=training)
-        out2 = self.layernorm2(out1 + attn2)
-
-        ffn_output = self.ffn(out2, training=training)
-        ffn_output = self.dropout3(ffn_output, training=training)
-        out3 = self.layernorm3(out2 + ffn_output)
-        return out3
-
-\end{pygments}
-\end{small}
-\caption{Python code for implementing a transformer decoder block.}
-  \label{lst:trfmr_dcdr}
-\end{listing}
-
-\subsection{Action-Chunking Transformer}
-The Python code for implementing an ACT class is provided in the code Listing \ref{lst:act_class}.
-This class uses both encoder and decoder classes defined above. When called, it generates predicted
-action chunk for a given input state and expert action chunk. 
-
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class ActionChunkingTransformer(tf.keras.Model):
-    """
-    The main Action-Chunking Transformer network.
-    """
-    def __init__(self, state_dim, action_dim, latent_dim=16, chunk_size=20,
-                 num_layers=3, d_model=256, num_heads=4, dff=512, eff=256, **kwargs):
-        super().__init__(**kwargs)
-        self.chunk_size = chunk_size
-        self.action_dim = action_dim
-        self.latent_dim = latent_dim
-
-        self.encoder = ACTEncoder(latent_dim, eff)
-        self.latent_projector = tf.keras.layers.Dense(d_model)
-        self.state_projector = tf.keras.layers.Dense(d_model)
-
-        self.query_embed = self.add_weight(
-            name="query_embeddings",
-            shape=(chunk_size, d_model),
-            initializer="glorot_uniform",
-            trainable=True
-        )
-
-        self.dec_layers = [TransformerDecoderLayer(d_model, num_heads, dff) \
-                              for _ in range(num_layers)]
-        self.action_head = tf.keras.layers.Dense(action_dim)
-
-    def reparameterize(self, mu, logvar):
-        eps = tf.random.normal(shape=tf.shape(mu))
-        std = tf.exp(0.5 * logvar)
-        return mu + eps * std
-
-    def call(self, inputs, training=None):
-        if isinstance(inputs, tuple) or isinstance(inputs, list):
-            state, action_chunk = inputs[0], inputs[1]
-        else:
-            state, action_chunk = inputs, None
-
-        batch_size = tf.shape(state)[0]
-
-        if action_chunk is not None:
-            mu, logvar = self.encoder(state, action_chunk)
-            z = self.reparameterize(mu, logvar)
-            # Analytical KL Loss calculation added explicitly to model losses
-            kl_loss = -0.5 * tf.reduce_sum(1.0 + logvar - tf.square(mu) - tf.exp(logvar), axis=-1)
-            self.add_loss(tf.reduce_mean(kl_loss))
-        else:
-            # During evaluation, setting z to the mean of the prior (0) yields the 
-            # most likely deterministic action and greatly stabilizes the policy.
-            z = tf.zeros(shape=(batch_size, self.latent_dim))
-
-        z_embed = tf.expand_dims(self.latent_projector(z), axis=1)
-        state_embed = tf.expand_dims(self.state_projector(state), axis=1)
-
-        memory = tf.concat([state_embed, z_embed], axis=1)
-
-        queries = tf.expand_dims(self.query_embed, axis=0)
-        queries = tf.tile(queries, [batch_size, 1, 1])
-
-        out = queries
-        for layer in self.dec_layers:
-            out = layer(out, memory, training=training)
-
-        # Restrict outputs to [-1, 1] to match LunarLander Continuous action space bounds
-        predicted_chunk = tf.tanh(self.action_head(out))
-        return predicted_chunk
-
-\end{pygments}
-\end{small}
-\caption{Python code for implementing the ACT class.}
-  \label{lst:act_class}
-\end{listing}
-
-\subsection{Temporal ensembler}
- The Python code for implementing a temporal ensembler is shown in the code Listing
- \ref{lst:temp_ensem}. As stated before it exponentially averages overlapping action sequences to
- output smooth continuous control input. This is used during the inference or validation phase as
- shown in the Code listing \ref{lst:act_eval}. 
-
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-class TemporalEnsembler:
-    """
-    Exponentially averages overlapping action sequences to output smooth, 
-    continuous motor controls.
-    """
-    def __init__(self, chunk_size, action_dim, exponential_weight=0.01):
-        self.chunk_size = chunk_size
-        self.action_dim = action_dim
-        self.k = exponential_weight
-        self.chunk_queue = deque(maxlen=chunk_size)
-
-    def update_and_get_action(self, new_predicted_chunk):
-        self.chunk_queue.append(new_predicted_chunk)
-        combined_action = np.zeros(self.action_dim)
-        total_weight = 0.0
-
-        for i, chunk in enumerate(reversed(self.chunk_queue)):
-            time_idx_within_chunk = i
-            weight = np.exp(-self.k * time_idx_within_chunk)
-            combined_action += chunk[time_idx_within_chunk] * weight
-            total_weight += weight
-
-        return combined_action / total_weight
-  \end{pygments}
-\end{small}
-\caption{Python code for implementing a temporal ensembler class.}
-  \label{lst:temp_ensem}
-\end{listing}
-                                                                      
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-def evaluate_model(env, model, chunk_size, action_dim, num_episodes=1):
-    """Evaluates the model and returns a list of episodic rewards."""
-    eval_rewards = []
-    for _ in range(num_episodes):
-        obs, _ = env.reset()
-        ensembler = TemporalEnsembler(chunk_size=chunk_size, \
-                        action_dim=action_dim,  \
-                        exponential_weight=0.01)
-        total_reward = 0.0
-        done = False
-        while not done:
-            state_in = tf.convert_to_tensor(obs[None, :], dtype=tf.float32)
-            predicted_chunk = model(state_in, training=False)
-            predicted_chunk_np = predicted_chunk[0].numpy()
-            smoothed_action = ensembler.update_and_get_action(predicted_chunk_np)
-            obs, reward, terminated, truncated, _ = env.step(smoothed_action)
-            done = terminated or truncated
-            total_reward += reward
-        eval_rewards.append(total_reward)
-    return eval_rewards
-  \end{pygments}
-\end{small}
-\caption{Python code for implementing a temporal ensembler class.}
-  \label{lst:act_eval}
-\end{listing}
-
-
-
-
-\section{Loss Function Formulations}
-
-To train ACT, the networks $\theta$ and $\phi$ are optimized jointly using a combined loss function:
-
-$$\mathcal{L}_{\text{ACT}}(\theta, \phi) = \mathcal{L}_{\text{reconstruction}}(\theta) + \beta \mathcal{L}_{KL}(\phi)$$
-
-L1 Reconstruction Loss:
-The reconstructed action sequences are compared directly to the expert demonstrations using an L1 loss metric, which is robust to outliers:
-
-
-$$\mathcal{L}_{\text{reconstruction}} = \mathbb{E} \left[ \sum_{i=0}^{k-1} \left| a_{t+i} - \hat{a}_{t+i} \right| \right]$$
-
-KL Divergence Loss:
-To ensure the CVAE encoder creates a well-behaved latent space that mirrors the standard normal prior, we penalize the KL divergence:
-
-
-$$\mathcal{L}_{KL} = D_{KL}\left( q_\phi(z | \mathbf{a}_{t:t+k-1}, s_t) \parallel \mathcal{N}(0, I) \right)$$
-
-
-Using the analytical solution for the KL divergence between a diagonal Gaussian and a standard normal distribution, this translates to:
-
-
-$$\mathcal{L}_{KL} = -\frac{1}{2} \sum_{j=1}^{d_{\text{latent}}} \left( 1 + \ln(\sigma_j^2) - \mu_j^2 - \sigma_j^2 \right)$$
-
-The hyperparameter $\beta$ is a scaling factor. If $\beta$ is too small, the latent space will
-collapse or become highly discontinuous (leading to poor generalized performance during inference).
-If $\beta$ is too large, the reconstruction accuracy will degrade as the system prioritizes matching
-the prior over reconstructing fine control details.
-
-\section{Implementation Pseudocode}
-
-To assist in the practical application of the Action-Chunking Transformer, we outline the concrete
-algorithmic steps for both its training phase and deployment phase.
-
-\subsection{Off-line training phase}
-The pseudocode for ACT training algorithm is provided in Algorithm \ref{alg:act_train}.  Training
-involves first creating chunks dataset from the available export demonstrations. These chunks are
-then used to train the ACT model by minimizing a combined loss function including both
-reconstruction and KL losses over batches sampled from
-this chunked datasets. 
-
-
-\begin{algorithm}[htbp]
-  \caption{ACT Offline parameter optimization}
-  \label{alg:act_train}
-  \begin{algorithmic}[1]
-    \State \textbf{Initialize:} CVAE Encoder $q_\phi$, Transformer-based Decoder $p_\theta$, learning rate
-    $\alpha$, scaling factor $\beta$, chunk size $k$.
-    \State \textbf{Input:} Expert demonstration dataset $\mathcal{D} = \{ \tau_1, \tau_2, \dots, \tau_M \}$ where
-    each trajectory $\tau = \{ s_1, a_1, \dots, s_T, a_T \}$.
-    \State Create chunked dataset $\mathcal{D}_{\text{chunks}} \leftarrow \emptyset$
-    \For {each trajectory $\tau \in \mathcal{D}$}:
-    \For{$t = 1$ to $T - k$}:
-    \State Extract state context: $s_{\text{context}} \leftarrow s_t$
-          \State Extract target action chunk: $\mathbf{a}_{\text{target}} \leftarrow [a_t, a_{t+1}, \dots, a_{t+k-1}]$
-          \State Add pair $(s_{\text{context}}, \mathbf{a}_{\text{target}})$ to $\mathcal{D}_{\text{chunks}}$
-        \EndFor
-    \EndFor
-    \While {not converged}:
-        \State Sample batch $\mathcal{B} = \{ (s_i, \mathbf{a}_{i, t:t+k-1}) \}_{i=1}^B \sim \mathcal{D}_{\text{chunks}}$
-        \For {each sample $i$ in batch}
-            \State Evaluate encoder parameters: $[\mu_i, \ln(\sigma_i^2)] \leftarrow q_\phi(s_i, \mathbf{a}_{i, t:t+k-1})$
-            \State Sample random noise: $\epsilon_i \sim \mathcal{N}(0, I)$
-            \State Apply reparameterization trick: $z_i \leftarrow \mu_i + \exp(0.5 \cdot \ln(\sigma_i^2)) \odot \epsilon_i$
-            \State Generate action chunk: $\mathbf{\hat{a}}_{i, t:t+k-1} \leftarrow p_\theta(s_i, z_i)$
-            \State Compute L1 reconstruction loss: $\mathcal{L}_{\text{recon}}^{(i)} \leftarrow \frac{1}{k} \sum_{j=0}^{k-1} |a_{i, t+j} - \hat{a}_{i, t+j}|$
-            \State Compute analytical KL loss: $\mathcal{L}_{KL}^{(i)} \leftarrow -\frac{1}{2}
-    \sum_{j=1}^{d_{\text{latent}}} \left( 1 + \ln(\sigma_{i, j}^2) - \mu_{i, j}^2 - \sigma_{i, j}^2
-    \right)$
-        \EndFor
-        \State Compute total batch loss: $\mathcal{L}_{\text{total}} \leftarrow \frac{1}{B} \sum_{i=1}^B
-    \left( \mathcal{L}_{\text{recon}}^{(i)} + \beta \mathcal{L}_{KL}^{(i)} \right)$
-        \State Update parameters $\phi, \theta$ via gradient descent:
-    $$\phi \leftarrow \phi - \alpha \nabla_\phi \mathcal{L}_{\text{total}}$$
-    $$\theta \leftarrow \theta - \alpha \nabla_\theta \mathcal{L}_{\text{total}}$$
-    \EndWhile
-  \end{algorithmic}
-\end{algorithm}
-
-\subsection{Online Deployment Phase}
-The pseudocode for deploying an ACT policy is provided in Algorithm \ref{alg:act_inf}. The
-deployment uses \emph{temporal ensembling} of predicted action chunks obtained from the trained
-models as described in Section \ref{sec:temp_ens}. 
-
-\begin{algorithm}[htbp]
-  \caption{ACT Real-Time Policy Execution with Temporal Ensembling} 
-  \label{alg:act_inf}
-  \begin{algorithmic}[1]
-    \State \textbf{Input:} Trained Transformer Decoder $p_\theta$, environment, chunk size $k$, decay parameter $\kappa$.
-    \State \textbf{Initialize:} Temporal ensembling queue $\mathcal{Q} \leftarrow \text{Queue}(\text{capacity}=k)$
-    \For {each environment execution step $t = 1, 2, \dots$}
-        \State Query environment for current observation: $s_t$
-        \State Sample latent vector from prior distribution: $z \sim \mathcal{N}(0, I)$ (or set $z \leftarrow \mathbf{0}$)
-        \State Query network for trajectory chunk: $\mathbf{\hat{a}}_{t:t+k-1} \leftarrow p_\theta(s_t, z)$
-        \State Push predicted action sequence to active queue: $\mathcal{Q}\text{.push}(\mathbf{\hat{a}}_{t:t+k-1})$
-        \State Initialize command accumulator: $a_{\text{cmd}} \leftarrow 0$, weight sum $W \leftarrow 0$
-        \For {$i = 0$ to $|\mathcal{Q}| - 1$} 
-            \State Retrieve the $i$-th oldest chunk in the queue: $C_i$ (where $C_0$ is the newest chunk)
-            \State Index of target action in historical chunk: $idx \leftarrow i$
-            \State Compute decay weight: $w_i \leftarrow \exp(-\kappa \cdot i)$
-            \State Accumulate weighted action: $a_{\text{cmd}} \leftarrow a_{\text{cmd}} + w_i \cdot C_i[idx]$
-            \State Accumulate weight: $W \leftarrow W + w_i$
-        \EndFor
-        \State Compute ensembled control vector: $a_t^* \leftarrow \frac{a_{\text{cmd}}}{W}$
-        \State Execute smoothed action in physical system: $\text{environment.step}(a_t^*)$
-    \EndFor
-  \end{algorithmic}
-\end{algorithm}
-
-\section{Case Study: ALOHA and Bimanual Manipulation}
-
-The development of ACT enabled the creation of ALOHA (A Low-cost Open-source Hardware System for Bimanual Manipulation) and its mobile variant, Mobile ALOHA.
-
-Prior to ACT, tasks requiring coordinated dual-arm control—such as peeling a potato, threading a needle, or opening a zip-lock bag—were nearly impossible to learn via behavioral cloning due to the high coordination precision required. Under ACT, researchers demonstrated that a bimanual robot could learn these tasks with as few as 50 human demonstrations.
-
-By executing temporal ensembling at $50\text{Hz}$, the robots reacted dynamically to external disturbances. For instance, if a human bumped into the robot during a task, the newly generated action chunks immediately pivoted to correct the trajectory, while the temporal filter prevented the robot from making jerky, destructive adjustments.
-
-\section{Solving \texttt{LunarLander-V3-Continuous} environment using ACT}
-In this section, we demonstrate how we can use ACT to solve Gymnasium's
-\texttt{LunarLander-v3} \texttt{-continuous} environment problem. For the continuous environment, the action
-space consists of a two-dimensional continuous vector which determines the throttle for the main and
-the lateral engines. Solving the problem primarily involves the following steps:
-
-\subsection{Step 1: Create a controller that generates expert actions}
-The expert demonstrations needed for training ACT model is generated using a
-PD (Proportional-Derivative) controller adapted from the classic OpenAI Gym heuristic as shown in
-the code listing \ref{lst:pd_expert_ll}. 
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-def pd_expert_policy(s):
-    """
-    A robust PD controller for the continuous action space
-    in Gymnasium's LunarLanderContinuous-v3, consistently scoring > 200.
-    """
-    # State mapping
-    x, y, vx, vy, theta, vtheta, left_leg, right_leg = s
-
-    # 1. Calculate Target Angle & Hover Height
-    # Target angle is proportional to horizontal position and velocity.
-    angle_targ = np.clip(x * 0.5 + vx * 1.0, -0.4, 0.4)
-    # Target height is proportional to horizontal distance from center.
-    hover_targ = 0.55 * np.abs(x)
-
-    # 2. Calculate PID-like errors/offsets
-    angle_todo = (angle_targ - theta) * 0.5 - vtheta * 1.0
-    hover_todo = (hover_targ - y) * 0.5 - vy * 0.5
-
-    # 3. Override controls if legs have contact with the ground.
-    if left_leg or right_leg:
-        angle_todo = 0.0
-        hover_todo = -vy * 0.5  # Just need to soften the landing.
-
-    # 4. Map to Continuous Action Space [-1, 1] using the exact Gymnasium scaling
-    a = np.array([hover_todo * 20.0 - 1.0, -angle_todo * 20.0], dtype=np.float32)
-    return np.clip(a, -1.0, 1.0)
-    
-  \end{pygments}
-\end{small}
-\caption{Code for Expert Controller for the \texttt{LunarLander} Problem Environment}
-  \label{lst:pd_expert_ll}
-\end{listing}
-
-\subsection{Step 2: Collect trajectory data using expert controller}
-This expert controller is now used to collect demonstrations trajectories as shown in the code
-Listing \ref{lst:collect_traj}.
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-def collect_demonstrations(env, num_episodes=30):
-    """
-    Simulates the expert policy in the environment and collects high-quality data.
-    """
-    print(f"Collecting {num_episodes} expert episodes...")
-    dataset = []
-    expert_rewards = []
-
-    for _ in range(num_episodes):
-        obs, _ = env.reset()
-        episode_states = []
-        episode_actions = []
-        done = False
-        ep_reward = 0.0
-
-        while not done:
-            action = pd_expert_policy(obs)
-            episode_states.append(obs)
-            episode_actions.append(action)
-            obs, reward, terminated, truncated, _ = env.step(action)
-            ep_reward += reward
-            done = terminated or truncated
-
-        dataset.append({
-            'states': np.array(episode_states, dtype=np.float32),
-            'actions': np.array(episode_actions, dtype=np.float32)
-        })
-        expert_rewards.append(ep_reward)
-        
-    avg_expert_reward = float(np.mean(expert_rewards))
-    print(f"Expert Average Reward: {avg_expert_reward:.2f}")
-    return dataset, avg_expert_reward
-  \end{pygments}
-\end{small}
-\caption{Code for collecting trajectories obtained using expert controller}
-  \label{lst:collect_traj}
-\end{listing}
-
-\subsection{Step 3: Apply chunking to creating training dataset}
-The sequential episodic trajectories generated above are now sliced into discrete states and action
-chunks as shown in the Code Listing \ref{lst:act_chunk}.
-
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-def create_training_data(expert_dataset, chunk_size):
-    """
-    Slices sequential episodic data into discrete states and action chunk targets.
-    """
-    states_list = []
-    chunks_list = []
-
-    for episode in expert_dataset:
-        states = episode['states']
-        actions = episode['actions']
-        num_steps = len(states)
-
-        # We need enough steps to extract a complete action chunk
-        if num_steps <= chunk_size:
-            continue
-
-        for t in range(num_steps - chunk_size):
-            states_list.append(states[t])
-            chunks_list.append(actions[t : t + chunk_size])
-
-    return np.array(states_list), np.array(chunks_list)
-    
-  \end{pygments}
-\end{small}
-\caption{Code for collecting trajectories obtained using expert controller}
-  \label{lst:act_chunk}
-\end{listing}
-
-\subsection{Step 4: Training and Validation}
-The main function for training the ACT model for solving the \texttt{LunarLander-V3} environment is
-provided in the code Listing \ref{lst:act_train_lunar}. The training and validation performance data
-were logged using \texttt{wandb} and is shown in Figure \ref{fig:act_lunar}. As one can see, the
-training loss decreases monotonically leading to increasing average episodic reward indicating that
-the model is learning to solve the problem effectively.
-
-\begin{listing}
-  \begin{small}
-  \begin{pygments}[frame=single, indent=L]{python}
-def main():
-
-    # Setup Gymnasium Environment
-    env_name = "LunarLanderContinuous-v3"
-    env = gym.make(env_name)
-
-    state_dim = env.observation_space.shape[0]
-    action_dim = env.action_space.shape[0]
-    chunk_size = 20 # Slices of 20 steps (planning horizon)
-
-    # 1. Collect demonstration dataset
-    expert_data, avg_expert_reward = collect_demonstrations(env, num_episodes=200)
-
-    # 2. Slice expert data into chunks
-    train_states, train_chunks = create_training_data(expert_data, chunk_size)
-    print(f"Dataset generated. States shape: {train_states.shape}, \
-                        Chunks shape: {train_chunks.shape}")
-
-    # 3. Instantiate the ACT Agent
-    model = ActionChunkingTransformer(state_dim=state_dim, 
-                             action_dim=action_dim, chunk_size=chunk_size)
-    optimizer = tf.keras.optimizers.Adam(learning_rate=1e-4)
-
-    # 4. Train using standard TF Custom Training Loop
-    # (combining Reconstruction & KL penalties)
-    epochs = 100
-    batch_size = 64
-    beta = 0.001 # KL Divergence scale factor
-
-    dataset = tf.data.Dataset.from_tensor_slices(  \
-            (train_states, train_chunks)).shuffle(10000).batch(batch_size)
-
-    print("\n--- Starting ACT Training Loop ---")
-    historical_rewards = []
-
-    for epoch in range(1, epochs + 1):
-        epoch_recon_loss = 0.0
-        epoch_kl_loss = 0.0
-        steps = 0
-
-        for batch_states, batch_chunks in dataset:
-            with tf.GradientTape() as tape:
-                # Forward pass: pass (state, target_chunk) to activate training mode
-                predictions = model((batch_states, batch_chunks), training=True)
-
-                # Compute L1 Loss for action reconstruction
-                recon_loss = tf.reduce_mean(tf.abs(predictions - batch_chunks))
-
-                # Compute KL divergence loss from model context
-                kl_loss = tf.reduce_sum(model.losses)
-
-                # Complete ACT Objective: Reconstruction loss + scaled KL penalty
-                total_loss = recon_loss + (beta * kl_loss)
-
-            grads = tape.gradient(total_loss, model.trainable_variables)
-            optimizer.apply_gradients(zip(grads, model.trainable_variables))
-
-            epoch_recon_loss += recon_loss.numpy()
-            epoch_kl_loss += kl_loss.numpy()
-            steps += 1
-
-        avg_recon = epoch_recon_loss / steps
-        avg_kl = epoch_kl_loss / steps
-        training_loss = avg_recon + (beta * avg_kl)
-        
-        # Evaluate current policy to track episodic rewards
-        eval_rewards = evaluate_model(env, model, chunk_size, 
-                                 action_dim, num_episodes=2)
-        historical_rewards.extend(eval_rewards)
-        
-        avg_episodic_reward = np.mean(eval_rewards)
-        running_avg_reward = np.mean(historical_rewards[-10:])
-        
-        print(f"Epoch {epoch:02d}/{epochs} | Recon Loss: {avg_recon:.4f}  \
-                  | KL Loss: {avg_kl:.4f} | Eval Reward: {avg_episodic_reward:.2f}")
-
-
-    # 5. Live Online Evaluation using Temporal Ensembling
-    print("\n--- Evaluating Trained ACT Model with Temporal Ensembling ---")
-    eval_episodes = 5
-    final_eval_rewards = evaluate_model(env, model, chunk_size, \
-                                 action_dim, num_episodes=eval_episodes)
-    
-    for ep, total_reward in enumerate(final_eval_rewards):
-        print(f"Evaluation Episode {ep+1}: Total Reward = {total_reward:.2f}")
-
-    print(f"\nEvaluation Complete! Average Reward over {eval_episodes}  \
-                  episodes: {np.mean(final_eval_rewards):.2f}")
-    env.close()
-
-if __name__ == "__main__":
-    main()
-  \end{pygments}
-\end{small}
-\caption{Python code for training ACT for \texttt{LunarLander} environment}
-  \label{lst:act_train_lunar}
-\end{listing}
+\section{A Robot Arm: Where Chunks Are Essential}\label{sec:act_pick}
+\index{Environment!Gym!FetchPickAndPlace}
+The second task is \texttt{FetchPickAndPlace-v4} \cite{plappert2018multi} from the package \texttt{gymnasium-robotics}, which we know from
+Chapter~\ref{chap:sac_intro}. The arm has to pick up a small cube and bring it to a goal on the table or in the air (Figure~\ref{fig:pick_task}). The state is a
+vector of 28 numbers with the positions of the gripper, the cube and the goal. The four actions are the movement of the gripper and its opening. An
+episode has 100 steps, and it is solved if the cube is at the goal at the end.
 
 \begin{figure}[htbp]
-  \begin{tabular}{ccc}
-    \includegraphics[scale=0.05]{./figures/chap10/act_lunar_train_loss.png} & 
-    \includegraphics[scale=0.05]{./figures/chap10/act_lunar_reconst_loss.png} & 
-    \includegraphics[scale=0.05]{./figures/chap10/act_lunar_kl_loss.png} \\ 
-    {\scriptsize (a)} & {\scriptsize (b)} & {\scriptsize (c)} \\
-    \includegraphics[scale=0.05]{./figures/chap10/act_lunar_eval_ep_rewards.png} & 
-    \includegraphics[scale=0.05]{./figures/chap10/act_lunar_avg_ep_rewards.png} & \\ 
-    {\scriptsize (d)} & {\scriptsize (e)} &  
-  \end{tabular}
-  \caption{Training and Validation performance of ACT on \texttt{LunarLander-V3-Continuous}
-  environment}
-  \label{fig:act_lunar}
+  \centering
+  \includegraphics[width=\textwidth]{./figures/chap10/pick_task.png}
+  \caption{A demonstration of \texttt{FetchPickAndPlace-v4}.}
+  \label{fig:pick_task}
 \end{figure}
 
-\section{Solving LeRobot's \texttt{AlohaTransferCube-v0} Problem using ACT}
-\index{Environment!Gym!AlohaTransferCube-v0}
-
-\subsection{LeRobot}
-Hugging Face's LeRobot \cite{cadene2026lerobot} is an open-source PyTorch framework designed to
-democratize real-world AI for robotics. It provides a vertically integrated ecosystem for physical
-AI, standardizing everything from hardware control and data collection to model training and
-deployment. By introducing unified interfaces for diverse hardware—ranging from low-cost 3D-printed
-robotic arms to advanced humanoids—and establishing the standardized \texttt{LeRobotDataset} format, LeRobot
-resolves data fragmentation across the robotics community. The library natively implements
-state-of-the-art imitation and reinforcement learning policies (such as ACT and Diffusion Policy)
-and seamlessly integrates with the Hugging Face Hub, allowing researchers and developers to easily
-share, discover, and benchmark robotics datasets and pretrained models.
-
-\subsection{The \texttt{AlohaTransferCube-v0} Simulation Environment}
-
-The AlohaTransferCube-v0 environment (provided via \texttt{gym-aloha}) is a benchmark simulation task within
-LeRobot used to evaluate fine bimanual manipulation policies. It simulates two 6-DOF robotic arms
-mounted opposite each other, where the robot must pick up a red cube from a table with its right arm
-and hand it off to its left gripper in mid-air. Some of the observation states are shown in Figure
-\ref{fig:aloha_env}. 
-
-\subsubsection{Key Challenges}
-This environment tests a policy's ability to handle complex spatial coordination, non-Gaussian
-multimodal trajectory distributions, and tight temporal alignment. Because the transfer happens
-dynamically without dropping the object, slight errors in gripper positioning or momentum lead to
-catastrophic task failure, making it a benchmark for testing how well algorithms mitigate
-compounding errors.
-
-\subsubsection{Observation and Action Spaces}
-
+Listing~\ref{lst:pick_expert} is our expert. It goes through four phases, and it solved all 100 evaluation episodes. There are two versions:
 \begin{itemize}
-  \item Action Space: A continuous 14-dimensional vector containing joint position/velocity targets
-    and gripper controls for both arms (6 joint motor signals + 1 gripper command per arm).
-  \item Observation Space: A multimodal observation consisting of a 14-dimensional proprioceptive
-    vector (joint positions and gripper states for both arms) paired with RGB image feeds from
-    overhead and wrist cameras.
+\item The \emph{scripted} expert always does the same. It closes the gripper for nine steps before it lifts the cube.
+\item The \emph{hesitant} expert imitates two habits of people. Above the cube, it waits for a random time of 3 to 12 steps before it moves down, and the time for closing the gripper also varies.
 \end{itemize}
-\subsubsection{Success Criteria}
-An episode is considered solved when the right arm successfully grasps and lifts the cube, executes
-a clean mid-air handover to the left gripper, and the left arm holds the cube elevated above the
-workspace without dropping it or contacting the table (yielding a maximum reward return of 4
-points).
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+class PickExpert:
+  """Picks up the cube and moves it to the goal, in four phases: move
+  above the cube, move down, close the gripper, move to the goal. With
+  pauses=True, it hesitates like a person before it moves down, and
+  the lengths of the pause and the grasp differ between episodes."""
+  def __init__(self, pauses=False):
+    self.pauses = pauses
+
+  def reset(self, rng):
+    self.phase, self.wait, self.pause, self.close = 0, 0, 0, 8
+    if self.pauses:
+      self.pause = rng.integers(3, 13)
+      self.close = rng.integers(6, 13)
+
+  def act(self, s):
+    hand, cube, goal = s[:3], s[3:6], s[-3:]
+    above = cube + [0, 0, 0.08]
+    move, grip = np.zeros(3), 1.0              # 1.0 opens the gripper
+    if self.phase == 0:
+      move = above - hand
+      if np.linalg.norm(move) < 0.015:
+        self.phase = 1
+    if self.phase == 1:         # hesitate, then move down
+      self.wait += 1
+      move = np.zeros(3) if self.wait <= self.pause else cube - hand
+      if np.linalg.norm(cube - hand) < 0.01:
+        self.phase, self.wait = 2, 0
+    if self.phase == 2:
+      move, grip = np.zeros(3), -1.0
+      self.wait += 1
+      if self.wait > self.close:
+        self.phase = 3
+    if self.phase == 3:
+      move, grip = goal - cube, -1.0
+    return np.append(np.clip(12 * move, -1, 1), grip)
+\end{pygments}
+  \caption{The expert for the robot arm (\texttt{chap10/experts.py}).}
+  \label{lst:pick_expert}
+\end{listing}
+
+The recorded episodes end ten steps after the cube has reached the goal. This detail matters. In our first trials, the demonstrations had
+their full length, and in most of their steps the expert only held the cube at the goal. The policies learned
+mainly to do nothing, and moved far too little.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+from act import ACTAgent, Runner
+from experts import PickExpert, collect, evaluate, make_env
+from sac_utils import seed_everything
+
+env = make_env("FetchPickAndPlace-v4")
+demos = collect(env, PickExpert(pauses=True), n_demos=50)
+for cvae in [False, True]:
+  seed_everything(0)
+  agent = ACTAgent(n_states=28, n_actions=4, chunk=20, cvae=cvae)
+  agent.set_data(demos)
+  l1, kl = agent.fit(5000)[-200:].mean(axis=0)
+  print(f"--- CVAE: {cvae}, L1 loss {l1:.3f}, KL {kl:.2f}")
+  for name, runner in [
+      ("whole chunks", Runner(agent)),
+      ("temporal ensemble", Runner(agent, ensemble=True))]:
+    result = evaluate(env, runner)
+    print(f"{name:18s} success rate {result['success_rate']:.2f}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap10_pick.out}
+\end{framed}
+  \caption{ACT for the robot arm (\texttt{chap10/pick\_act.py}).}
+  \label{lst:pick_act}
+\end{listing}
+
+Table~\ref{tab:act_pick} and Figure~\ref{fig:act_chunk} show all results. In 6\% of the episodes, the cube already lies at the goal at the start, so a
+success rate of 0.06 means that the policy has learned nothing useful.
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \input{tables/chap10_pick}
+  \caption{Success rate on \texttt{FetchPickAndPlace-v4} after training with 50 demonstrations. Each policy was evaluated on the same 100
+    episodes; the values are means over five training seeds, with the lowest and the highest seed in brackets. A robot that does not move at all has a success rate of 0.06. The last rows, marked $4\times$, were trained with 20\,000 instead of 5000 updates.}
+  \label{tab:act_pick}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{./figures/chap10/chunk_size.png}
+  \caption{The success rate for different chunk sizes. The policies execute whole chunks. The lines are means over five
+    training seeds, and the bands the range from the lowest to the highest seed.}
+  \label{fig:act_chunk}
+\end{figure}
+
+\subsection{Chunks Solve the Problem of Waiting}
+Even with the scripted expert, behavioural cloning with $k=1$ fails completely, and with $k=10$ or 20, ACT solves
+nearly every episode. Why? We looked at how 100 episodes of one policy ended (\texttt{chap10/failures.py}). In 89 of them, the gripper held the cube at the end, but not at the goal. While the
+gripper closes, the state hardly changes, and the expert waits in most of these steps. The most
+frequent action in this state is therefore ``do not move'', and the policy never lifts the cube, or only very slowly. More training does not help: with four times as many updates, the
+policy still solved only 6 of the 100 episodes.
+
+A chunk contains the end of the waiting time and the movement after it. The policy only has to begin the
+chunk; the rest follows. This is also why a chunk must really be executed. If the agent uses only the first action
+of each chunk, it is back at $k=1$, and it fails in the same way.
+
+\subsection{The Latent Variable Solves the Problem of Variation}
+With the hesitant expert, the policies without the CVAE solve at most 13\% of the episodes on average, whatever the chunk size. ACT with
+$k=20$ solves 76\% with whole chunks and 99\% with temporal ensembling.
+
+Figure~\ref{fig:act_latent} explains the difference. It shows the planned vertical movement at the moment when the gripper has arrived above the cube. The demonstrations move down after 3 to 12 steps, and the movement
+itself takes only a few steps. So at each single step of the chunk, most demonstrations are \emph{not} moving. The median, which minimises the absolute error, is zero everywhere: the
+policy without the CVAE plans hardly any movement. In ACT, $z$ contains the length of the pause. Each of the 20 random values of $z$ gives a complete plan with the movement down, only at different times, and so does $z=0$. This was the case for all five training seeds.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{./figures/chap10/latent.png}
+  \caption{The planned vertical action above the cube, for one state and policies trained with hesitant demonstrations ($k=20$). Left: without the CVAE, the
+    arm should hardly move. Right: ACT with 20 random values of $z$ (blue) and with $z=0$ (black).}
+  \label{fig:act_latent}
+\end{figure}
+
+This agrees with the ACT paper. There, the CVAE made almost no difference for scripted demonstrations. For those of people, the success rate fell from 35.3\% to 2\% without it \cite{zhao2023learning}. Three details are important:
+\begin{itemize}
+\item \textbf{The weight $\beta$.} With $\beta=1$ instead of 0.01, the KL divergence falls to zero, and ACT is no better than the policy without the CVAE. If ACT does not work,
+  look at the KL divergence first.
+\item \textbf{The chunk size.} With $k=10$, ACT fails too. A chunk that is shorter than the longest pause cannot always contain the pause and the movement after it. With $k=40$, the
+  results are worse than with $k=20$. Acting for a long time without looking cannot be the only reason, because temporal ensembling, which looks in every step, becomes worse as well. We have not studied the other reasons.
+\item \textbf{The training time.} All policies above were trained with 5000 updates. With 20\,000 updates, the policy without the CVAE rises from 0.13 to 0.41 with whole chunks, and ACT from 0.76 to 0.94. So training for longer is a
+  partial replacement for the latent variable here, but only a partial one.
+\end{itemize}
+
+\subsection{Temporal Ensembling}
+For the robot arm, temporal ensembling helps the policies that work already. With $k=20$, ACT rises from 0.98 to 1.00 with the scripted and from 0.76 to 0.99 with the hesitant demonstrations. The largest
+gain is for the worst seed, which rises from 0.22 to 0.98. The movements are also smoother: the mean change of the action from one step to the next falls from 0.030 to 0.022 with the scripted and from 0.046 to 0.016 with the hesitant
+demonstrations. But it is not always better. With $k=40$ and scripted demonstrations, the success rate falls from 0.90 to 0.83. In the paper, too, the gain was small for ACT, 3.3 percentage points on average, and one of the other methods became worse.
+
+\section{Which Parts Do You Need?}
+Our experiments suggest a simple procedure for a new task:
+\begin{enumerate}
+\item Begin with behavioural cloning, $k=1$. If the expert reacts only to the present state, it may be all you need.
+\item If the robot stops or waits forever, use chunks, and execute them. They should be longer than the longest pause.
+\item If the demonstrations differ from each other, add the latent variable. Watch the KL divergence: at zero, $z$ is useless.
+\item Compare whole chunks and temporal ensembling. This needs no new training.
+\item Always measure the success in the environment. As Lunar Lander showed, a smaller training loss does not mean a better policy.
+\end{enumerate}
+These are results for two simulated tasks with short state vectors and scripted experts. With images and real people, the best settings will be different.
+
+\section{ACT on Real Robots and in LeRobot}
+\index{ALOHA}
+ACT was published together with ALOHA, a robot system with two arms that are guided by hand to record demonstrations at 50 steps per second. With 50 demonstrations of each task (100 for one of them), a policy was trained
+for each of six tasks with the real robot. Four of them reached success rates of 84\% to 96\%, such as opening a small cup or inserting a battery. Threading a cable tie remained difficult, with 20\% \cite{zhao2023learning}.
+Mobile ALOHA \cite{fu2024mobile} added wheels and learned, for example, to
+cook shrimp and to call and enter a lift. There, training together with the older demonstrations of the fixed robot increased the success rates.
+
+\subsection{Training with Images in LeRobot}
+\index{LeRobot}
+\index{Environment!Gym!AlohaTransferCube-v0}
+For tasks with cameras, you do not have to write everything yourself. LeRobot \cite{cadene2026lerobot} is an open-source library by Hugging Face for robot learning. It contains ACT and other policies, data sets of
+demonstrations, and tools for real robots. It uses PyTorch, not TensorFlow, so we treat it here as a finished program. The commands in this section need a computer with Linux and a GPU.
+
+In the simulated task \texttt{AlohaTransferCube-v0} (Figure~\ref{fig:aloha_env}), the right arm picks up a red cube and passes it to the left arm. The observation consists of the 14 joint positions and a camera
+image, and the action of the 14 target positions of the joints. In each step, the reward is a number from 0 to 4 that shows how much of the task has been done, and 4 means that the left arm holds the cube.
 
 \begin{figure}[htbp]
   \centering
   \begin{tabular}{cc}
-    \includegraphics[scale=0.38]{./figures/chap10/aloha_env_1.png} & 
-    \includegraphics[scale=0.35]{./figures/chap10/aloha_env_2.png} \\
-    {\scriptsize (a)} & {\scriptsize (b)}
+    \includegraphics[height=4.2cm]{./figures/chap10/aloha_env_1.png} &
+    \includegraphics[height=4.2cm]{./figures/chap10/aloha_env_2.png}
   \end{tabular}
-  \caption{Two observation states of ALOHA Transfer Cube Simulation Environment.}
+  \caption{Two moments of the task \texttt{AlohaTransferCube-v0}.}
   \label{fig:aloha_env}
 \end{figure}
 
-\subsection{Installing LeRobot on Ubuntu 24.04 LTS}
-Below is a step-by-step guide to installing LeRobot on a fresh Ubuntu 24.04 LTS system.
-
-\begin{enumerate}
-  \item Step 1: Install System Dependencies: Open your terminal and ensure system packages, C++
-    build tools, git, and media libraries (ffmpeg) are installed:
+The following commands install LeRobot in its own environment and start the training. The options of the program change often, so we fix the
+version (it needs Python 3.12 or later):
 \begin{scriptsize}
 \begin{verbatim}
-sudo apt update && sudo apt install -y \
-    git \
-    python3-pip \
-    python3-venv \
-    python3-dev \
-    build-essential \
-    ffmpeg \
-    cmake \
-    pkg-config
-\end{verbatim}
-\end{scriptsize}
-\item Step 2: Create and Activate a Virtual Environment: It is recommended to use Python 3.10+
-  (Ubuntu 24.04 ships with Python 3.12 by default):
-  \begin{scriptsize}
-  \begin{verbatim}
-# Create virtual environment
 python3 -m venv ~/lerobot_env
-
-# Activate virtual environment
 source ~/lerobot_env/bin/activate
-\end{verbatim}
-\end{scriptsize}
-\item Step 3: Install LeRobot from Source (Recommended for Development \& Simulations): Clone the
-  repository and install it in editable mode alongside simulation environment extras (such as ALOHA
-  and Push-T):
+pip install "lerobot[training,aloha]==0.6.1"
 
-  \begin{scriptsize}
-    \begin{verbatim}
-# Clone repository
-git clone https://github.com/huggingface/lerobot.git
-cd lerobot
-
-# Install in editable mode with simulation suites
-pip install -e ".[aloha,pusht]"
-\end{verbatim}
-\end{scriptsize}
-
-\item Step 4: Verify Installation: Confirm that the LeRobot package imports correctly and display
-  its version by executing the following command on a terminal within the virtual environment:
-  \begin{scriptsize}
-    \begin{verbatim}
-python -c "import lerobot; print('LeRobot version:', lerobot.__version__)"
-\end{verbatim}
-\end{scriptsize}
-\end{enumerate}
-
-Once the LeRobot package is installed successfully, execute the following command on a terminal
-(inside the \texttt{\~/lerobot} folder) to train an ACT agent to solve this problem: 
-
-\begin{scriptsize}
-  \begin{verbatim}
 export MUJOCO_GL=egl
-export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-
-python -m lerobot.scripts.lerobot_train \
+lerobot-train \
     --policy.type=act \
     --policy.push_to_hub=false \
-    --policy.repo_id=dummy/act_aloha \
+    --policy.use_amp=true \
     --env.type=aloha \
     --env.task=AlohaTransferCube-v0 \
     --dataset.repo_id=lerobot/aloha_sim_transfer_cube_human \
-    --dataset.video_backend=pyav \
-    --output_dir=outputs/train/act_aloha_solved \
-    --wandb.enable=true \
-    --wandb.project=lerobot-aloha-act \
+    --output_dir=outputs/act_aloha \
     --steps=80000 \
-    --eval_freq=5000 \
-    --eval.use_async_envs=false \
-    --eval.max_episodes_rendered=2 \
-    --save_freq=10000 \
-    --save_checkpoint=true \
     --batch_size=16 \
-    --optimizer.lr=0.00001 \
-    --num_workers=2 \
-    --policy.use_amp=True
-  \end{verbatim}
+    --env_eval_freq=5000 \
+    --save_freq=10000 \
+    --eval.use_async_envs=false
+\end{verbatim}
 \end{scriptsize}
+The library uses the settings of the paper unless we change them: chunks of 100 actions, $\beta=10$, and no temporal ensembling.
 
-The resulting training performance plot is shown in Figure \ref{fig:aloha_act}. We can see that
-the percentage success rate increases to about 60\% and the average sum reward reaches to about 180
-indicating that ACT is able to solve the problem successfully in about 100K iterations. Sub-figure
-(b) shows the corresponding evaluation time for running all evaluation episodes (typically about 50)
-during each evaluation phase. This time drops whenever an episode succeeds quickly and vice-versa.
-Unsuccessful episodes lead to larger evaluation time. The sub-figures (d)-(e) show that the training
-losses are decreasing monotonically indicating the agent is learning steadily. The sub-figure (f)
-shows the time for completing a single optimization step. The periodic downward spikes occur when
-the training pauses briefly to execute evaluation cycles. 
-
+Figure~\ref{fig:aloha_act} shows a training run with an earlier version of LeRobot and the same main settings. The success rate, measured in 50 episodes every 5000 steps, reached a
+maximum of about 62\% and ended at about 58\% after 80\,000 steps. This is a single run, so treat these numbers as an example. We have checked that version 0.6.1 accepts the options above, but we have not repeated the training with it.
 
 \begin{figure}[htbp]
   \centering
   \begin{tabular}{ccc}
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_eval_pc_success.png} &
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_eval_s.png} &
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_eval_avg_sum_reward.png} \\
-    {\scriptsize (a) Percentage Success} &  {\scriptsize (b) Evaluation Time in Seconds}  &
-    {\scriptsize (c) Average Sum Reward} \\
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_train_loss.png} &
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_train_kld_loss.png} &
-    \includegraphics[scale=0.05]{./figures/chap10/aloha_act_train_update_s.png} \\
-    {\scriptsize (d) Training Loss} &  {\scriptsize (e) KLD Loss} & {\scriptsize (f) Time for each
-    update step} 
+    \includegraphics[width=0.3\textwidth]{./figures/chap10/aloha_act_eval_pc_success.png} &
+    \includegraphics[width=0.3\textwidth]{./figures/chap10/aloha_act_eval_avg_sum_reward.png} &
+    \includegraphics[width=0.3\textwidth]{./figures/chap10/aloha_act_train_loss.png} \\
+    {\scriptsize (a) Success rate (\%)} & {\scriptsize (b) Sum of the rewards of an episode} & {\scriptsize (c) Training loss}
   \end{tabular}
-  \caption{Performance of ACT in solving \texttt{AlohaTransferCube-v0} Problem}
+  \caption{ACT on \texttt{AlohaTransferCube-v0} with LeRobot (a single run). The horizontal axis shows the training steps.}
   \label{fig:aloha_act}
 \end{figure}
 
 \section{Summary}
-\begin{itemize}
-  \item Action Chunking resolves the classic compounding error of behavioral cloning by predicting a
-    sequence of future actions $a_{t:t+k-1}$ simultaneously instead of a single action step $a_t$.
+Imitation learning needs demonstrations instead of rewards. Behavioural cloning learns the action of the expert for each
+state. It fails if small errors add up, if the expert waits, or if the demonstrations differ from each other.
 
-  \item The CVAE Backbone allows ACT to handle multimodal human behaviors (different strategies or
-    paths to solve a task) by encoding style traits into a latent variable $z$.
+ACT adds three ideas. The policy predicts a chunk of $k$ actions. A latent variable, learned with a conditional variational autoencoder, describes the
+differences between demonstrations. Temporal ensembling averages the overlapping predictions. The networks are transformers, which compute all actions of a chunk at once.
 
-  \item The Transformer Decoder uses learned target queries to generate the entire trajectory
-    segment in parallel, bypassing the need for slow autoregressive decoding.
-
-  \item Temporal Ensembling smooths the trajectory during deployment by taking a weighted
-    exponential average of all overlapping historical predictions for the current step.
-\end{itemize}
+On the robot arm, chunks were necessary as soon as the expert had to wait for the gripper, and the latent variable
+helped greatly when the waiting time varied. On Lunar Lander, where the expert reacts only to the state, simple behavioural cloning
+was perfect, and nothing that we added to it reached the same result.
 
 \section{Exercises}
-
 \begin{enumerate}
-  \item Analytical KL Divergence: Derive the step-by-step mathematical proof of the KL Divergence
-    between a multivariate Gaussian distribution $q(z) = \mathcal{N}(\mu, \Sigma)$ (where $\Sigma$
-    is a diagonal covariance matrix $\text{diag}(\sigma_1^2, \dots, \sigma_d^2)$) and the standard
-    normal prior $p(z) = \mathcal{N}(0, I)$.
+\item Derive the KL divergence \eqref{eq:act_kl} between $\mathcal{N}(\mu,\sigma^2)$ and $\mathcal{N}(0,1)$ for one component.
 
-  \item Temporal Ensembling Bounds: Consider a chunk size of $k = 5$ and a weight parameter $\kappa
-    = 0.5$. Calculate the numerical weight $w_i$ assigned to each prediction at time step $t$. If
-    $\kappa \rightarrow \infty$, what does the ensembling behavior degenerate to?
+\item A chunk has $k=5$ actions, and $m=0.5$. Compute the normalised weights in \eqref{eq:temp_ens} when five predictions are available. What does the
+  agent do for $m\to\infty$, and for $m\to-\infty$?
 
-  \item The Over-fitting Trade-off: Explain why setting $\beta = 0$ in the ACT loss function might
-    result in excellent training reconstruction but extremely poor performance when the robot is
-    deployed in a real environment.
+\item Replace the absolute error in Listing~\ref{lst:act_update} by the squared error and train the policy without the CVAE on the hesitant demonstrations. What does it plan in the situation of Figure~\ref{fig:act_latent}?
+  Explain the result with the difference between the mean and the median.
 
-  \item Dynamic Replanning: Why is a transformer decoder architecture with learned queries preferred
-    in ACT over an autoregressive LSTM network for predicting the action sequence chunk? Relate your
-    answer to computational complexity and real-time control frequency constraints.
+\item During execution, draw $z$ at random for each chunk instead of using $z=0$. What happens with whole chunks, and what with temporal ensembling? Why is there a difference?
 
- \end{enumerate}
+\item Train ACT on the robot arm with 10, 25 and 100 demonstrations. How does the success rate change?
+
+\item Give the policy a memory: add the number of steps for which the gripper has not moved to the state. Can behavioural cloning with $k=1$ now
+  solve the task with the scripted expert?
+\end{enumerate}
