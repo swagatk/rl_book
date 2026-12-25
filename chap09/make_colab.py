@@ -30,8 +30,9 @@ def code(text):
           "source": text.strip("\n").splitlines(True)}
 
 
-TIME = """**Time:** roughly 45 to 60 minutes in total with the settings below. This is an estimate from runs
-on another computer, not a measurement on Colab. For a shorter run, set `DEEP_SEEDS = 1`."""
+TIME = """**Time:** the experiments took about 47 minutes on a free Colab CPU machine with the settings
+below. The tests and the three programs from the book, which run before them, add several minutes.
+For a shorter run, set `DEEP_SEEDS = 1`."""
 
 
 def book_summary():
