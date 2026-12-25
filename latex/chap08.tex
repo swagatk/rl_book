@@ -642,6 +642,8 @@ print(f"Greedy policy: mean return {result['mean_return']:.2f}, "
 Listing~\ref{lst:fetch_sac} trains the agent, and Figure~\ref{fig:fr_obs} shows
 one episode of a trained agent. All five SAC agents learn the task: the success rate is 99 or
 100\% for every seed, and the mean return is $-1.2$.
+In a smaller run on Google Colab with two seeds, one agent reached 100\% and the other 92\%, so
+SAC is not always as reliable as our five seeds suggest.
 
 \begin{figure}[htbp]
   \centering
