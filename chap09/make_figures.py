@@ -82,19 +82,19 @@ def error_figure(runs):
 
 def rssm_figure():
   """Two time steps of the recurrent state space model."""
-  fig, ax = plt.subplots(figsize=(6.5, 3.0))
+  fig, ax = plt.subplots(figsize=(6.5, 3.2))
   ax.axis("off")
   ax.set_xlim(0, 13)
-  ax.set_ylim(0, 6)
+  ax.set_ylim(0, 6.3)
 
   def node(x, y, text, colour="white", square=False):
-    ax.text(x, y, text, ha="center", va="center", fontsize=10, zorder=3,
-            bbox=dict(boxstyle="square,pad=0.45" if square else
-                      "circle,pad=0.35", fc=colour, ec="black", lw=0.8))
+    ax.scatter([x], [y], s=820, marker="s" if square else "o", c=colour,
+               edgecolors="black", linewidths=0.8, zorder=3)
+    ax.text(x, y, text, ha="center", va="center", fontsize=9, zorder=4)
 
   def arrow(a, b, **kw):
-    style = dict(arrowstyle="-|>", color="black", lw=0.9, shrinkA=15,
-                 shrinkB=15)
+    style = dict(arrowstyle="-|>", color="black", lw=0.9, shrinkA=14,
+                 shrinkB=14)
     ax.annotate("", xy=b, xytext=a, arrowprops=dict(style, **kw), zorder=1)
   blue, grey = "#cfe2f3", "#e6e6e6"
   for x, t in [(1.0, "t-1"), (5.0, "t")]:
@@ -106,7 +106,7 @@ def rssm_figure():
   node(3.0, 5.5, "$a_{t-1}$", grey)
   arrow((1.0, 4.8), (5.0, 4.8))
   arrow((1.0, 2.6), (5.0, 4.8))
-  arrow((3.0, 5.5), (5.0, 4.8), shrinkA=12)
+  arrow((3.0, 5.5), (5.0, 4.8))
   for x, t, last in [(9.0, "t+1", 5.0), (12.2, "t+2", 9.0)]:
     node(x, 4.8, f"$h_{{{t}}}$", blue, True)
     node(x, 2.6, f"$\\hat{{z}}_{{{t}}}$", "white")
@@ -115,8 +115,8 @@ def rssm_figure():
     arrow((last, 2.6), (x, 4.8))
   for x, t in [(7.0, "a_t"), (10.6, "a_{t+1}")]:
     node(x, 5.5, f"${t}$", "white")
-  arrow((7.0, 5.5), (9.0, 4.8), shrinkA=12)
-  arrow((10.6, 5.5), (12.2, 4.8), shrinkA=12)
+  arrow((7.0, 5.5), (9.0, 4.8))
+  arrow((10.6, 5.5), (12.2, 4.8))
   ax.axvline(6.6, 0, 0.75, c="grey", ls=":", lw=1)
   ax.text(3.0, 0.6, "real data", ha="center", fontsize=9)
   ax.text(10.0, 0.6, "imagination: no observations", ha="center", fontsize=9)

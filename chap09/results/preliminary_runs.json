@@ -1,5 +1,5 @@
 {
- "note": "Trial runs used to choose the settings of the neural network experiments in Chapter 9, made before the code was committed. They are not part of the book's results. mean_return: 20 evaluation episodes with seeds 20000 to 20019, which the final evaluation does not use. training_curve: mean training return in 10 equal blocks of episodes. The trial runs of Dyna-Q (15 runs, seeds 100 to 102) were not saved.",
+ "note": "Trial runs used to choose the settings of the neural network experiments in Chapter 9, made before the code was committed. They are not part of the book's results. mean_return: 20 evaluation episodes with seeds 20000 to 20019, which the final evaluation does not use. training_curve: mean training return in 10 equal blocks of episodes. The trial runs of Dyna-Q (15 runs, seeds 100 to 102) were not saved. The two runs with an error on purpose show whether a wrong order of the actions is noticed; their curves have 8 blocks.",
  "runs": [
   {
    "method": "Dreamer",
@@ -368,6 +368,48 @@
     -120
    ],
    "mean_return": -146.7
+  },
+  {
+   "method": "Dreamer",
+   "seed": 100,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {
+    "error on purpose": "each observation is stored with the action after it"
+   },
+   "training_curve": [
+    -1271,
+    -1339,
+    -971,
+    -342,
+    -369,
+    -103,
+    -123,
+    -100
+   ],
+   "mean_return": -144.0
+  },
+  {
+   "method": "Dreamer",
+   "seed": 101,
+   "steps": 8000,
+   "velocity_hidden": true,
+   "latent": "Gaussian",
+   "changed_settings": {
+    "error on purpose": "each observation is stored with the action after it"
+   },
+   "training_curve": [
+    -1401,
+    -1282,
+    -977,
+    -517,
+    -657,
+    -259,
+    -174,
+    -99
+   ],
+   "mean_return": -141.0
   }
  ]
 }

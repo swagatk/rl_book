@@ -1,0 +1,6 @@
+episodes  0- 9: mean return  -1257.4
+episodes 10-19: mean return   -788.4
+episodes 20-29: mean return   -190.4
+episodes 30-39: mean return   -150.0
+episodes 40-49: mean return   -232.8
+Without exploration: mean return -155.0

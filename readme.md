@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 8 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 9 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,7 +8,7 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 --appendices 1 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 --appendices 1 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
@@ -104,3 +104,16 @@ Needs the same packages as Chapter 6 and, for the robot arm, `pip install gymnas
 * Refresh the book's listings from the scripts: `python update_listings.py`
 * Colab notebook: `chap08_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap08` (add `-m "not slow"` to skip the slow tests)
+
+## Chapter 09: Model-Based Reinforcement Learning (revised)
+Needs the same packages as Chapter 6; no GPU. Run the scripts from the `chap09` folder:
+
+* Dyna-Q with two kinds of model: `dynaq.py`
+* Learned model (ensemble of networks) and planning with the cross-entropy method: `dynamics.py`, `planner.py`
+* Small Dreamer for vector observations: `rssm.py` (world model) and `dreamer.py` (agent)
+* Programs shown in the book: `taxi_dynaq.py`, `pendu_plan.py` and `pendu_dreamer.py`
+* Settings of the experiments: `settings.py`
+* Results: `python run_experiments.py && python make_table.py && python make_figures.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap09_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap09` (add `-m "not slow"` to skip the slow tests)

@@ -1,0 +1,15 @@
+--- 0 planning updates per step
+episodes   0- 99: mean return  -322.5
+episodes 100-199: mean return  -229.3
+episodes 400-499: mean return   -83.9
+greedy policy: success rate 0.083
+--- 5 planning updates per step
+episodes   0- 99: mean return  -246.2
+episodes 100-199: mean return   -63.4
+episodes 400-499: mean return    -2.9
+greedy policy: success rate 0.713
+--- 50 planning updates per step
+episodes   0- 99: mean return  -168.6
+episodes 100-199: mean return     0.2
+episodes 400-499: mean return     2.2
+greedy policy: success rate 0.999
