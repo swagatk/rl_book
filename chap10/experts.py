@@ -31,17 +31,18 @@ class LanderExpert:
 
 
 class PickExpert:
-  """Picks up the cube and moves it to the goal, in four phases: move above
-  the cube, move down, close the gripper, move to the goal. With pauses=True,
-  it hesitates like a person before it moves down, and the length of the
-  pause and of the grasp differ from episode to episode."""
+  """Picks up the cube and moves it to the goal, in four phases: move
+  above the cube, move down, close the gripper, move to the goal. With
+  pauses=True, it hesitates like a person before it moves down, and the
+  lengths of the pause and of the grasp differ between episodes."""
   def __init__(self, pauses=False):
     self.pauses = pauses
 
   def reset(self, rng):
     self.phase, self.wait, self.pause, self.close = 0, 0, 0, 8
     if self.pauses:
-      self.pause, self.close = rng.integers(3, 13), rng.integers(6, 13)
+      self.pause = rng.integers(3, 13)
+      self.close = rng.integers(6, 13)
 
   def act(self, s):
     hand, cube, goal = s[:3], s[3:6], s[-3:]
@@ -98,9 +99,9 @@ def run_episode(env, act, seed, hold=None):
 
 
 def collect(env, expert, n_demos, seed=0, hold=10):
-  """Records n_demos solved episodes as pairs (states, actions). They end
-  soon after the task is solved: many steps in which the expert only
-  waits would teach the policy to wait."""
+  """Records n_demos solved episodes as pairs (states, actions). They
+  end soon after the task is solved: many steps in which the expert
+  only waits would teach the policy to wait."""
   demos, rng, i = [], np.random.default_rng(seed), 0
   while len(demos) < n_demos:
     expert.reset(rng)

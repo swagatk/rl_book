@@ -71,7 +71,8 @@ class ACT(keras.Model):
       self.to_z = dense(2 * n_z)
       self.from_z = dense(d)
     self.from_state = dense(d)
-    self.queries = self.add_weight(shape=(1, chunk, d), name="queries")
+    self.queries = self.add_weight(shape=(1, chunk, d),
+                                   name="queries")
     self.decoder = [Block(d, n_heads, True) for _ in range(n_layers)]
     self.to_action = dense(n_actions)
 
@@ -117,7 +118,7 @@ class ACTAgent:
     for s, a in demos:
       i = np.arange(len(s))[:, None] + np.arange(self.chunk)
       states.append((s - s_mean) / s_std)
-      # after the end of the episode: repeat the last action, not valid
+      # after the end of an episode: the last action, not valid
       chunks.append(((a - a_mean) / a_std)[np.minimum(i, len(s) - 1)])
       valid.append(i < len(s))
     self.data = [np.concatenate(x).astype(np.float32)
@@ -164,9 +165,9 @@ class ACTAgent:
 
 class Runner:
   """Turns chunks into actions. Without the ensemble, a new chunk is
-  predicted after n_execute steps. With it, a chunk is predicted in every
-  step, and all predictions for the present step are averaged with the
-  weights exp(-m i), where i = 0 is the oldest one."""
+  predicted after n_execute steps. With it, a chunk is predicted in
+  every step, and all predictions for the present step are averaged
+  with the weights exp(-m i), where i = 0 is the oldest one."""
   def __init__(self, agent, n_execute=None, ensemble=False, m=0.01):
     self.agent, self.ensemble, self.m = agent, ensemble, m
     self.n_execute = 1 if ensemble else n_execute or agent.chunk

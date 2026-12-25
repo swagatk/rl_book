@@ -261,6 +261,26 @@ def test_training_and_evaluation_episodes_differ():
   assert 1000 * SEEDS + 10 * N_DEMOS < 100_000
 
 
+def test_outcomes_of_an_episode():
+  from failures import outcome
+  s = np.zeros((40, 28))
+  s[:, 3:6] = [1.0, 1.0, 0.4]
+  s[:, :3] = s[:, 3:6]
+  s[:, 9:11] = 0.025
+  assert outcome(s, 1.0) == "solved"
+  assert outcome(s, 0.0) == "closed, not lifted"
+  wide = s.copy()
+  wide[:, 9:11] = 0.05
+  assert outcome(wide, 0.0) == "at the cube, open"
+  above = wide.copy()
+  above[:, 2] += 0.08
+  assert outcome(above, 0.0) == "waits above the cube"
+  above[:, 0] += 0.1
+  assert outcome(above, 0.0) == "other"
+  s[20:, 3] += 0.1
+  assert outcome(s, 0.0) == "cube moved, not at the goal"
+
+
 @pytest.mark.slow
 def test_one_run(tmp_path, monkeypatch):
   import run_experiments as run
