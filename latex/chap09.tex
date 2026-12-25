@@ -125,7 +125,7 @@ Without planning, the agent still receives $-84$ per episode at the end, and its
 rarely reaches the destination. With 50 planning updates, the return is above zero
 after 100 to 200 episodes, and the policy succeeds almost always.
 
-Table~\ref{tab:mb_tabular} gives the results over ten seeds, and Figure~\ref{fig:dyna_taxi} shows the learning curves.
+Table~\ref{tab:mb_tabular} gives the results, for Taxi over ten seeds, and Figure~\ref{fig:dyna_taxi} shows the learning curves.
 The differences are much larger than the variation between the seeds. More planning helps at every point. It also takes
 more computing time: about 4.7 seconds for 500 episodes with $N=50$, compared with
 2.6 seconds without planning. The increase is small because the agent with planning soon needs
@@ -181,11 +181,13 @@ class SamplingDynaQAgent(DynaQAgent):
   \label{lst:dynaq_sampling}
 \end{listing}
 
-The lower half of Table~\ref{tab:mb_tabular} and Figure~\ref{fig:dyna_lake} compare the two, with $N=10$. With the wrong
-model, the agent does \emph{worse} than Q-learning, which has no model. Its
-success rate is 0.35, compared with 0.58, and two of its ten agents never reach the goal. With the better
-model, the success rate is 0.73, close to the 0.755 of the optimal
-policy from Chapter~\ref{chap:mdp} on the same episodes, and all ten seeds are between 0.66 and 0.76.
+The lower half of Table~\ref{tab:mb_tabular} and Figure~\ref{fig:dyna_lake} compare the two, with $N=10$. Because the
+results differ a lot between seeds, we use 50 of them here. With the wrong
+model, the agent does \emph{worse} than Q-learning, which has no model. Its mean
+success rate is 0.33, compared with 0.64 (the 95\% bootstrap interval of the difference is 0.22 to 0.40), and 14 of its 50 agents never reach the goal.
+At first, it is slightly ahead, but after about 1500 episodes Q-learning overtakes it. With the better
+model, the success rate is 0.74, close to the 0.755 of the optimal
+policy from Chapter~\ref{chap:mdp} on the same episodes, and all seeds are between 0.66 and 0.76.
 
 Planning strengthens whatever the model says. Q-learning also sees unlikely outcomes, but
 each of them only changes $Q$ a little. The agent with the wrong model repeats the same outcome many times, until
@@ -195,7 +197,8 @@ a new one replaces it.
   \centering
   \includegraphics[width=0.85\textwidth]{./figures/chap09/frozenlake_curves.png}
   \caption{Q-learning and Dyna-Q on slippery Frozen Lake: the return of the training
-    episodes, averaged over the last 200 episodes, for ten seeds. During training, the agent still
+    episodes, averaged over the last 200 episodes. The lines are means over 50 seeds, and the bands the range
+    from the lowest to the highest seed. During training, the agent still
     chooses at least 10\% random actions, so the values are lower than the success rates in
     Table~\ref{tab:mb_tabular}.}
   \label{fig:dyna_lake}
@@ -440,22 +443,25 @@ of Chapter~\ref{chap:sac_intro} needs 16 to 18 episodes, or more than 3000 steps
   \label{fig:mb_pendulum}
 \end{figure}
 
-Table~\ref{tab:mb_deep} shows the final results, which contain three lessons:
+Table~\ref{tab:mb_deep} shows the final results, which contain four lessons:
 \begin{itemize}
-\item \textbf{Planning learns faster, but SAC ends higher.} The planner reaches $-140$, and SAC $-133$ with five times as
+\item \textbf{Planning learns faster, but SAC ends slightly higher.} The planner reaches $-140$, and SAC $-133$ with five times as
   many steps.
 \item \textbf{The model is not the reason.} We gave the same planner the true equations of the
-  pendulum instead of the learned model. The result is the same, $-140$. The remaining
-  loss comes from the planner, which looks only 20 steps ahead and tries only a limited number of sequences.
+  pendulum instead of the learned model. The result is the same, $-140$. So the remaining
+  loss comes from the search for the best actions.
+\item \textbf{A better search closes the gap.} With ten iterations of CEM instead of three, the planner reaches $-132$ with the true equations and
+  $-134$ with a single learned network, about as good as SAC. Looking further ahead does not help: with $H=40$, the result falls to $-164$,
+  even with the true equations. The search then has twice as many actions to choose with the same number of samples.
 \item \textbf{The ensemble does not help here.} A single network is as good as five, and
-  it is about 3.5 times faster to train. Pendulum is a small and smooth problem, and a single random episode may already cover enough
+  the whole training run is about 3.5 times faster. Pendulum is a small and smooth problem, and a single random episode may already cover enough
   of it. In harder problems, an ensemble may well be
   useful. The authors of PETS found that modelling the uncertainty was important there.
 \end{itemize}
 
 Planning also has a cost that the table does not show. SAC evaluates one small network
-for each action. The planner evaluates its model for $3\times 100$
-sequences of 20 steps with five networks, 30\,000 predictions for a single action. On a real robot, this
+for each action. With three iterations, the planner evaluates its model for $3\times 100$
+sequences of 20 steps with five networks, 30\,000 predictions for a single action. More iterations cost more in proportion. On a real robot, this
 time may not be available.
 
 \section{Learning in Imagination: Dreamer}\label{sec:dreamer}
@@ -509,14 +515,15 @@ that is needed to reconstruct the observation and the reward. The third term is 
 two distributions of $z_t$. It trains the prior to predict what the posterior will say.
 
 The KL term also pulls the posterior towards the prior, which is still
-poor at the beginning. Two changes from later versions of Dreamer reduce this
-effect. \emph{KL balancing} \cite{hafner2020mastering} \index{KL Balancing} splits the term in two,
+poor at the beginning. Two methods reduce this
+effect. \emph{KL balancing}, from DreamerV2 \cite{hafner2020mastering}, \index{KL Balancing} splits the term in two,
 \begin{equation}
   0.8\;\mathrm{KL}\big(\bar{q}\,\|\,p\big) + 0.2\;\mathrm{KL}\big(q\,\|\,\bar{p}\big)
   \label{eq:kl_balance}
 \end{equation}
 where a bar means that no gradient flows through this distribution. The prior therefore learns faster than the
-posterior. And with \emph{free bits}, \index{Free Bits} a KL term smaller than 1~nat is not reduced any further.
+posterior. With \emph{free bits}, \index{Free Bits} used in DreamerV1 and V3, a small KL term is not reduced
+any further. Our limit is 1~nat for each of the two terms, as in DreamerV3.
 
 \subsection{The Actor and the Critic}
 Each latent state $x_t=(h_t,z_t)$ from the real sequences becomes the start of an imagined
@@ -809,7 +816,8 @@ print(f"Without exploration: mean return {result['mean_return']:.1f}")
 
 We compare Dreamer with two versions of SAC. The first gets the same observation as Dreamer. The second
 gets the last \emph{two} observations, from which the velocity can be computed.
-All agents are trained for 10\,000 steps. The lower half of Table~\ref{tab:mb_deep} and
+All agents are trained for 10\,000 steps. SAC has the settings of Chapter~\ref{chap:sac_intro}, which we did not tune again for
+this problem. For Dreamer, we made a few trial runs, so it has a small advantage. The lower half of Table~\ref{tab:mb_deep} and
 Figure~\ref{fig:mb_hidden} show the results.
 
 \begin{figure}[htbp]
@@ -822,7 +830,7 @@ Figure~\ref{fig:mb_hidden} show the results.
 \end{figure}
 
 SAC with one observation learns nothing useful. Its return stays at the level of random
-actions. No amount of training can help, because the information is missing. Dreamer solves the
+actions. More training is unlikely to help much, because the information is missing. Dreamer solves the
 problem with all five seeds, with a mean return of $-144$. Its recurrent state has learned to
 keep what the observation does not show.
 
@@ -840,10 +848,11 @@ the sample in the forward pass and the gradient of its probabilities in the back
 pass. The class \texttt{Categorical} in \texttt{chap09/rssm.py} contains this version, with eight variables of 16 classes.
 
 In our experiment, it is clearly worse (Table~\ref{tab:mb_deep}). None of its five agents solves the problem within
-10\,000 steps. We tried seven different settings with one seed and used the best. At the end of training, the error of its
+10\,000 steps. We tried seven different settings with one seed and between 8000 and 15\,000 steps, and used the best one, in which
+the weight $\beta$ of the KL term is 0.02 instead of 0.1. At the end of training, the error of its
 reconstructions is still about five times that of the Gaussian version. This does not
-contradict the results for Atari games in the next section. The state of a pendulum is a pair of smooth numbers, which a Gaussian variable describes
-easily, our network is very small, and the training is short.
+contradict the results for Atari games in the next section. We did not test the reasons. Possible ones are that the state of a pendulum consists of smooth numbers, which suit a Gaussian
+variable, and that our network is small and the training short.
 
 \section{From DreamerV1 to DreamerV3}
 Our agent is a small version for vectors of numbers. The published agents work with images, and so
@@ -903,8 +912,9 @@ and SAC with two observations was almost as good as a world model.
 \item Change the environment during training: train Dyna-Q on Frozen Lake without slippery ice, then replace the map by another one with
   a shorter path. Does the agent find the new path? Why does the model make this difficult?
 
-\item Reduce the horizon $H$ of the planner on Pendulum from 20 to 5, and then increase it to 40. Explain the results with
-  Figure~\ref{fig:mb_error}.
+\item Reduce the horizon $H$ of the planner on Pendulum from 20 to 5, and then increase it to 40. Repeat this with the true equations
+  (\texttt{TruePendulum} in \texttt{chap09/run\_experiments.py}), which have no model error. Which part of the
+  change comes from the errors in Figure~\ref{fig:mb_error}, and which from the search?
 
 \item Hide the angle instead of the velocity, so that Dreamer sees only $\dot\varphi$. Can it still
   solve the problem? Is there an equally simple change for SAC?

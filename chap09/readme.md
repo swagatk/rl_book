@@ -1,7 +1,8 @@
 # Model-based reinforcement learning
 
 Dyna-Q on Taxi-v4 and FrozenLake-v1, planning with a learned model on Pendulum-v1, and a small Dreamer on
-Pendulum-v1 with the velocity hidden. The results, over ten and five training seeds, are in
+Pendulum-v1 with the velocity hidden. The results (10 training seeds for
+Taxi, 50 for Frozen Lake and 5 for the neural networks) are in
 `results/mbrl_results.json`; see Chapter 9 of the book for the tables and the figures, and the main
 `readme.md` for how to run the scripts. `results/preliminary_runs.json` lists the trial runs that were used to
 choose the settings.
