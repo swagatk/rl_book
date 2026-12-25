@@ -17,7 +17,6 @@ TABULAR = {
                    {"Q-learning": (DynaQAgent, 0),
                     "Dyna-Q, last outcome": (DynaQAgent, 10),
                     "Dyna-Q, all outcomes": (SamplingDynaQAgent, 10)})}
-TABULAR_SEEDS = 10
 
 # method -> training steps
 DEEP = {
@@ -25,9 +24,17 @@ DEEP = {
                  "Planning, one network": 2_000,
                  "Planning, true model": 0,
                  "SAC": 10_000},
+    # the planner with other search settings (see SEARCH)
+    "search": {"Planning, true model, 10 iterations": 0,
+               "Planning, true model, 40 steps ahead": 0,
+               "Planning, one network, 10 iterations": 2_000},
     "hidden": {"Dreamer, Gaussian": 10_000,
                "Dreamer, categorical": 10_000,
                "SAC": 10_000,
                "SAC, two observations": 10_000}}
-DEEP_SEEDS = 5
+SEARCH = {"10 iterations": dict(n_iterations=10),
+          "40 steps ahead": dict(horizon=40)}
+# Frozen Lake needs more seeds: its results differ most between them
+SEEDS = {"taxi": 10, "frozenlake": 50, "pendulum": 5, "search": 5,
+         "hidden": 5}
 CATEGORICAL = dict(kl_scale=0.02)

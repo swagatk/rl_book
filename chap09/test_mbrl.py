@@ -14,7 +14,7 @@ import tensorflow as tf
 from dreamer import DreamerAgent, SequenceBuffer, train_dreamer
 from dynamics import EnsembleModel
 from dynaq import DynaQAgent, SamplingDynaQAgent
-from mb_utils import make_env, seed_everything
+from mb_utils import evaluate_agent, make_env, seed_everything
 from planner import PlanningAgent, train_planner
 from rssm import Categorical, Gaussian, WorldModel
 
@@ -298,6 +298,132 @@ def test_dreamer_remembers_within_an_episode():
   assert np.all(agent.state[0] == 0) and np.all(agent.last_action == 0)
 
 
+# ---- the memory of the agents is cleared at the start of every episode
+def count_resets(agent):
+  agent.n_resets, reset = 0, agent.reset
+
+  def counted():
+    agent.n_resets += 1
+    reset()
+  agent.reset = counted
+  return agent
+
+
+def test_agents_are_reset_in_every_episode():
+  agent = count_resets(DreamerAgent(1, 1, **TINY))
+  evaluate_agent(Recorder(), agent, 3)
+  assert agent.n_resets == 3
+  agent = count_resets(DreamerAgent(1, 1, **TINY))
+  train_dreamer(Recorder(), agent, 12)           # two episodes and a part
+  assert agent.n_resets == 3
+  agent = count_resets(PlanningAgent(1, 1, updates_per_episode=1))
+  agent.plan = lambda s, mean, noise: tf.zeros((20, 1))
+  train_planner(Recorder(), agent, 3)
+  assert agent.n_resets == 3
+
+
+def test_the_next_plan_starts_from_the_shifted_plan():
+  agent, seen = PlanningAgent(1, 1, horizon=3), []
+
+  def plan(s, mean, noise):
+    seen.append(mean[:, 0].tolist())
+    return tf.constant([[1.0], [2.0], [3.0]])
+  agent.plan = plan
+  assert agent.act(np.zeros(1))[0] == 1.0
+  agent.act(np.zeros(1))
+  assert seen == [[0, 0, 0], [2, 3, 0]]
+
+
+def test_a_full_buffer_is_refused():
+  memory = SequenceBuffer(1, 1, size=2)
+  memory.add(0, 0, 0, 1)
+  memory.add(0, 0, 0, 0)
+  with pytest.raises(RuntimeError):
+    memory.add(0, 0, 0, 0)
+
+
+# ---- the losses of Dreamer
+def one_step(world, reward):
+  """The three parts of the loss for one step at the start of an episode."""
+  one = np.ones((3, 1), np.float32)
+  eps = world.latent.noise(np.random.default_rng(0), 3, 1)
+  return world.sequence_loss(np.ones((3, 1, 2), np.float32), one[..., None],
+                             reward * one, one, eps)[2]
+
+
+def test_the_reward_of_a_first_step_is_ignored():
+  world = WorldModel(2, 1, Gaussian(4), n_h=8, hidden=(8,))
+  assert float(one_step(world, 0.0)[1]) == float(one_step(world, 9.0)[1]) == 0
+
+
+def test_kl_balancing_and_free_nats():
+  """0.8 of the KL gradient goes to the prior, 0.2 to the posterior."""
+  seed_everything(0)
+  world = WorldModel(2, 1, Gaussian(4), n_h=8, hidden=(8,), free_nats=0.0)
+  nets = [world.prior, world.posterior]
+  with tf.GradientTape(persistent=True) as tape:
+    kl = one_step(world, 0.0)[2]
+    h = world.recur(world.start(3), tf.zeros((3, 1)))
+    plain = tf.reduce_mean(world.latent.kl(
+        world.posterior(tf.concat([h, tf.ones((3, 2))], 1)), world.prior(h)))
+  assert float(kl) == pytest.approx(float(plain), rel=1e-5)
+  for net, share in zip(nets, (0.8, 0.2)):
+    g, g_plain = [tape.gradient(x, net.trainable_variables)
+                  for x in (kl, plain)]
+    for a, b in zip(g, g_plain):
+      assert np.allclose(a, share * b, atol=1e-6)
+    assert max(np.abs(b).max() for b in g_plain) > 1e-4
+  world.free_nats = 100.0
+  with tf.GradientTape() as tape:
+    kl = one_step(world, 0.0)[2]
+  assert float(kl) == pytest.approx(100.0)
+  assert not np.any(tape.gradient(kl, nets[0].trainable_variables[-1]))
+
+
+def test_the_critic_learns_the_return_of_the_same_state(eager):
+  """In this world, h counts the imagined steps. Reward: 1 + h of the state
+  that was reached; value of the target critic: 10 h."""
+  agent = DreamerAgent(1, 1, gamma=0.5, lam=0.5, **TINY)
+  g, returns = 10.0 * 3, []
+  for h in (3, 2, 1):
+    g = 1 + h + 0.5 * (0.5 * 10 * h + 0.5 * g)
+    returns.insert(0, g)
+
+  class Net:
+    trainable_variables = []
+
+    def __init__(self, function):
+      self.function = function
+
+    def __call__(self, x):
+      return self.function(x)
+
+  class Counting(Net):
+    def __init__(self):
+      pass
+
+    def sequence_loss(self, *args):
+      return 0.0, (tf.zeros((8, 8)), tf.zeros((8, agent.latent.size))), []
+
+    def imagine(self, state, action, noise):
+      return state[0] + 1.0, state[1]
+
+    def reward(self, x):
+      return 1.0 + x[:, :1]
+  seen, losses = [], []
+
+  def critic(x):
+    seen.append(x[:, 0].numpy().astype(int))
+    return tf.gather(tf.constant(returns, tf.float32), seen[-1])[:, None]
+  agent.world, agent.critic = Counting(), Net(critic)
+  agent.critic_target = Net(lambda x: 10.0 * x[:, :1])
+  agent.apply = lambda opt, tape, loss, net: losses.append(float(loss))
+  zeros = np.zeros((3, 8, 1), np.float32)
+  agent.update(None, None, None, None, None, zeros, zeros)
+  assert np.array_equal(seen[0], np.repeat([0, 1, 2], 8))
+  assert losses[2] == pytest.approx(0.0, abs=1e-9)
+
+
 # ---- environments and experiments
 def test_hidden_velocity():
   full, part = make_env("Pendulum-v1"), make_env("Pendulum-v1", True)
@@ -360,9 +486,32 @@ def test_saved_runs_with_other_settings_are_refused(tmp_path):
     run.is_done(path, run.planned("taxi", "Dyna-Q, 5 planning updates"))
 
 
+def test_search_settings_reach_the_planner(monkeypatch):
+  import mb_utils
+  import run_experiments
+  seen = []
+  monkeypatch.setattr(mb_utils, "evaluate_agent", lambda env, agent, *a: (
+      seen.append(agent), dict(mean_return=0.0, returns=[]))[1])
+  for name in ["set_intra_op_parallelism_threads",
+               "set_inter_op_parallelism_threads"]:
+    monkeypatch.setattr(tf.config.threading, name, lambda n: None)
+  for experiment, method, iterations, horizon in [
+      ("pendulum", "Planning, true model", 3, 20),
+      ("search", "Planning, true model, 10 iterations", 10, 20),
+      ("search", "Planning, true model, 40 steps ahead", 3, 40)]:
+    result = run_experiments.deep_run(experiment, method, 0)
+    agent = seen.pop()
+    assert type(agent.model).__name__ == "TruePendulum"
+    assert agent.noise_shape == (iterations, 100, horizon, 1)
+    assert agent.mean.shape == (horizon, 1)
+    assert result["settings"]["n_iterations"] == iterations
+    assert result["settings"]["horizon"] == horizon
+
+
 @pytest.mark.parametrize("experiment,method,cls,n_states", [
     ("pendulum", "Planning, five networks", "PlanningAgent", 3),
     ("pendulum", "Planning, one network", "PlanningAgent", 3),
+    ("search", "Planning, one network, 10 iterations", "PlanningAgent", 3),
     ("pendulum", "SAC", "SACAgent", 3),
     ("hidden", "SAC", "SACAgent", 2),
     ("hidden", "SAC, two observations", "SACAgent", 4),
@@ -397,5 +546,6 @@ def test_each_method_trains_the_right_agent(monkeypatch, experiment, method,
   if "Planning" in method:
     assert agent.model.n_models == (1 if "one" in method else 5)
     assert result["settings"]["n_models"] == agent.model.n_models
+    assert agent.noise_shape[0] == (10 if experiment == "search" else 3)
   if "Dreamer" in method:
     assert type(agent.latent).__name__ in method.replace("cat", "Cat")

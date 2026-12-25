@@ -1,5 +1,5 @@
 {
- "note": "Trial runs used to choose the settings of the neural network experiments in Chapter 9, made before the code was committed. They are not part of the book's results. mean_return: 20 evaluation episodes with seeds 20000 to 20019, which the final evaluation does not use. training_curve: mean training return in 10 equal blocks of episodes. The trial runs of Dyna-Q (15 runs, seeds 100 to 102) were not saved. The two runs with an error on purpose show whether a wrong order of the actions is noticed; their curves have 8 blocks.",
+ "note": "Trial runs used to choose the settings of the neural network experiments in Chapter 9, made before the code was committed. They are not part of the book's results. mean_return: 20 evaluation episodes with seeds 20000 to 20019, which the final evaluation does not use. training_curve: mean training return in 10 equal blocks of episodes. The trial runs of Dyna-Q (15 runs, seeds 100 to 102) were not saved. The two runs with an error on purpose show whether a wrong order of the actions is noticed; their curves have 8 blocks. loss_first_100 and loss_last_100: mean of the reconstruction, reward and KL parts of the model's loss over the first and the last 100 updates.",
  "runs": [
   {
    "method": "Dreamer",
@@ -388,7 +388,17 @@
     -123,
     -100
    ],
-   "mean_return": -144.0
+   "mean_return": -144.0,
+   "loss_first_100": [
+    0.3929,
+    0.101,
+    1.4472
+   ],
+   "loss_last_100": [
+    0.0009,
+    0.0026,
+    1.585
+   ]
   },
   {
    "method": "Dreamer",
@@ -409,7 +419,17 @@
     -174,
     -99
    ],
-   "mean_return": -141.0
+   "mean_return": -141.0,
+   "loss_first_100": [
+    0.3908,
+    0.1049,
+    1.2422
+   ],
+   "loss_last_100": [
+    0.0007,
+    0.0026,
+    1.5538
+   ]
   }
  ]
 }

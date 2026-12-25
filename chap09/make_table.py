@@ -60,6 +60,7 @@ def deep_table(runs):
   lines = header(runs, "lccc") + [
       "Method & Steps & Mean return [min, max] & Seeds \\\\"]
   for name, title in [("pendulum", "Pendulum-v1"),
+                      ("search", "Pendulum-v1, other search settings"),
                       ("hidden", "Pendulum-v1, velocity hidden")]:
     methods = methods_of(runs, name)
     if methods:

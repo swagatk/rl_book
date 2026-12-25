@@ -40,6 +40,8 @@ def book_summary():
   runs = json.loads((HERE / "results" / "mbrl_results.json").read_text())["runs"]
   groups = {}
   for r in runs:
+    if r["experiment"] == "search":     # not part of the notebook
+      continue
     groups.setdefault(f"{r['experiment']} | {r['method']}", []).append(r["mean_return"])
   return {k: [round(sum(v) / len(v), 2), round(min(v), 2), round(max(v), 2), len(v)]
           for k, v in sorted(groups.items())}
@@ -63,7 +65,7 @@ the machine, unless you set `SAVE_TO_DRIVE = True`, which keeps them in your Goo
 Keep the browser tab open while the cells are running.
 """.replace("@TIME@", TIME)),
            code("""
-TABULAR_SEEDS = 5         # training seeds for Dyna-Q; the book uses 10
+TABULAR_SEEDS = 5         # training seeds for Dyna-Q; the book uses 10 and 50
 DEEP_SEEDS = 2            # training seeds for the neural networks; the book uses 5
 SAVE_TO_DRIVE = False     # True: keep finished runs in your Google Drive
 """),

@@ -38,14 +38,15 @@ def arguments(cls, **given):
 
 def planned(experiment, method):
   """What settings.py says about this run; saved with the run."""
-  from settings import CATEGORICAL, DEEP, TABULAR
+  from settings import CATEGORICAL, DEEP, SEARCH, TABULAR
   if experiment in TABULAR:
     name, options, episodes, settings, methods = TABULAR[experiment]
     cls, n_planning = methods[method]
     result = [name, options, episodes, settings, cls.__name__, n_planning]
   else:
     result = [DEEP[experiment][method],
-              CATEGORICAL if "categorical" in method else {}]
+              CATEGORICAL if "categorical" in method
+              else SEARCH.get(method.split(", ")[-1], {})]
   return json.loads(json.dumps(result))
 
 
@@ -135,7 +136,7 @@ def deep_run(experiment, method, seed):
   from planner import PlanningAgent, train_planner
   from rssm import Categorical
   from sac import SACAgent, train_sac
-  from settings import CATEGORICAL, DEEP
+  from settings import CATEGORICAL, DEEP, SEARCH
   steps = DEEP[experiment][method]
   seed_everything(seed)
   env = make_env("Pendulum-v1", hide_velocity=experiment == "hidden",
@@ -143,7 +144,9 @@ def deep_run(experiment, method, seed):
   n_states, extra = env.observation_space.shape[0], {}
   start = time.perf_counter()
   if "Planning" in method:
-    options = {"n_models": 1} if "one network" in method else {}
+    options = dict(SEARCH.get(method.split(", ")[-1], {}))
+    if "one network" in method:
+      options["n_models"] = 1
     agent = PlanningAgent(n_states, 1, seed=seed, **options)
     if "true model" in method:
       agent.model = TruePendulum()
@@ -205,7 +208,7 @@ def one_run(job):
 
 
 def main():
-  from settings import DEEP, DEEP_SEEDS, TABULAR, TABULAR_SEEDS
+  from settings import DEEP, SEEDS, TABULAR
   names = [*TABULAR, *DEEP]
   parser = argparse.ArgumentParser()
   parser.add_argument("--experiments", nargs="+", default=names, choices=names)
@@ -221,7 +224,7 @@ def main():
   for experiment in args.experiments:
     tabular = experiment in TABULAR
     methods = TABULAR[experiment][4] if tabular else DEEP[experiment]
-    seeds = args.seeds or (TABULAR_SEEDS if tabular else DEEP_SEEDS)
+    seeds = args.seeds or SEEDS[experiment]
     for order, method in enumerate(methods):
       for seed in range(seeds):
         name = "".join(c for c in method if c.isalnum())

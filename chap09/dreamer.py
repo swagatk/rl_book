@@ -12,13 +12,16 @@ from sac import Actor
 
 
 class SequenceBuffer:
-  """Time steps in the order in which they happened."""
+  """Time steps in the order in which they happened. Holds `size`
+  steps, including one extra for the start of every episode."""
   def __init__(self, n_obs, n_actions, size=100_000, seed=0):
     self.data = [np.zeros((size, n), np.float32)
                  for n in (n_obs, n_actions, 1, 1)]
     self.n, self.rng = 0, np.random.default_rng(seed)
 
   def add(self, *step):         # obs, action before it, reward, first
+    if self.n == len(self.data[0]):
+      raise RuntimeError("the buffer is full: choose a larger size")
     for x, value in zip(self.data, step):
       x[self.n] = value
     self.n += 1
