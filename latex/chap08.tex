@@ -569,8 +569,10 @@ In the continuous version of Lunar Lander, the action has two components between
 Four of the five SAC agents solve the problem, with mean returns between 262 and 273, and
 they score at least 200 in 96 to 100\% of the evaluation
 episodes. The fifth has a mean return of $-15$ and never reaches 200. Its episodes last 994 steps on average, close to the
-limit of 1000: it has learned to stay in the air, but not to
-land. The mean of 212 in the table hides this difference between success and
+limit of 1000. We trained this agent again and recorded its flights
+(\texttt{chap08/ll\_failed\_seed.py}). It sinks so slowly that the time runs out before
+it lands: in 98 of the 100 episodes, neither leg touches the ground at the end. It has learned
+not to crash, but not to land. The mean of 212 in the table hides this difference between success and
 failure. In our preliminary runs, all three seeds with these settings had solved the
 problem, so three seeds were not enough to see how often SAC fails.
 
@@ -725,7 +727,7 @@ gradient from the critics to the actor.
 
 In our experiments, SAC solved Pendulum and the robot arm with all five seeds,
 each with 20\,000 steps. On Lunar Lander, four of five agents learned to
-land, and one only hovered. SAC used fewer environment steps than
+land, and one stayed in the air until the time ran out. SAC used fewer environment steps than
 PPO there, but more computing time. A separate value network did not
 help.
 
