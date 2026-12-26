@@ -24,8 +24,8 @@ def cosine_schedule(n_steps):
 
 
 class Denoiser(keras.Model):
-  """Predicts the noise in a chunk of actions from the noisy chunk, the
-  diffusion step k and the last n_obs states."""
+  """Predicts the noise in a chunk of actions from the noisy chunk,
+  the diffusion step k and the last n_obs states."""
   def __init__(self, n_states, n_actions, chunk=20, n_obs=1, d=64,
                n_heads=4, n_layers=2, n_steps=50):
     super().__init__()
@@ -42,8 +42,8 @@ class Denoiser(keras.Model):
 
   def call(self, noisy, k, states):
     step = self.from_step(tf.gather(self.step_table, k))
-    memory = tf.concat([self.from_state(states) + self.state_positions,
-                        step[:, None]], axis=1)
+    states = self.from_state(states) + self.state_positions
+    memory = tf.concat([states, step[:, None]], axis=1)
     x = self.from_action(noisy) + self.action_positions
     for block in self.decoder:
       x = block(x, memory)
@@ -86,7 +86,8 @@ class DiffusionAgent:
     for _ in range(n_updates):
       i = self.rng.integers(len(self.data[0]), size=self.batch)
       k = self.rng.integers(1, self.n_steps + 1, size=self.batch)
-      noise = self.rng.normal(size=(self.batch, *self.data[1].shape[1:]))
+      noise = self.rng.normal(
+          size=(self.batch, *self.data[1].shape[1:]))
       losses.append(update(self.data[0][i], self.data[1][i],
                            np.int32(k), np.float32(noise)))
     # use the moving average of the weights from now on
@@ -148,7 +149,8 @@ class RecedingRunner:
 
   def act(self, state):
     # before the first state: copies of it
-    self.states = (self.states or [state] * self.agent.n_obs) + [state]
+    states = self.states or [state] * self.agent.n_obs
+    self.states = states + [state]
     self.states = self.states[-self.agent.n_obs:]
     if self.t % self.n_execute == 0:
       self.plan = self.agent.predict(np.array(self.states))[0]

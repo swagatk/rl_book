@@ -1,0 +1,27 @@
+{
+ "note": "Trial runs used to choose the settings of Chapter 11, made before the code was committed; not part of the book's results. One line per run: task, policy (dp = Diffusion Policy, act = ACT, or without the CVAE if cvae is False, sq = squared error), number of updates, changed settings, final loss (for act: L1 loss and KL), results and times in seconds. Results are [success rate or mean return, success rate, further numbers]: 'whole' and 'ens' = whole chunks and temporal ensemble, 'randz' = z at random; 'ddpm TaN' and 'ddimM TaN' = DDPM with all steps or DDIM with M steps, N actions executed per chunk; the third number is the time of the evaluation in seconds. 50 demonstrations, 50 evaluation episodes with seeds from 20000, training seed 100.",
+ "runs": [
+  "obstacle act 3000 {'cvae': False, 'chunk': 1} loss [0.273 0.   ] {'whole': [0.96, 0.96], 'ens': [0.96, 0.96]} train 31 total 37",
+  "obstacle act 3000 {'cvae': False} loss [0.277 0.   ] {'whole': [0.86, 0.86], 'ens': [0.94, 0.94]} train 65 total 69",
+  "obstacle dp 3000 {'batch': 64, 'n_steps': 20} loss 0.011 {'ddpm Ta1': [0.76, 0.76, 6], 'ddpm Ta10': [0.86, 0.86, 1], 'ddpm Ta20': [0.88, 0.88, 1], 'ddim10 Ta20': [0.8, 0.8, 2], 'ddim3 Ta20': [0.68, 0.68, 1]} train 97 total 110",
+  "obstacle act 3000 {} loss [0.074 3.61 ] {'whole': [0.92, 0.92], 'ens': [0.96, 0.96]} train 107 total 111",
+  "obstacle dp 3000 {'batch': 64} loss 0.013 {'ddpm Ta1': [0.78, 0.78, 10], 'ddpm Ta10': [0.76, 0.76, 1], 'ddpm Ta20': [0.82, 0.82, 1], 'ddim10 Ta20': [0.8, 0.8, 2], 'ddim3 Ta20': [0.72, 0.72, 1]} train 98 total 115",
+  "scripted dp 3000 {'batch': 64} loss 0.032 {'ddpm Ta1': [-73.82, 0.36, 57], 'ddpm Ta10': [-55.86, 0.64, 9], 'ddpm Ta20': [-67.96, 0.48, 8], 'ddim10 Ta20': [-57.12, 0.66, 8], 'ddim3 Ta20': [-48.72, 0.74, 7]} train 100 total 193",
+  "hesitant dp 3000 {'batch': 64} loss 0.036 {'ddpm Ta1': [-90.76, 0.14, 58], 'ddpm Ta10': [-81.96, 0.3, 9], 'ddpm Ta20': [-90.14, 0.18, 8], 'ddim10 Ta20': [-77.08, 0.4, 8], 'ddim3 Ta20': [-69.34, 0.5, 7]} train 100 total 195",
+  "lander dp 3000 {'batch': 64} loss 0.082 {'ddpm Ta1': [253.95, 0.94, 119], 'ddpm Ta10': [225.36, 0.86, 15], 'ddpm Ta20': [149.61, 0.62, 6], 'ddim10 Ta20': [135.24, 0.58, 4], 'ddim3 Ta20': [90.08, 0.38, 3]} train 98 total 248",
+  "obstacle sq 5000 {'cvae': False, 'chunk': 1} loss [0.207 0.   ] {'whole': [0.94, 0.94], 'ens': [0.94, 0.94]} train 46 total 54",
+  "obstacle sq 5000 {'cvae': False} loss [0.17 0.  ] {'whole': [0.28, 0.28], 'ens': [0.84, 0.84]} train 112 total 118",
+  "obstacle act 5000 {} loss [0.067 3.788] {'whole': [0.88, 0.88], 'ens': [0.88, 0.88], 'randz': [0.8, 0.8]} train 228 total 232",
+  "obstacle act 5000 {'beta': 1.0} loss [0.234 0.001] {'whole': [0.56, 0.56], 'ens': [0.92, 0.92], 'randz': [0.58, 0.58]} train 229 total 236",
+  "obstacle dp 10000 {'batch': 64} loss 0.007 {'ddpm Ta1': [0.96, 0.96, 15], 'ddpm Ta10': [0.98, 0.98, 2], 'ddpm Ta20': [1.0, 1.0, 1], 'ddim10 Ta20': [0.94, 0.94, 2], 'ddim3 Ta20': [0.8, 0.8, 2]} train 394 total 419",
+  "hesitant dp 10000 {'batch': 64} loss 0.019 {'ddpm Ta1': [-57.18, 0.5, 74], 'ddpm Ta10': [-48.12, 0.8, 15], 'ddpm Ta20': [-52.1, 0.74, 11], 'ddim10 Ta20': [-47.52, 0.86, 8], 'ddim3 Ta20': [-49.6, 0.8, 10]} train 391 total 514",
+  "hesitant dp 10000 {'batch': 64, 'lr': 0.0003} loss 0.033 {'ddpm Ta1': [-64.8, 0.62, 74], 'ddpm Ta10': [-67.3, 0.74, 15], 'ddpm Ta20': [-79.68, 0.38, 11], 'ddim10 Ta20': [-74.12, 0.46, 8], 'ddim3 Ta20': [-70.06, 0.56, 10]} train 393 total 515",
+  "scripted dp 10000 {'batch': 64} loss 0.013 {'ddpm Ta1': [-40.96, 0.66, 74], 'ddpm Ta10': [-25.52, 1.0, 15], 'ddpm Ta20': [-31.96, 0.94, 11], 'ddim10 Ta20': [-26.84, 0.98, 8], 'ddim3 Ta20': [-43.82, 0.78, 10]} train 393 total 516",
+  "hesitant dp 10000 {'batch': 64, 'n_obs': 2} loss 0.019 {'ddpm Ta1': [-48.0, 0.76, 73], 'ddpm Ta10': [-46.02, 0.88, 15], 'ddpm Ta20': [-56.86, 0.68, 9], 'ddim10 Ta20': [-54.36, 0.7, 10], 'ddim3 Ta20': [-50.32, 0.84, 9]} train 400 total 521",
+  "obstacle dp 20000 {'batch': 64} loss 0.006 {'ddpm Ta1': [0.98, 0.98, 13], 'ddpm Ta10': [1.0, 1.0, 2], 'ddpm Ta20': [1.0, 1.0, 1], 'ddim10 Ta20': [1.0, 1.0, 2], 'ddim3 Ta20': [0.82, 0.82, 2]} train 681 total 702",
+  "hesitant dp 10000 {'batch': 128} loss 0.017 {'ddpm Ta1': [-50.7, 0.8, 60], 'ddpm Ta10': [-47.92, 0.86, 12], 'ddpm Ta20': [-59.72, 0.66, 9], 'ddim10 Ta20': [-55.34, 0.72, 6], 'ddim3 Ta20': [-54.3, 0.8, 8]} train 629 total 728",
+  "hesitant dp 20000 {'batch': 64} loss 0.013 {'ddpm Ta1': [-50.56, 0.7, 57], 'ddpm Ta10': [-36.74, 0.94, 8], 'ddpm Ta20': [-43.12, 0.86, 8], 'ddim10 Ta20': [-40.06, 0.92, 8], 'ddim3 Ta20': [-38.84, 0.94, 7]} train 679 total 773",
+  "scripted dp 20000 {'batch': 64} loss 0.007 {'ddpm Ta1': [-26.12, 0.9, 56], 'ddpm Ta10': [-22.78, 1.0, 10], 'ddpm Ta20': [-23.82, 0.98, 8], 'ddim10 Ta20': [-25.64, 0.98, 8], 'ddim3 Ta20': [-45.4, 0.72, 6]} train 683 total 775",
+  "lander dp 20000 {'batch': 64} loss 0.059 {'ddpm Ta1': [246.29, 0.92, 106], 'ddpm Ta10': [205.13, 0.84, 11], 'ddpm Ta20': [192.73, 0.74, 4], 'ddim10 Ta20': [173.19, 0.7, 4], 'ddim3 Ta20': [162.43, 0.6, 3]} train 680 total 812"
+ ]
+}

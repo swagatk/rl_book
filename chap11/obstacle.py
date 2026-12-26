@@ -33,11 +33,13 @@ class Obstacle(gym.Env):
 class ObstacleExpert:
   """Chooses a side at random and passes the obstacle there."""
   def reset(self, rng):
-    self.corner = np.array([rng.choice([-1, 1]) * rng.uniform(0.5, 0.7),
+    side = rng.choice([-1, 1])
+    self.corner = np.array([side * rng.uniform(0.5, 0.7),
                             rng.uniform(-0.1, 0.1)])
     self.passed = False
 
   def act(self, s):
     self.passed |= np.linalg.norm(self.corner - s[:2]) < 0.1
-    move = (np.array([s[2], 1.0]) if self.passed else self.corner) - s[:2]
+    target = np.array([s[2], 1.0]) if self.passed else self.corner
+    move = target - s[:2]
     return move / max(np.linalg.norm(move), STEP)

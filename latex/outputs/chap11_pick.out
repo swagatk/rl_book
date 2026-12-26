@@ -1,0 +1,4 @@
+DDPM, 50 steps, 20 actions executed: success rate 0.84
+DDPM, 50 steps, 10 actions executed: success rate 0.97
+DDIM, 10 steps, 20 actions executed: success rate 0.88
+DDIM, 10 steps, 10 actions executed: success rate 0.95

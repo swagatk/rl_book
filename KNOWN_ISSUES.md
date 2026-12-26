@@ -34,7 +34,7 @@ The book is a **LaTeX** project (`scrbook`, KOMA). Code listings are typeset wit
 | 8 | Soft Actor-Critic: A Maximum Entropy Reinforcement Learning Algorithm | 1259 | `chap08/` (7) | 10 (1) | |
 | 9 | Model-Based Reinforcement Learning | 246 | `chap09/` (6) | 0 | **No code in the text**, although Dyna-Q and DreamerV1 scripts and plots exist (**fixed**) |
 | 10 | Imitation Learning and the Action-Chunking Transformer (ACT) | 1033 | `chap10/` (2 + mp4) | 9 (0) | Includes a LeRobot (PyTorch) CLI section (scripts replaced, **fixed**) |
-| 11 | Imitation Learning with Diffusion Policy | 941 | `chap11/` (1 + mp4) | 9 (1) | |
+| 11 | Imitation Learning with Diffusion Policy | 941 | `chap11/` (1 + mp4) | 9 (1) | Script and video replaced (**fixed**) |
 | 12 | Reinforcement Learning from Human Feedback (RLHF) | 721 | `chap12/` (1) | 5 (0) | |
 | A | Basics of Probability \& Statistics | 74 | – | – | |
 | B | Derivations related to DDPM | 185 | – | – | |
@@ -47,7 +47,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 ### Format and repository issues
 
 - **Listings are hand-copied, not included from the scripts.** They are pasted into `.tex` rather than `\inputpygments`'d from `chapNN/*.py`, so they have drifted from the scripts. For example, the Taxi listing (ch. 4) passes `is_slippery=False`, which no script does. Listings also refer to names that exist in neither place (`REINFORCEAgent2`, `val_step`, `agent.save_weights`).
-- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc` (**removed**). Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` (**removed**) and `chap11/*.mp4`.
+- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc` (**removed**). Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` (**removed**) and `chap11/*.mp4` (**removed**).
 - **`main.log` is stale.** It is dated 30 Jul, but `chap12.tex` was edited on 31 Jul. The log shows no undefined references, but it does not reflect the current source.
 - **Stray, unrelated files** (the Chrome-killing script and the two mouse-mover scripts have been removed **(fixed)**):
   - `chap05/mouse_wiggler.py` and `utils/mouse_wiggle.py` (pyautogui mouse movers);
@@ -112,7 +112,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
    - **ch. 4** SARSA on Taxi: "avg reward −1849". **(fixed: ch. 4 now counts truncation)**
 
    The "solved" claims built on these numbers need re-running after the fix. Chapters 8–12 handle `truncated` correctly.
-2. **[Breaks] Indentation was lost when listings were pasted.** The following are flattened to one indent level, or mix tabs and spaces: ch. 5 `SumTree`, `STBuffer`, `DQNPERAgent`, the MountainCar `train()` and the CartPole main block; ch. 7 `Actor`; ch. 11 `main()`.
+2. **[Breaks] Indentation was lost when listings were pasted.** The following are flattened to one indent level, or mix tabs and spaces: ch. 5 `SumTree`, `STBuffer`, `DQNPERAgent`, the MountainCar `train()` and the CartPole main block; ch. 7 `Actor`; ch. 11 `main()` (**fixed**).
 3. **[Breaks] Backslash followed by a space**, which is a `SyntaxError`, at ch. 2 lines 366 and 567 (**fixed**) and ch. 7 line 1226. Several f-strings are split across lines without being closed (ch. 7 lines 342, 729, 1173, 1250).
 4. **[Breaks] Calls to undefined helpers or arguments:**
    - `file.close()` with no `file` (5 `train`, 6 `train_agent_for_env`, 6 `solve_problem`);
@@ -120,7 +120,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
    - `total_steps` undefined (6 DDPG);
    - `wandb_log`, `max_score`, `min_score`, `ep_max_steps` passed to functions that do not accept them (6, 7, 8);
    - `SAC2` global undefined (8);
-   - `val_step` undefined and `wandb.init(.. )` (11).
+   - `val_step` undefined and `wandb.init(.. )` (11, **fixed**).
 5. **[Out of date] Gymnasium 1.x changes:**
    - `LunarLander-v2` was removed in favour of `-v3` (ch. 6 text and `chap06/lunarlander_*.py`).
    - `CartPole-v0` is deprecated (5, 6).
@@ -263,13 +263,14 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Wrong] Found during the revision: the text said that a small KL weight makes the latent variable collapse. It is the opposite: a large weight does.
 - **(fixed)** [Results] Found during the revision: all results came from single runs without seeds. `chap10/act.py` needed the package `panda-gym`, which the readme did not mention. Both scripts were replaced.
 
-**Chapter 11**
-- [Wrong] **The implementation is single-step.** It has no action chunk ($T_p=1$), no observation history ($T_o=1$) and no receding-horizon execution: `evaluate_policy` denoises one action per environment step. The caption, the text and Alg. `dp_rhc` all describe RHC with chunks.
-- [Wrong] The sampler uses $\sigma_k^2=\beta_k$, but the text specifies the posterior variance $\tilde\beta_k$. Code indexes `t ∈ {0..K−1}`; the text uses $k\in\{1..K\}$.
-- [Wrong] Diffusion Policy is described as an "implicit policy" that "learns the joint energy landscape". Chi et al. contrast DP with implicit/energy-based policies (IBC); DP learns the score (gradient) of the action distribution.
-- [Breaks] Tab and 3-space indentation is mixed in `main()` (fails to parse). `val_step` is undefined. `wandb.init(.. )`. `dataclass` and `random` are not imported in the listing.
-- [Results] The comparison table and §"Inference latency" cite specific figures ("over 100 Hz on low-end edge GPUs", "10–20 Hz") without sources. "DP more stable and robust than ACT on this problem" rests on single runs.
-- [Minor] Caption "ID U-Net" should be "1D".
+**Chapter 11** (revised on 2026-12-26; all items below are fixed)
+- **(fixed)** [Wrong] **The implementation is single-step.** It has no action chunk ($T_p=1$), no observation history ($T_o=1$) and no receding-horizon execution: `evaluate_policy` denoises one action per environment step. The caption, the text and Alg. `dp_rhc` all describe RHC with chunks.
+- **(fixed)** [Wrong] The sampler uses $\sigma_k^2=\beta_k$, but the text specifies the posterior variance $\tilde\beta_k$. Code indexes `t ∈ {0..K−1}`; the text uses $k\in\{1..K\}$.
+- **(fixed)** [Wrong] Diffusion Policy is described as an "implicit policy" that "learns the joint energy landscape". Chi et al. contrast DP with implicit/energy-based policies (IBC); DP learns the score (gradient) of the action distribution.
+- **(fixed)** [Breaks] Tab and 3-space indentation is mixed in `main()` (fails to parse). `val_step` is undefined. `wandb.init(.. )`. `dataclass` and `random` are not imported in the listing.
+- **(fixed)** [Results] The comparison table and §"Inference latency" cite specific figures ("over 100 Hz on low-end edge GPUs", "10–20 Hz") without sources. "DP more stable and robust than ACT on this problem" rests on single runs.
+- **(fixed)** [Minor] Caption "ID U-Net" should be "1D".
+- **(fixed)** [Results] Found during the revision: the comparison with ACT came from single runs on one task, on which plain behavioural cloning is already perfect (see Chapter 10). The script was replaced, and the chapter now compares the methods on four tasks with five training seeds.
 
 **Chapter 12**
 - [Wrong] "At the token/step level, the KL penalty term is computed **analytically** as $\log\pi_\theta/\pi_{\text{ref}}$": that is a single-sample estimate, not the analytic KL.
@@ -282,7 +283,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 
 **Appendices**
 - A: "Bayesian Theorem of Conditional Probability" labels the product rule. $\rho_\pi(s,a)$ as defined sums to $1/(1-\gamma)$, so it is not a probability distribution unless multiplied by $(1-\gamma)$.
-- B: correct. Section title "Parameterized Mean **Updated**". Squares of vectors are written as $(\mathbf{A})^2$ rather than as norms or inner products. Step 1 of §B.2 repeats §B.1.
+- B: correct. Section title "Parameterized Mean **Updated**" (**fixed**). Squares of vectors are written as $(\mathbf{A})^2$ rather than as norms or inner products (**fixed**). Step 1 of §B.2 repeats §B.1.
 - C: the KL direction in "Common Applications" (PPO/TRPO) differs from ch. 6.
 
 ### 3.3 Bibliography

@@ -82,8 +82,20 @@ def test_ddim_with_the_exact_noise_finds_the_clean_chunk():
     assert np.allclose(x, target, atol=1e-3)
 
 
+def smooth_denoiser(agent):
+  """A fixed function in place of the network. Its clean chunks stay well
+  inside [-1, 1] and depend on the noisy ones. With random weights
+  (6 of 1000 trials), all actions can end at the limits, where a change of
+  the noise is lost."""
+  def net(x, k, states):
+    a = tf.gather(agent.alpha_bar, k)[:, None, None]
+    return (x - tf.sqrt(a) * 0.8 * tf.tanh(x)) / tf.sqrt(1 - a)
+  return net
+
+
 def test_ddim_uses_only_the_first_noise():
   agent = DiffusionAgent(3, 2, chunk=4, n_steps=10, **TINY)
+  agent.net = smooth_denoiser(agent)
   noise = np.float32(np.random.default_rng(0).normal(size=(6, 1, 4, 2)))
   other = noise.copy()
   other[1:] += 1.0
@@ -96,6 +108,7 @@ def test_ddim_uses_only_the_first_noise():
 
 def test_the_last_step_adds_no_noise():
   agent = DiffusionAgent(3, 2, chunk=4, n_steps=5, **TINY)
+  agent.net = smooth_denoiser(agent)
   noise = np.float32(np.random.default_rng(0).normal(size=(6, 1, 4, 2)))
   other = noise.copy()
   other[-1] += 1.0
@@ -103,6 +116,8 @@ def test_the_last_step_adds_no_noise():
   x = agent.sample(s, noise)
   assert np.allclose(x, agent.sample(s, other))
   assert np.abs(x).max() <= 1.0 + 1e-5
+  other[-2] += 1.0              # the step before does add noise
+  assert not np.allclose(x, agent.sample(s, other))
 
 
 def test_samples_of_the_exact_denoiser_for_two_modes():
