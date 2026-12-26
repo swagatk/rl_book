@@ -392,3 +392,18 @@ def test_one_run(task, policy, tmp_path, monkeypatch):
     assert np.shape(r["probe"]["plans"])[:2] == (n, 20)
   if (task, policy) == ("obstacle", "Diffusion"):
     assert set(r["probe"]["denoising"]) == {"50", "30", "15", "0"}
+
+
+def test_sides_of_a_path():
+  from sides import crossing, path, touches
+  # five steps up and to the right, then up; clipped to steps of 0.1
+  plan = np.array([[1.0, 1.0]] * 5 + [[0.0, 3.0]] * 8)
+  p = path(plan, np.array([0.0, -1.0]))
+  np.testing.assert_allclose(p[5], [0.5, -0.5], atol=1e-6)
+  np.testing.assert_allclose(p[-1], [0.5, 0.3], atol=1e-6)
+  assert abs(crossing(p) - 0.5) < 1e-6 and not touches(p)
+  # between (0.0, -0.1) and (0.4, 0.3), y = 0 is reached at x = 0.1
+  assert abs(crossing([[0.0, -0.1], [0.4, 0.3]]) - 0.1) < 1e-12
+  straight = path(np.tile([0.0, 1.0], (12, 1)), np.array([0.0, -1.0]))
+  assert touches(straight) and abs(crossing(straight)) < 1e-9
+  assert crossing(straight[:5]) is None
