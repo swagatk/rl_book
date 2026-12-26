@@ -1,4 +1,5 @@
 """Tests for the Chapter 10 code: python -m pytest chap10"""
+import inspect
 import json
 import os
 import sys
@@ -12,8 +13,8 @@ import pytest
 import tensorflow as tf
 
 from act import ACT, ACTAgent, Attention, Runner, positions
-from experts import (LanderExpert, PickExpert, collect, evaluate, make_env,
-                     run_episode)
+from experts import (LanderExpert, MemorylessExpert, PickExpert, collect,
+                     evaluate, make_env, run_episode)
 from sac_utils import seed_everything
 
 TINY = dict(d=8, n_heads=2, n_layers=1, n_z=2)
@@ -124,6 +125,33 @@ def test_loss_by_hand():
   assert np.allclose(seen[0], [[2, 2]])          # mean + std * eps
 
 
+def test_predict_normalises_the_state_and_uses_z_0():
+  agent = ACTAgent(3, 2, chunk=5, **TINY)
+  demos = [(s * [1, 5, 20] + 50, a) for s, a in random_demos()]
+  agent.set_data(demos)
+  s_mean, s_std, a_mean, a_std = agent.scale
+  assert np.allclose(s_std / s_std[0], [1, 5, 20], rtol=0.5)
+  s = demos[0][0][4]
+  x = agent.net.decode(np.float32((s - s_mean) / s_std)[None], tf.zeros((1, 2)))
+  expected = np.clip(x[0] * a_std + a_mean, -1, 1)
+  assert np.allclose(agent.predict(s), expected, atol=1e-5)
+  assert np.allclose(agent.predict(s, np.zeros((1, 2), "f")), expected,
+                     atol=1e-5)
+  assert not np.allclose(agent.predict(s, np.ones((1, 2), "f")), expected,
+                         atol=1e-3)
+
+
+@pytest.mark.slow
+def test_beta_limits_what_z_contains():
+  kl = []
+  for beta in (0.001, 10.0):
+    seed_everything(0)
+    agent = ACTAgent(3, 2, chunk=4, lr=3e-3, beta=beta, **TINY)
+    agent.set_data(random_demos())
+    kl.append(agent.fit(400)[-20:, 1].mean())
+  assert kl[1] < 0.05 < 0.5 < kl[0]
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("cvae", [True, False])
 def test_overfits_a_few_demonstrations(cvae):
@@ -191,8 +219,22 @@ def test_pick_expert_solves_the_task(pauses):
     assert solved == 1.0 and len(a) == 100 and states.shape[1] == 28
     # steps without a movement while the gripper is still open
     still.append(int(((np.abs(a[:, :3]).sum(1) == 0) & (a[:, 3] > 0)).sum()))
+    if not pauses:             # it closes the gripper for 8 steps
+      closing = (np.abs(a[:, :3]).sum(1) == 0) & (a[:, 3] < 0)
+      assert closing.sum() == 8
+      assert np.all(np.abs(a) <= 1)
   assert (min(still) >= 3 and len(set(still)) > 3) if pauses else max(
       still) == 0
+
+
+def test_memoryless_expert():
+  env, expert = make_env("FetchPickAndPlace-v4"), MemorylessExpert()
+  for i in range(10):
+    states, a, _, solved = run_episode(env, expert.act, i)
+    assert solved == 1.0
+    # the same state always gives the same action, in any order
+    j = np.random.default_rng(i).permutation(100)
+    assert np.allclose([expert.act(states[k]) for k in j], a[j], atol=1e-4)
 
 
 def test_state_contains_what_the_expert_needs():
@@ -264,7 +306,8 @@ def test_longer_training_is_part_of_the_plan():
 def test_training_and_evaluation_episodes_differ():
   """Demonstrations use the seeds 1000 s + i, evaluation 100,000 and up."""
   from settings import N_DEMOS, SEEDS
-  assert 1000 * SEEDS + 10 * N_DEMOS < 100_000
+  first = inspect.signature(evaluate).parameters["seed"].default
+  assert 1000 * SEEDS + 10 * N_DEMOS < first
 
 
 def test_outcomes_of_an_episode():
@@ -284,6 +327,49 @@ def test_outcomes_of_an_episode():
   assert outcome(above, 0.0) == "other"
   wide[10:, 3] += 0.1
   assert outcome(wide, 0.0) == "lost the cube"
+
+
+def test_one_run_uses_its_settings_and_its_seed(tmp_path, monkeypatch):
+  """Records what a run passes on, without any training."""
+  import act
+  import experts
+  import run_experiments as run
+  calls = {"runners": []}
+
+  class Agent:
+    def __init__(self, n_states, n_actions, chunk, seed=0, **options):
+      calls["agent"] = (n_states, n_actions, chunk, seed, options)
+
+    def set_data(self, demos):
+      calls["demos"] = demos
+
+    def fit(self, n_updates):
+      calls["updates"] = n_updates
+      return np.zeros((100, 2))
+
+  def fake_collect(env, expert, n_demos, seed=0):
+    calls["collect"] = (type(expert).__name__, n_demos, seed)
+    return [(np.zeros((2, 8)), np.zeros((2, 2)))]
+
+  def fake_runner(agent, n_execute=None, ensemble=False):
+    return n_execute, ensemble
+  monkeypatch.setattr(act, "ACTAgent", Agent)
+  monkeypatch.setattr(act, "Runner", fake_runner)
+  monkeypatch.setattr(experts, "collect", fake_collect)
+  monkeypatch.setattr(experts, "evaluate", lambda env, r: dict(
+      success_rate=0.0, runner=r))
+  for name in ["set_intra_op_parallelism_threads",
+               "set_inter_op_parallelism_threads"]:
+    monkeypatch.setattr(tf.config.threading, name, lambda n: None)
+  out = tmp_path / "x.json"
+  run.one_run(("lander", "ACT, long", 5, {"beta": 2.0}, 3, out))
+  assert calls["agent"] == (8, 2, 5, 3, {"beta": 2.0})
+  assert calls["collect"] == ("LanderExpert", 50, 3)
+  assert calls["updates"] == 20_000
+  results = json.loads(out.read_text())["results"]
+  assert {k: v["runner"] for k, v in results.items()} == {
+      "whole chunk": [None, False], "first action": [1, False],
+      "ensemble": [None, True]}
 
 
 @pytest.mark.slow

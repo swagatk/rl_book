@@ -2,17 +2,23 @@
 The Chapter 10 experiments: kind of demonstrations -> environment, expert,
 chunk sizes. Every policy is trained with each chunk size.
 """
-from experts import LanderExpert, PickExpert
+from experts import LanderExpert, MemorylessExpert, PickExpert
 
 TASKS = {"lander": ("LunarLander-v3", LanderExpert, {}, [1, 5, 20]),
          "scripted": ("FetchPickAndPlace-v4", PickExpert, {},
                       [1, 10, 20, 40]),
          "hesitant": ("FetchPickAndPlace-v4", PickExpert,
-                      {"pauses": True}, [1, 10, 20, 40])}
+                      {"pauses": True}, [1, 10, 20, 40]),
+         "memoryless": ("FetchPickAndPlace-v4", MemorylessExpert, {}, [])}
 POLICIES = {"ACT": {}, "without CVAE": {"cvae": False}}
-# only for the hesitant expert and a chunk size of 20
-EXTRA = {"ACT, beta 1": {"beta": 1.0},
-         "ACT, long": {}, "without CVAE, long": {"cvae": False}}
+# further checks: task, policy, chunk size, options
+EXTRA = [("hesitant", "ACT, beta 1", 20, {"beta": 1.0}),
+         ("hesitant", "ACT, long", 20, {}),
+         ("hesitant", "without CVAE, long", 20, {"cvae": False}),
+         ("lander", "ACT, beta 1", 1, {"beta": 1.0}),
+         ("scripted", "without CVAE, long", 1, {"cvae": False}),
+         ("memoryless", "without CVAE", 1, {"cvae": False}),
+         ("memoryless", "without CVAE, long", 1, {"cvae": False})]
 N_DEMOS, N_UPDATES, SEEDS = 50, 5000, 5
 
 
@@ -26,4 +32,4 @@ def runs():
   result = [(task, policy, chunk, options)
             for task, (*_, chunks) in TASKS.items()
             for policy, options in POLICIES.items() for chunk in chunks]
-  return result + [("hesitant", p, 20, o) for p, o in EXTRA.items()]
+  return result + EXTRA

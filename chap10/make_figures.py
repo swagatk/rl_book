@@ -24,7 +24,8 @@ FIGURES = HERE.parent / "latex" / "figures" / "chap10"
 
 def chunk_figure(runs):
   """Success rate against the chunk size, whole chunks."""
-  tasks = [t for t in TITLES if rows_of(runs, t)]
+  tasks = [t for t in TITLES
+           if len({k for _, k in rows_of(runs, t)}) > 1]
   fig, axes = plt.subplots(1, len(tasks), figsize=(3.1 * len(tasks), 2.9),
                            sharey=True, squeeze=False)
   for ax, task in zip(axes[0], tasks):

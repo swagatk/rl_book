@@ -15,7 +15,8 @@ TABLES = HERE.parent / "latex" / "tables"
 MODES = ["whole chunk", "first action", "ensemble"]
 TITLES = {"lander": "Lunar Lander",
           "scripted": "Pick-and-place, scripted demonstrations",
-          "hesitant": "Pick-and-place, hesitant demonstrations"}
+          "hesitant": "Pick-and-place, hesitant demonstrations",
+          "memoryless": "Pick-and-place, expert without waiting"}
 
 
 def select(runs, task, policy, chunk):
@@ -65,7 +66,7 @@ def table(runs, tasks, key="success_rate", digits=2):
 
 def tables(runs):
   return {"chap10_lander.tex": table(runs, ["lander"], "mean_return", 0),
-          "chap10_pick.tex": table(runs, ["scripted", "hesitant"])}
+          "chap10_pick.tex": table(runs, ["scripted", "memoryless", "hesitant"])}
 
 
 if __name__ == "__main__":

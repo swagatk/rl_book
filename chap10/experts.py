@@ -67,6 +67,25 @@ class PickExpert:
     return np.append(np.clip(12 * move, -1, 1), grip)
 
 
+class MemorylessExpert:
+  """Also picks up the cube, but never waits: it lifts the cube as soon as
+  its state shows that the gripper has closed. So its action depends only
+  on the present state."""
+  def reset(self, rng):
+    pass
+
+  def act(self, s):
+    hand, cube, goal, width = s[:3], s[3:6], s[-3:], s[9:11].sum()
+    distance = np.linalg.norm(cube - hand)
+    if distance < 0.035 and width < 0.052:     # it holds the cube
+      return np.append(np.clip(12 * (goal - cube), -1, 1), -1.0)
+    if distance < 0.015:                       # close the gripper
+      return np.array([0.0, 0.0, 0.0, -1.0])
+    over_cube = np.linalg.norm((cube - hand)[:2]) < 0.015
+    move = cube - hand if over_cube else cube + [0, 0, 0.08] - hand
+    return np.append(np.clip(12 * move, -1, 1), 1.0)
+
+
 def make_env(name):
   if "Fetch" not in name:
     return gym.make(name, continuous=True)
