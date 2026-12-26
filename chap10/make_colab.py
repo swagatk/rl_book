@@ -27,8 +27,8 @@ def code(text):
           "source": text.strip("\n").splitlines(True)}
 
 
-TIME = """**Time:** the experiments took about 33 minutes on a free Colab CPU machine with the settings
-below (13 runs, two at a time; two short runs have been added since). The tests and the two
+TIME = """**Time:** the experiments took about 40 minutes on a free Colab CPU machine with the settings
+below (15 runs, two at a time). The tests and the two
 programs from the book, which run before them, add several minutes."""
 
 
