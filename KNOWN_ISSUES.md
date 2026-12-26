@@ -33,7 +33,7 @@ The book is a **LaTeX** project (`scrbook`, KOMA). Code listings are typeset wit
 | 7 | Actor-Critic Models | 1390 | `chap07/` (13) | 14 (6) | |
 | 8 | Soft Actor-Critic: A Maximum Entropy Reinforcement Learning Algorithm | 1259 | `chap08/` (7) | 10 (1) | |
 | 9 | Model-Based Reinforcement Learning | 246 | `chap09/` (6) | 0 | **No code in the text**, although Dyna-Q and DreamerV1 scripts and plots exist (**fixed**) |
-| 10 | Imitation Learning and the Action-Chunking Transformer (ACT) | 1033 | `chap10/` (2 + mp4) | 9 (0) | Includes a LeRobot (PyTorch) CLI section |
+| 10 | Imitation Learning and the Action-Chunking Transformer (ACT) | 1033 | `chap10/` (2 + mp4) | 9 (0) | Includes a LeRobot (PyTorch) CLI section (scripts replaced, **fixed**) |
 | 11 | Imitation Learning with Diffusion Policy | 941 | `chap11/` (1 + mp4) | 9 (1) | |
 | 12 | Reinforcement Learning from Human Feedback (RLHF) | 721 | `chap12/` (1) | 5 (0) | |
 | A | Basics of Probability \& Statistics | 74 | – | – | |
@@ -47,7 +47,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 ### Format and repository issues
 
 - **Listings are hand-copied, not included from the scripts.** They are pasted into `.tex` rather than `\inputpygments`'d from `chapNN/*.py`, so they have drifted from the scripts. For example, the Taxi listing (ch. 4) passes `is_slippery=False`, which no script does. Listings also refer to names that exist in neither place (`REINFORCEAgent2`, `val_step`, `agent.save_weights`).
-- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc` (**removed**). Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` and `chap11/*.mp4`.
+- **Build artefacts are committed:** `main.aux/.toc/.bbl/.log/.idx/.acn/...`, `pythontex-files-main/*.pkl`, and `chap03/__pycache__/*.pyc` (**removed**). Binary videos are also tracked: `test.mp4`, `chap10/*.mp4` (**removed**) and `chap11/*.mp4`.
 - **`main.log` is stale.** It is dated 30 Jul, but `chap12.tex` was edited on 31 Jul. The log shows no undefined references, but it does not reflect the current source.
 - **Stray, unrelated files** (the Chrome-killing script and the two mouse-mover scripts have been removed **(fixed)**):
   - `chap05/mouse_wiggler.py` and `utils/mouse_wiggle.py` (pyautogui mouse movers);
@@ -249,17 +249,19 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Wrong] Found during the revision: `chap09/lunarlander_dreamerv1.py` stored each observation with the action taken after it, although the world model needs the action before it.
 - The chapter was rewritten with new, tested code: Dyna-Q, planning with a learned model, and a small Dreamer for vector observations. The old Dreamer scripts for Lunar Lander, Reacher and Cheetah were removed (they are still in the git history). The new agent was tested only on Pendulum and does not support environments with terminal states.
 
-**Chapter 10**
-- [Wrong] Temporal ensembling weights: in Zhao et al. (2023), $w_i=\exp(-m\,i)$ with $w_0$ on the **oldest** prediction. The book and code index $i$ from the newest. Check this against the paper and state which convention is used.
-- [Wrong] Off-by-one: `range(num_steps - chunk_size)` and Alg. `act_train` "$t=1$ to $T-k$" drop the last valid start index. Episode tails are never trained because there is no padding.
-- [Wrong] Claims that need sources or softening:
+**Chapter 10** (revised on 2026-12-25; all items below are fixed)
+- **(fixed)** [Wrong] Temporal ensembling weights: in Zhao et al. (2023), $w_i=\exp(-m\,i)$ with $w_0$ on the **oldest** prediction. The book and code index $i$ from the newest. Check this against the paper and state which convention is used.
+- **(fixed)** [Wrong] Off-by-one: `range(num_steps - chunk_size)` and Alg. `act_train` "$t=1$ to $T-k$" drop the last valid start index. Episode tails are never trained because there is no padding.
+- **(fixed)** [Wrong] Claims that need sources or softening:
   - chunking actions are "guaranteed to be internally coordinated and physically smooth";
   - "every millisecond" at 50–100 Hz;
   - "Prior to ACT … nearly impossible";
   - the task list (potato peeling, needle threading). Check this list against the ACT and Mobile ALOHA papers.
-- [Results] The LeRobot text says "about 100K iterations", but the command uses `--steps=80000`. It reports "average sum reward ≈ 180" while saying the success return is "4 points": per-step versus per-episode is not explained.
-- [Out of date] The LeRobot CLI (`python -m lerobot.scripts.lerobot_train`, `--policy.*` flags) changes often. Pin the LeRobot version or commit used. Zhao et al. (2023) is named without a `\cite`.
-- [Minor] Listing captions are duplicated: `act_eval` is captioned "temporal ensembler class", and `act_chunk` reuses the data-collection caption. "export demonstrations" should be "expert". The ACT class hard-codes `tanh` "to match LunarLander".
+- **(fixed)** [Results] The LeRobot text says "about 100K iterations", but the command uses `--steps=80000`. It reports "average sum reward ≈ 180" while saying the success return is "4 points": per-step versus per-episode is not explained.
+- **(fixed)** [Out of date] The LeRobot CLI (`python -m lerobot.scripts.lerobot_train`, `--policy.*` flags) changes often. Pin the LeRobot version or commit used. Zhao et al. (2023) is named without a `\cite`.
+- **(fixed)** [Minor] Listing captions are duplicated: `act_eval` is captioned "temporal ensembler class", and `act_chunk` reuses the data-collection caption. "export demonstrations" should be "expert". The ACT class hard-codes `tanh` "to match LunarLander".
+- **(fixed)** [Wrong] Found during the revision: the text said that a small KL weight makes the latent variable collapse. It is the opposite: a large weight does.
+- **(fixed)** [Results] Found during the revision: all results came from single runs without seeds. `chap10/act.py` needed the package `panda-gym`, which the readme did not mention. Both scripts were replaced.
 
 **Chapter 11**
 - [Wrong] **The implementation is single-step.** It has no action chunk ($T_p=1$), no observation history ($T_o=1$) and no receding-horizon execution: `evaluate_policy` denoises one action per environment step. The caption, the text and Alg. `dp_rhc` all describe RHC with chunks.
