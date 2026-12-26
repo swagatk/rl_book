@@ -59,15 +59,21 @@ def status_text(chapters, appendices):
   sentence = f"This version contains {revised}, which {verb} been revised"
   if extra:
     sentence += f".\nIt also contains {extra}, for background material"
+  exception = ""
+  if 10 in chapters:
+    exception = ("The one exception is the training example with the LeRobot library in\n"
+                 "Chapter 10. It is a single run with an earlier version of that library, and\n"
+                 "we have not repeated it.\n")
   return ("\\addchap{About this Edition}\n"
           "This free edition is being revised and released one chapter at a time.\n"
           + sentence + ". Chapters keep the numbers they will have in\n"
           "the complete book, so references to later chapters point to chapters\n"
           "that will be added in future updates.\n\n"
           "Every code listing in this edition has been run, and the outputs and\n"
-          "results shown were produced by that code. The code for every listing,\n"
+          "results shown were produced by that code.\n" + exception +
+          "The code for every listing,\n"
           "the scripts that produce the results and\n"
-          "a Google Colab notebook are in the repository\n"
+          "Google Colab notebooks are in the repository\n"
           "\\url{https://github.com/swagatk/rl_book}.\n\n")
 
 
