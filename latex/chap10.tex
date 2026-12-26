@@ -103,7 +103,7 @@ much information into $z$, and its values must lie around zero. The loss therefo
     + \beta\, \mathrm{KL}\big(q_\phi(z|s_t,a_{t:t+k-1})\,\|\,\mathcal{N}(0,I)\big)
   \label{eq:act_loss}
 \end{equation}
-The first part is the error of the actions. ACT uses the absolute error (L1), which gave more precise actions than the squared error. The second part is the
+The first part is the error of the actions, averaged over their components. ACT uses the absolute error (L1), which gave more precise actions than the squared error. The second part is the
 Kullback-Leibler divergence between the distribution of $z$ and the standard Gaussian. For a Gaussian with independent components, it is
 \begin{equation}
   \mathrm{KL} = \frac{1}{2}\sum_j \big(\mu_j^2 + \sigma_j^2 - \ln\sigma_j^2 - 1\big)
@@ -111,7 +111,7 @@ Kullback-Leibler divergence between the distribution of $z$ and the standard Gau
 \end{equation}
 The weight $\beta$ decides how much the encoder may tell the decoder. If it is too large, $z$ contains nothing: the KL divergence
 is zero, and the decoder has to compromise again. This is called \emph{posterior collapse}. \index{Posterior Collapse}
-If it is too small, the decoder relies on information in $z$ that it does not have when $z=0$. We will meet both cases.
+If it is too small, the decoder relies on information in $z$ that it does not have when $z=0$. We will meet both cases. There is no value that suits every task, because the two parts of the loss have different scales.
 
 \section{Transformers}\label{sec:transformer}
 \index{Transformer}
@@ -407,8 +407,9 @@ perfectly, and nothing is left for ACT to improve. Each of its parts can do harm
   agent uses only the first action of each chunk, the result is much better, though still below $k=1$.
 \item \textbf{Temporal ensembling} is the worst choice in every row. A probable reason is that the average mixes the newest prediction with many old ones. The engines also switch
   on only above a certain command, so an average of ``on'' and ``off'' may do something that nobody has demonstrated.
-\item \textbf{The CVAE.} With $k=1$, it turns a perfect policy into one that crashes. During training, its error is even smaller (0.06 instead of 0.08), because the encoder
-  passes the action itself to the decoder: the KL divergence is 3.3. After training, with $z=0$, this information is missing. The training loss does not show the problem. With longer chunks, on the other hand, the policies with the CVAE were better on average when they executed whole chunks, but
+\item \textbf{The CVAE.} With $k=1$ and $\beta=0.01$, it turns a perfect policy into one that crashes. At the end of the training, its error is even smaller (0.055 instead of 0.082), because the encoder
+  passes the action itself to the decoder: the KL divergence is 3.3. After training, with $z=0$, this information is missing. The training loss does not show the problem. With $\beta=1$, the KL divergence is zero, $z$ is not used, and
+  the policy solves every episode again. With longer chunks, on the other hand, the policies with the CVAE were better on average when they executed whole chunks, but
   far from $k=1$ without it.
 \end{itemize}
 
@@ -428,7 +429,7 @@ episode has 100 steps, and it is solved if the cube is at the goal at the end.
 
 Listing~\ref{lst:pick_expert} is our expert. It goes through four phases, and it solved all 100 evaluation episodes. There are two versions:
 \begin{itemize}
-\item The \emph{scripted} expert always does the same. It closes the gripper for nine steps before it lifts the cube.
+\item The \emph{scripted} expert always does the same. It closes the gripper for eight steps before it lifts the cube.
 \item The \emph{hesitant} expert imitates two habits of people. Above the cube, it waits for a random time of 3 to 12 steps before it moves down, and the time for closing the gripper also varies.
 \end{itemize}
 
@@ -478,6 +479,10 @@ The recorded episodes end ten steps after the cube has reached the goal. This de
 their full length, and in most of their steps the expert only held the cube at the goal. The policies learned
 mainly to do nothing, and moved far too little.
 
+We chose this length, the learning rate and $\beta$ in trial runs with one training seed and other evaluation episodes, mostly on the robot arm, and then used the same settings for all tasks. The settings
+therefore suit the robot arm better than Lunar Lander. We also tried demonstrations that took two different routes around the cube, and dropped them to keep the code simple. With routes and pauses together, ACT was clearly weaker: in the best trial with 50 demonstrations and $k=20$, it
+solved 46\% of 50 episodes with whole chunks and 72\% with temporal ensembling. All trial runs are listed in \texttt{chap10/results/preliminary\_runs.json}.
+
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
 from act import ACTAgent, Runner
@@ -515,7 +520,7 @@ success rate of 0.06 means that the policy has learned nothing useful.
   \setlength{\tabcolsep}{4pt}
   \input{tables/chap10_pick}
   \caption{Success rate on \texttt{FetchPickAndPlace-v4} after training with 50 demonstrations. Each policy was evaluated on the same 100
-    episodes; the values are means over five training seeds, with the lowest and the highest seed in brackets. A robot that does not move at all has a success rate of 0.06. The last rows, marked $4\times$, were trained with 20\,000 instead of 5000 updates.}
+    episodes; the values are means over five training seeds, with the lowest and the highest seed in brackets. A robot that does not move at all has a success rate of 0.06. The rows marked $4\times$ were trained with 20\,000 instead of 5000 updates.}
   \label{tab:act_pick}
 \end{table}
 
@@ -531,25 +536,28 @@ success rate of 0.06 means that the policy has learned nothing useful.
 Even with the scripted expert, behavioural cloning with $k=1$ fails completely, and with $k=10$ or 20, ACT solves
 nearly every episode. Why? We looked at how 100 episodes of one policy ended (\texttt{chap10/failures.py}). In 89 of them, the gripper held the cube at the end, but not at the goal. While the
 gripper closes, the state hardly changes, and the expert waits in most of these steps. The most
-frequent action in this state is therefore ``do not move'', and the policy never lifts the cube, or only very slowly. More training does not help: with four times as many updates, the
-policy still solved only 6 of the 100 episodes.
+frequent action in this state is therefore ``do not move'', and the policy never lifts the cube, or only very slowly. 
+
+Is waiting really the reason? We checked this with a third expert, which does not count steps (\texttt{MemorylessExpert} in \texttt{chap10/experts.py}). It lifts the cube as soon as its state shows that the gripper has closed, so its action depends only on the
+present state. It also solves all 100 evaluation episodes. With $k=1$ and 5000 updates, behavioural cloning of this expert is still poor, with a mean success rate of 0.16. With
+20\,000 updates, however, it reaches 0.91, while cloning the scripted expert remains at 0.07 (Table~\ref{tab:act_pick}). So $k=1$ needs more training in this task, but if the expert waits, more training does not help.
 
 A chunk contains the end of the waiting time and the movement after it. The policy only has to begin the
 chunk; the rest follows. This is also why a chunk must really be executed. If the agent uses only the first action
 of each chunk, it is back at $k=1$, and it fails in the same way.
 
-\subsection{The Latent Variable Solves the Problem of Variation}
+\subsection{The Latent Variable Helps When the Pauses Vary}
 With the hesitant expert, the policies without the CVAE solve at most 13\% of the episodes on average, whatever the chunk size. ACT with
 $k=20$ solves 76\% with whole chunks and 99\% with temporal ensembling.
 
 Figure~\ref{fig:act_latent} explains the difference. It shows the planned vertical movement at the moment when the gripper has arrived above the cube. The demonstrations move down after 3 to 12 steps, and the movement
-itself takes only a few steps. So at each single step of the chunk, most demonstrations are \emph{not} moving. The median, which minimises the absolute error, is zero everywhere: the
-policy without the CVAE plans hardly any movement. In ACT, $z$ contains the length of the pause. Each of the 20 random values of $z$ gives a complete plan with the movement down, only at different times, and so does $z=0$. This was the case for all five training seeds.
+itself takes only a few steps. At no single step of the chunk are many more than half of the demonstrations moving down. The median, which minimises the absolute error, is therefore zero or
+close to zero at every step, and the policy without the CVAE plans only a small part of the way. In ACT, $z$ contains the length of the pause. Each of the 20 random values of $z$ gives a complete plan with the movement down, only at different times, and so does $z=0$. This was the case for all five training seeds.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=0.9\textwidth]{./figures/chap10/latent.png}
-  \caption{The planned vertical action above the cube, for one state and policies trained with hesitant demonstrations ($k=20$). Left: without the CVAE, the
+  \caption{The planned vertical action above the cube, for one state and policies trained with hesitant demonstrations ($k=20$, seed 0). Left: without the CVAE, the
     arm should hardly move. Right: ACT with 20 random values of $z$ (blue) and with $z=0$ (black).}
   \label{fig:act_latent}
 \end{figure}
@@ -567,14 +575,14 @@ This agrees with the ACT paper. There, the CVAE made almost no difference for sc
 \subsection{Temporal Ensembling}
 For the robot arm, temporal ensembling helps the policies that work already. With $k=20$, ACT rises from 0.98 to 1.00 with the scripted and from 0.76 to 0.99 with the hesitant demonstrations. The largest
 gain is for the worst seed, which rises from 0.22 to 0.98. The movements are also smoother: the mean change of the action from one step to the next falls from 0.030 to 0.022 with the scripted and from 0.046 to 0.016 with the hesitant
-demonstrations. But it is not always better. With $k=40$ and scripted demonstrations, the success rate falls from 0.90 to 0.83. In the paper, too, the gain was small for ACT, 3.3 percentage points on average, and one of the other methods became worse.
+demonstrations. But it is not always better. With $k=40$ and scripted demonstrations, the success rate falls from 0.90 to 0.83, and without the CVAE, after longer training on the hesitant demonstrations, from 0.41 to 0.25. In the paper, too, the gain was small for ACT, 3.3 percentage points on average, and one of the other methods became worse.
 
 \section{Which Parts Do You Need?}
 Our experiments suggest a simple procedure for a new task:
 \begin{enumerate}
 \item Begin with behavioural cloning, $k=1$. If the expert reacts only to the present state, it may be all you need.
-\item If the robot stops or waits forever, use chunks, and execute them. They should be longer than the longest pause.
-\item If the demonstrations differ from each other, add the latent variable. Watch the KL divergence: at zero, $z$ is useless.
+\item If the robot stops or waits forever, first train for longer. If that does not help, use chunks, and execute them. They should be longer than the longest pause.
+\item If the demonstrations differ in a way that the state does not show, such as the length of a pause, try the latent variable, and compare the policies with and without it. Watch the KL divergence: at zero, $z$ is not used.
 \item Compare whole chunks and temporal ensembling. This needs no new training.
 \item Always measure the success in the environment. As Lunar Lander showed, a smaller training loss does not mean a better policy.
 \end{enumerate}
@@ -585,7 +593,7 @@ These are results for two simulated tasks with short state vectors and scripted 
 ACT was published together with ALOHA, a robot system with two arms that are guided by hand to record demonstrations at 50 steps per second. With 50 demonstrations of each task (100 for one of them), a policy was trained
 for each of six tasks with the real robot. Four of them reached success rates of 84\% to 96\%, such as opening a small cup or inserting a battery. Threading a cable tie remained difficult, with 20\% \cite{zhao2023learning}.
 Mobile ALOHA \cite{fu2024mobile} added wheels and learned, for example, to
-cook shrimp and to call and enter a lift. There, training together with the older demonstrations of the fixed robot increased the success rates.
+cook shrimp and to call and enter a lift. There, training together with the older demonstrations of the fixed robot increased the success rates in most tasks.
 
 \subsection{Training with Images in LeRobot}
 \index{LeRobot}
@@ -630,7 +638,7 @@ lerobot-train \
     --eval.use_async_envs=false
 \end{verbatim}
 \end{scriptsize}
-The library uses the settings of the paper unless we change them: chunks of 100 actions, $\beta=10$, and no temporal ensembling.
+Unless we change them, the library uses chunks of 100 actions and $\beta=10$, as in the paper. (This $\beta$ is much larger than ours, but the task, the size of the actions and the model are different.) Two defaults differ from the paper: there is no temporal ensembling, and the decoder has one layer instead of seven.
 
 Figure~\ref{fig:aloha_act} shows a training run with an earlier version of LeRobot and the same main settings. The success rate, measured in 50 episodes every 5000 steps, reached a
 maximum of about 62\% and ended at about 58\% after 80\,000 steps. This is a single run, so treat these numbers as an example. We have checked that version 0.6.1 accepts the options above, but we have not repeated the training with it.
@@ -673,5 +681,5 @@ was perfect, and nothing that we added to it reached the same result.
 \item Train ACT on the robot arm with 10, 25 and 100 demonstrations. How does the success rate change?
 
 \item Give the policy a memory: add the number of steps for which the gripper has not moved to the state. Can behavioural cloning with $k=1$ now
-  solve the task with the scripted expert?
+  solve the task with the scripted expert? Train with 20\,000 updates.
 \end{enumerate}

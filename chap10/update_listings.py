@@ -22,7 +22,7 @@ EXCERPTS = {
     "lst:collect": ("experts.py", "def collect", "\n\ndef evaluate"),
     "lst:lander_act": ("lander_act.py", None, None),
     "lst:pick_expert": ("experts.py", "class PickExpert",
-                        "\n\ndef make_env"),
+                        "\n\nclass MemorylessExpert"),
     "lst:pick_act": ("pick_act.py", None, None),
 }
 

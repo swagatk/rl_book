@@ -28,8 +28,8 @@ def code(text):
 
 
 TIME = """**Time:** the experiments took about 33 minutes on a free Colab CPU machine with the settings
-below (13 runs, two at a time). The tests and the two programs from the book, which run before them,
-add several minutes."""
+below (13 runs, two at a time; two short runs have been added since). The tests and the two
+programs from the book, which run before them, add several minutes."""
 
 
 def book_summary():
