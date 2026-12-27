@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 10 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 11 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,11 +8,11 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 10 --appendices 1 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 10 11 --appendices 1 2 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
-- Gymnasium (and Gymnasium-Robotics for the robot arm in Chapters 8 and 10)
+- Gymnasium (and Gymnasium-Robotics for the robot arm in Chapters 8, 10 and 11)
 
 ## Chapter 02: Markov Decision Process (revised)
 Needs only NumPy and Gymnasium 1.3 or later (`pip install "gymnasium>=1.3" numpy pytest`); no GPU. Run the scripts from the `chap02` folder:
@@ -130,3 +130,16 @@ Needs the same packages as Chapter 8; no GPU. Run the scripts from the `chap10` 
 * Refresh the book's listings from the scripts: `python update_listings.py`
 * Colab notebook: `chap10_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap10` (add `-m "not slow"` to skip the slow tests)
+
+## Chapter 11: Imitation Learning with Diffusion Policy (revised)
+Needs the same packages as Chapter 8; no GPU. The scripts use the transformer layers and the experts in `chap10`. Run them from the `chap11` folder:
+
+* Diffusion Policy: noise schedule, network, training, DDPM and DDIM sampling, receding horizon control: `diffusion.py`
+* Obstacle task with two good solutions, and its expert: `obstacle.py`
+* Policies for comparison: `baselines.py` (and ACT from `chap10/act.py`)
+* Programs shown in the book: `obstacle_dp.py` and `pick_dp.py`
+* Settings of the experiments: `settings.py`
+* Results: `python run_experiments.py && python latency.py && python sides.py && python controls.py && python make_table.py && python make_figures.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap11_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap11` (add `-m "not slow"` to skip the slow tests)

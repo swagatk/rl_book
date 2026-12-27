@@ -1,0 +1,2794 @@
+{
+ "runs": [
+  {
+   "task": "obstacle",
+   "policy": "ACT, same training",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.9,
+     "crash": 0.02,
+     "missed": 0.08
+    },
+    "half chunk": {
+     "success_rate": 0.98,
+     "crash": 0.02,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.93,
+     "crash": 0.02,
+     "missed": 0.05
+    },
+    "random z, first action": {
+     "success_rate": 0.93,
+     "crash": 0.06,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.015587873756885529,
+    3.2336175441741943
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, same training",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.96,
+     "crash": 0.01,
+     "missed": 0.03
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.86,
+     "crash": 0.08,
+     "missed": 0.06
+    },
+    "random z, first action": {
+     "success_rate": 0.88,
+     "crash": 0.12,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.013774748891592026,
+    2.5662970542907715
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, same training",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.93,
+     "crash": 0.07,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.93,
+     "crash": 0.07,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.91,
+     "crash": 0.07,
+     "missed": 0.02
+    },
+    "random z, first action": {
+     "success_rate": 0.95,
+     "crash": 0.05,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.011770736426115036,
+    2.5671629905700684
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, same training",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.95,
+     "crash": 0.01,
+     "missed": 0.04
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.96,
+     "crash": 0.02,
+     "missed": 0.02
+    },
+    "random z, first action": {
+     "success_rate": 0.81,
+     "crash": 0.18,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.012860996648669243,
+    2.5196638107299805
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, same training",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.97,
+     "crash": 0.02,
+     "missed": 0.01
+    },
+    "half chunk": {
+     "success_rate": 0.98,
+     "crash": 0.02,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.91,
+     "crash": 0.05,
+     "missed": 0.04
+    },
+    "random z, first action": {
+     "success_rate": 0.86,
+     "crash": 0.09,
+     "missed": 0.05
+    }
+   },
+   "final_loss": [
+    0.013658268377184868,
+    3.024820327758789
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT, same training",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "mean_return": -21.7,
+     "success_rate": 1.0,
+     "change": 0.026480148788541557
+    },
+    "half chunk": {
+     "mean_return": -21.74,
+     "success_rate": 1.0,
+     "change": 0.026601592395454645
+    },
+    "first action": {
+     "mean_return": -95.14,
+     "success_rate": 0.05,
+     "change": 0.01472572235390544
+    },
+    "ensemble": {
+     "mean_return": -21.85,
+     "success_rate": 1.0,
+     "change": 0.022935036020353437
+    },
+    "random z": {
+     "mean_return": -21.74,
+     "success_rate": 1.0,
+     "change": 0.026370711475610733
+    },
+    "random z, first action": {
+     "mean_return": -22.63,
+     "success_rate": 1.0,
+     "change": 0.0267286117374897
+    }
+   },
+   "final_loss": [
+    0.009189127013087273,
+    0.4467461109161377
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT, same training",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "mean_return": -23.83,
+     "success_rate": 0.97,
+     "change": 0.029167608376592397
+    },
+    "half chunk": {
+     "mean_return": -23.63,
+     "success_rate": 0.98,
+     "change": 0.028479714281857013
+    },
+    "first action": {
+     "mean_return": -93.19,
+     "success_rate": 0.07,
+     "change": 0.013028203290887178
+    },
+    "ensemble": {
+     "mean_return": -23.32,
+     "success_rate": 0.98,
+     "change": 0.022545670391991735
+    },
+    "random z": {
+     "mean_return": -24.65,
+     "success_rate": 0.96,
+     "change": 0.03010851776227355
+    },
+    "random z, first action": {
+     "mean_return": -24.13,
+     "success_rate": 1.0,
+     "change": 0.026726900804787873
+    }
+   },
+   "final_loss": [
+    0.008682862855494022,
+    0.5328105092048645
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT, same training",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "mean_return": -22.33,
+     "success_rate": 0.99,
+     "change": 0.026731720976531505
+    },
+    "half chunk": {
+     "mean_return": -21.72,
+     "success_rate": 1.0,
+     "change": 0.0262824397161603
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.014919855706393719
+    },
+    "ensemble": {
+     "mean_return": -22.28,
+     "success_rate": 1.0,
+     "change": 0.02279534561559558
+    },
+    "random z": {
+     "mean_return": -23.01,
+     "success_rate": 0.99,
+     "change": 0.026691419892013072
+    },
+    "random z, first action": {
+     "mean_return": -23.72,
+     "success_rate": 1.0,
+     "change": 0.02645959921181202
+    }
+   },
+   "final_loss": [
+    0.009771579876542091,
+    0.4516514837741852
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT, same training",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "mean_return": -22.68,
+     "success_rate": 0.99,
+     "change": 0.02600705571472645
+    },
+    "half chunk": {
+     "mean_return": -22.1,
+     "success_rate": 1.0,
+     "change": 0.026249189265072345
+    },
+    "first action": {
+     "mean_return": -93.7,
+     "success_rate": 0.07,
+     "change": 0.014784827884286643
+    },
+    "ensemble": {
+     "mean_return": -22.05,
+     "success_rate": 1.0,
+     "change": 0.022702067717909814
+    },
+    "random z": {
+     "mean_return": -22.08,
+     "success_rate": 1.0,
+     "change": 0.025572392642498016
+    },
+    "random z, first action": {
+     "mean_return": -23.51,
+     "success_rate": 1.0,
+     "change": 0.026278932485729455
+    }
+   },
+   "final_loss": [
+    0.0090441619977355,
+    0.5142233967781067
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT, same training",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "mean_return": -22.47,
+     "success_rate": 0.99,
+     "change": 0.026599676385521888
+    },
+    "half chunk": {
+     "mean_return": -21.92,
+     "success_rate": 1.0,
+     "change": 0.0263823177292943
+    },
+    "first action": {
+     "mean_return": -92.66,
+     "success_rate": 0.08,
+     "change": 0.015114222560077906
+    },
+    "ensemble": {
+     "mean_return": -21.95,
+     "success_rate": 1.0,
+     "change": 0.022827344788238405
+    },
+    "random z": {
+     "mean_return": -21.91,
+     "success_rate": 1.0,
+     "change": 0.025897898953408004
+    },
+    "random z, first action": {
+     "mean_return": -22.7,
+     "success_rate": 1.0,
+     "change": 0.026370112709701063
+    }
+   },
+   "final_loss": [
+    0.009527268819510937,
+    0.4576021134853363
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT, same training",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "mean_return": -26.77,
+     "success_rate": 1.0,
+     "change": 0.027211585137993096
+    },
+    "half chunk": {
+     "mean_return": -32.52,
+     "success_rate": 1.0,
+     "change": 0.02812507489696145
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.005453122893813997
+    },
+    "ensemble": {
+     "mean_return": -31.04,
+     "success_rate": 1.0,
+     "change": 0.01770842432975769
+    },
+    "random z": {
+     "mean_return": -34.44,
+     "success_rate": 0.93,
+     "change": 0.035222455859184265
+    },
+    "random z, first action": {
+     "mean_return": -45.08,
+     "success_rate": 0.86,
+     "change": 0.036856305655092
+    }
+   },
+   "final_loss": [
+    0.024192214012145996,
+    1.900410771369934
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT, same training",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "mean_return": -30.79,
+     "success_rate": 0.96,
+     "change": 0.03005503747612238
+    },
+    "half chunk": {
+     "mean_return": -28.85,
+     "success_rate": 0.99,
+     "change": 0.02942981032654643
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.004976515378803015
+    },
+    "ensemble": {
+     "mean_return": -29.69,
+     "success_rate": 1.0,
+     "change": 0.018752483539283275
+    },
+    "random z": {
+     "mean_return": -46.13,
+     "success_rate": 0.75,
+     "change": 0.04650494048371911
+    },
+    "random z, first action": {
+     "mean_return": -60.61,
+     "success_rate": 0.59,
+     "change": 0.06968956438824535
+    }
+   },
+   "final_loss": [
+    0.017907455563545227,
+    2.0678555965423584
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT, same training",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "mean_return": -26.85,
+     "success_rate": 0.99,
+     "change": 0.028342745937407016
+    },
+    "half chunk": {
+     "mean_return": -31.85,
+     "success_rate": 1.0,
+     "change": 0.028235550206154585
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.008288689595647157
+    },
+    "ensemble": {
+     "mean_return": -30.64,
+     "success_rate": 1.0,
+     "change": 0.018324141344055533
+    },
+    "random z": {
+     "mean_return": -41.51,
+     "success_rate": 0.82,
+     "change": 0.043200104404240845
+    },
+    "random z, first action": {
+     "mean_return": -47.96,
+     "success_rate": 0.87,
+     "change": 0.043461975995451214
+    }
+   },
+   "final_loss": [
+    0.027324669063091278,
+    1.951613426208496
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT, same training",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "mean_return": -29.63,
+     "success_rate": 0.93,
+     "change": 0.03128321602940559
+    },
+    "half chunk": {
+     "mean_return": -35.14,
+     "success_rate": 0.98,
+     "change": 0.02849978530779481
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.00724722672952339
+    },
+    "ensemble": {
+     "mean_return": -30.41,
+     "success_rate": 1.0,
+     "change": 0.018034525122493504
+    },
+    "random z": {
+     "mean_return": -37.91,
+     "success_rate": 0.85,
+     "change": 0.035042513720691205
+    },
+    "random z, first action": {
+     "mean_return": -40.33,
+     "success_rate": 0.95,
+     "change": 0.0348957990296185
+    }
+   },
+   "final_loss": [
+    0.019435755908489227,
+    1.908564567565918
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT, same training",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "mean_return": -27.38,
+     "success_rate": 0.98,
+     "change": 0.027504892330616714
+    },
+    "half chunk": {
+     "mean_return": -34.76,
+     "success_rate": 1.0,
+     "change": 0.02655712639912963
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.004887708455789834
+    },
+    "ensemble": {
+     "mean_return": -31.79,
+     "success_rate": 0.98,
+     "change": 0.017680257791653275
+    },
+    "random z": {
+     "mean_return": -40.17,
+     "success_rate": 0.83,
+     "change": 0.04638553543016315
+    },
+    "random z, first action": {
+     "mean_return": -48.58,
+     "success_rate": 0.87,
+     "change": 0.03541896632406861
+    }
+   },
+   "final_loss": [
+    0.019401544705033302,
+    1.9406017065048218
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "lander",
+   "policy": "ACT, same training",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "mean_return": 62.57080159714656,
+     "success_rate": 0.24,
+     "change": 0.05147168215364218
+    },
+    "half chunk": {
+     "mean_return": 129.08121102770235,
+     "success_rate": 0.5,
+     "change": 0.054611561074852946
+    },
+    "first action": {
+     "mean_return": 283.6323779337387,
+     "success_rate": 1.0,
+     "change": 0.0677508650533855
+    },
+    "ensemble": {
+     "mean_return": 59.20485797778213,
+     "success_rate": 0.29,
+     "change": 0.02187286372296512
+    },
+    "random z": {
+     "mean_return": 67.06339913969327,
+     "success_rate": 0.26,
+     "change": 0.05187480529770255
+    },
+    "random z, first action": {
+     "mean_return": 281.20379482920356,
+     "success_rate": 0.99,
+     "change": 0.07427088532596826
+    }
+   },
+   "final_loss": [
+    0.15055491030216217,
+    1.194200873374939
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "lander",
+   "policy": "ACT, same training",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "mean_return": 85.40042781496427,
+     "success_rate": 0.39,
+     "change": 0.05251682853326201
+    },
+    "half chunk": {
+     "mean_return": 163.4981840465794,
+     "success_rate": 0.67,
+     "change": 0.062220752239227295
+    },
+    "first action": {
+     "mean_return": 284.1314732927075,
+     "success_rate": 1.0,
+     "change": 0.06852659400552512
+    },
+    "ensemble": {
+     "mean_return": 43.19311331985289,
+     "success_rate": 0.27,
+     "change": 0.022745801704004406
+    },
+    "random z": {
+     "mean_return": 93.07972267285133,
+     "success_rate": 0.41,
+     "change": 0.05358501547947526
+    },
+    "random z, first action": {
+     "mean_return": 284.38247174160136,
+     "success_rate": 1.0,
+     "change": 0.07257893051952123
+    }
+   },
+   "final_loss": [
+    0.1511276364326477,
+    0.9255340099334717
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "lander",
+   "policy": "ACT, same training",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "mean_return": 67.0253717167019,
+     "success_rate": 0.31,
+     "change": 0.05242893595248461
+    },
+    "half chunk": {
+     "mean_return": 76.85438417889105,
+     "success_rate": 0.32,
+     "change": 0.0677860176935792
+    },
+    "first action": {
+     "mean_return": 274.87466083113935,
+     "success_rate": 0.98,
+     "change": 0.06431494714692235
+    },
+    "ensemble": {
+     "mean_return": 39.65594644651964,
+     "success_rate": 0.24,
+     "change": 0.024858434926718475
+    },
+    "random z": {
+     "mean_return": 55.320330177532924,
+     "success_rate": 0.24,
+     "change": 0.0546348275989294
+    },
+    "random z, first action": {
+     "mean_return": 281.12671657373534,
+     "success_rate": 1.0,
+     "change": 0.07338228475302458
+    }
+   },
+   "final_loss": [
+    0.1492292433977127,
+    1.1889206171035767
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "lander",
+   "policy": "ACT, same training",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "mean_return": 77.81036212596105,
+     "success_rate": 0.34,
+     "change": 0.05517858199775219
+    },
+    "half chunk": {
+     "mean_return": 179.75988277892634,
+     "success_rate": 0.7,
+     "change": 0.05817290972918272
+    },
+    "first action": {
+     "mean_return": 275.6372048875693,
+     "success_rate": 0.98,
+     "change": 0.06574504230171442
+    },
+    "ensemble": {
+     "mean_return": 93.99788955242276,
+     "success_rate": 0.43,
+     "change": 0.021461952878162265
+    },
+    "random z": {
+     "mean_return": 61.73449872401973,
+     "success_rate": 0.28,
+     "change": 0.05756383705884218
+    },
+    "random z, first action": {
+     "mean_return": 276.5821795749074,
+     "success_rate": 0.98,
+     "change": 0.07210048105567694
+    }
+   },
+   "final_loss": [
+    0.14953100681304932,
+    1.115596890449524
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "lander",
+   "policy": "ACT, same training",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "mean_return": 125.8989530506273,
+     "success_rate": 0.47,
+     "change": 0.053368360381573436
+    },
+    "half chunk": {
+     "mean_return": 187.07424683889684,
+     "success_rate": 0.67,
+     "change": 0.06152176983654499
+    },
+    "first action": {
+     "mean_return": 284.19749780777835,
+     "success_rate": 1.0,
+     "change": 0.06526090689003468
+    },
+    "ensemble": {
+     "mean_return": 50.47231646601066,
+     "success_rate": 0.28,
+     "change": 0.024785309256985785
+    },
+    "random z": {
+     "mean_return": 122.45438955071754,
+     "success_rate": 0.47,
+     "change": 0.05532546555623412
+    },
+    "random z, first action": {
+     "mean_return": 284.96885473343536,
+     "success_rate": 1.0,
+     "change": 0.07362980358302593
+    }
+   },
+   "final_loss": [
+    0.14409670233726501,
+    1.2565107345581055
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.87,
+     "crash": 0.01,
+     "missed": 0.12
+    },
+    "half chunk": {
+     "success_rate": 0.98,
+     "crash": 0.01,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.84,
+     "crash": 0.05,
+     "missed": 0.11
+    },
+    "random z, first action": {
+     "success_rate": 0.94,
+     "crash": 0.05,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.03359799459576607,
+    3.1156885623931885
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.89,
+     "crash": 0.08,
+     "missed": 0.03
+    },
+    "half chunk": {
+     "success_rate": 0.92,
+     "crash": 0.08,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.82,
+     "crash": 0.07,
+     "missed": 0.11
+    },
+    "random z, first action": {
+     "success_rate": 0.77,
+     "crash": 0.2,
+     "missed": 0.03
+    }
+   },
+   "final_loss": [
+    0.05188596621155739,
+    2.9672842025756836
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.82,
+     "crash": 0.05,
+     "missed": 0.13
+    },
+    "half chunk": {
+     "success_rate": 0.93,
+     "crash": 0.07,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.95,
+     "crash": 0.05,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.98,
+     "crash": 0.02,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.79,
+     "crash": 0.11,
+     "missed": 0.1
+    },
+    "random z, first action": {
+     "success_rate": 0.89,
+     "crash": 0.1,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.030361786484718323,
+    3.1144909858703613
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.94,
+     "crash": 0.02,
+     "missed": 0.04
+    },
+    "half chunk": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.81,
+     "crash": 0.1,
+     "missed": 0.09
+    },
+    "random z, first action": {
+     "success_rate": 0.79,
+     "crash": 0.18,
+     "missed": 0.03
+    }
+   },
+   "final_loss": [
+    0.03290359675884247,
+    2.5921425819396973
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.95,
+     "crash": 0.01,
+     "missed": 0.04
+    },
+    "half chunk": {
+     "success_rate": 0.98,
+     "crash": 0.01,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.8,
+     "crash": 0.06,
+     "missed": 0.14
+    },
+    "random z, first action": {
+     "success_rate": 0.86,
+     "crash": 0.09,
+     "missed": 0.05
+    }
+   },
+   "final_loss": [
+    0.04541708528995514,
+    3.0034594535827637
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "mean_return": -22.03,
+     "success_rate": 1.0,
+     "change": 0.02607098961248994
+    },
+    "half chunk": {
+     "mean_return": -21.99,
+     "success_rate": 1.0,
+     "change": 0.026827121283859015
+    },
+    "first action": {
+     "mean_return": -93.83,
+     "success_rate": 0.05,
+     "change": 0.014748762678354978
+    },
+    "ensemble": {
+     "mean_return": -22.01,
+     "success_rate": 1.0,
+     "change": 0.022769801318645477
+    },
+    "random z": {
+     "mean_return": -22.04,
+     "success_rate": 1.0,
+     "change": 0.026169860865920783
+    },
+    "random z, first action": {
+     "mean_return": -27.01,
+     "success_rate": 1.0,
+     "change": 0.027337407469749452
+    }
+   },
+   "final_loss": [
+    0.018339283764362335,
+    0.46566513180732727
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "mean_return": -24.2,
+     "success_rate": 0.97,
+     "change": 0.027919320352375508
+    },
+    "half chunk": {
+     "mean_return": -21.69,
+     "success_rate": 1.0,
+     "change": 0.026678438931703567
+    },
+    "first action": {
+     "mean_return": -91.33,
+     "success_rate": 0.1,
+     "change": 0.014995634658262133
+    },
+    "ensemble": {
+     "mean_return": -21.8,
+     "success_rate": 1.0,
+     "change": 0.022301512425765394
+    },
+    "random z": {
+     "mean_return": -24.17,
+     "success_rate": 0.97,
+     "change": 0.027333267331123352
+    },
+    "random z, first action": {
+     "mean_return": -40.2,
+     "success_rate": 0.95,
+     "change": 0.026187326023355127
+    }
+   },
+   "final_loss": [
+    0.022496096789836884,
+    0.5840322375297546
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "mean_return": -23.81,
+     "success_rate": 0.97,
+     "change": 0.0260811797529459
+    },
+    "half chunk": {
+     "mean_return": -21.79,
+     "success_rate": 1.0,
+     "change": 0.02594944743439555
+    },
+    "first action": {
+     "mean_return": -94.72,
+     "success_rate": 0.05,
+     "change": 0.015102469846606254
+    },
+    "ensemble": {
+     "mean_return": -22.61,
+     "success_rate": 0.99,
+     "change": 0.022605261290445922
+    },
+    "random z": {
+     "mean_return": -23.83,
+     "success_rate": 0.98,
+     "change": 0.025929119195789097
+    },
+    "random z, first action": {
+     "mean_return": -25.59,
+     "success_rate": 1.0,
+     "change": 0.026220818366855383
+    }
+   },
+   "final_loss": [
+    0.016090869903564453,
+    0.482466459274292
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "mean_return": -24.17,
+     "success_rate": 0.97,
+     "change": 0.028971314355731012
+    },
+    "half chunk": {
+     "mean_return": -22.83,
+     "success_rate": 0.99,
+     "change": 0.026636822391301395
+    },
+    "first action": {
+     "mean_return": -93.52,
+     "success_rate": 0.06,
+     "change": 0.01480987949296832
+    },
+    "ensemble": {
+     "mean_return": -22.1,
+     "success_rate": 1.0,
+     "change": 0.022360172905027866
+    },
+    "random z": {
+     "mean_return": -24.57,
+     "success_rate": 0.96,
+     "change": 0.029313611947000027
+    },
+    "random z, first action": {
+     "mean_return": -24.6,
+     "success_rate": 1.0,
+     "change": 0.026749904472380875
+    }
+   },
+   "final_loss": [
+    0.01765749417245388,
+    0.5573381185531616
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "scripted",
+   "policy": "ACT",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "mean_return": -22.14,
+     "success_rate": 0.99,
+     "change": 0.026039581168442964
+    },
+    "half chunk": {
+     "mean_return": -21.66,
+     "success_rate": 1.0,
+     "change": 0.027330691926181316
+    },
+    "first action": {
+     "mean_return": -93.7,
+     "success_rate": 0.07,
+     "change": 0.015190663002431392
+    },
+    "ensemble": {
+     "mean_return": -22.14,
+     "success_rate": 0.98,
+     "change": 0.022938913833349943
+    },
+    "random z": {
+     "mean_return": -22.15,
+     "success_rate": 0.99,
+     "change": 0.026126657277345658
+    },
+    "random z, first action": {
+     "mean_return": -25.54,
+     "success_rate": 1.0,
+     "change": 0.02743674339726567
+    }
+   },
+   "final_loss": [
+    0.016884731128811836,
+    0.4524661600589752
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "mean_return": -28.38,
+     "success_rate": 0.98,
+     "change": 0.029426819123327733
+    },
+    "half chunk": {
+     "mean_return": -28.16,
+     "success_rate": 0.98,
+     "change": 0.029961245246231557
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.0051658258982934056
+    },
+    "ensemble": {
+     "mean_return": -29.66,
+     "success_rate": 1.0,
+     "change": 0.018199660824611785
+    },
+    "random z": {
+     "mean_return": -40.13,
+     "success_rate": 0.82,
+     "change": 0.04082891397178173
+    },
+    "random z, first action": {
+     "mean_return": -56.48,
+     "success_rate": 0.79,
+     "change": 0.03526595083065331
+    }
+   },
+   "final_loss": [
+    0.04168916866183281,
+    1.9215730428695679
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "mean_return": -55.8,
+     "success_rate": 0.58,
+     "change": 0.06199083650484681
+    },
+    "half chunk": {
+     "mean_return": -39.56,
+     "success_rate": 0.84,
+     "change": 0.04932029167190194
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.005163627304136753
+    },
+    "ensemble": {
+     "mean_return": -32.93,
+     "success_rate": 1.0,
+     "change": 0.01711293469183147
+    },
+    "random z": {
+     "mean_return": -54.75,
+     "success_rate": 0.66,
+     "change": 0.06085184056311846
+    },
+    "random z, first action": {
+     "mean_return": -67.97,
+     "success_rate": 0.53,
+     "change": 0.07628613028675318
+    }
+   },
+   "final_loss": [
+    0.03764062747359276,
+    2.1312448978424072
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "mean_return": -28.73,
+     "success_rate": 0.96,
+     "change": 0.029004548620432617
+    },
+    "half chunk": {
+     "mean_return": -31.44,
+     "success_rate": 1.0,
+     "change": 0.029099335595965385
+    },
+    "first action": {
+     "mean_return": -94.06,
+     "success_rate": 0.05,
+     "change": 0.006604042081162334
+    },
+    "ensemble": {
+     "mean_return": -32.5,
+     "success_rate": 0.99,
+     "change": 0.017571984324604273
+    },
+    "random z": {
+     "mean_return": -47.07,
+     "success_rate": 0.72,
+     "change": 0.050958192888647315
+    },
+    "random z, first action": {
+     "mean_return": -58.47,
+     "success_rate": 0.8,
+     "change": 0.041630253023467956
+    }
+   },
+   "final_loss": [
+    0.04599473997950554,
+    1.9999154806137085
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "mean_return": -40.8,
+     "success_rate": 0.76,
+     "change": 0.04005617540329695
+    },
+    "half chunk": {
+     "mean_return": -35.61,
+     "success_rate": 0.99,
+     "change": 0.02821173572912812
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.005277606016024947
+    },
+    "ensemble": {
+     "mean_return": -32.46,
+     "success_rate": 1.0,
+     "change": 0.01784683163277805
+    },
+    "random z": {
+     "mean_return": -43.59,
+     "success_rate": 0.75,
+     "change": 0.04533447043970227
+    },
+    "random z, first action": {
+     "mean_return": -52.42,
+     "success_rate": 0.83,
+     "change": 0.038957139337435366
+    }
+   },
+   "final_loss": [
+    0.03661387041211128,
+    1.9442625045776367
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "hesitant",
+   "policy": "ACT",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "mean_return": -30.89,
+     "success_rate": 0.96,
+     "change": 0.0341628547385335
+    },
+    "half chunk": {
+     "mean_return": -29.39,
+     "success_rate": 1.0,
+     "change": 0.030133184157311917
+    },
+    "first action": {
+     "mean_return": -94.0,
+     "success_rate": 0.06,
+     "change": 0.004850813881494105
+    },
+    "ensemble": {
+     "mean_return": -32.54,
+     "success_rate": 1.0,
+     "change": 0.01752552602440119
+    },
+    "random z": {
+     "mean_return": -40.79,
+     "success_rate": 0.83,
+     "change": 0.0429492206312716
+    },
+    "random z, first action": {
+     "mean_return": -66.12,
+     "success_rate": 0.67,
+     "change": 0.037540459199808536
+    }
+   },
+   "final_loss": [
+    0.03935742750763893,
+    2.03574538230896
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, padded",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.89,
+     "crash": 0.09,
+     "missed": 0.02
+    },
+    "half chunk": {
+     "success_rate": 0.91,
+     "crash": 0.09,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.96,
+     "crash": 0.04,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.88,
+     "crash": 0.1,
+     "missed": 0.02
+    },
+    "random z, first action": {
+     "success_rate": 0.81,
+     "crash": 0.15,
+     "missed": 0.04
+    }
+   },
+   "final_loss": [
+    0.03236943110823631,
+    2.9333858489990234
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, padded",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.87,
+     "crash": 0.13,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.85,
+     "crash": 0.14,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.91,
+     "crash": 0.09,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.89,
+     "crash": 0.09,
+     "missed": 0.02
+    },
+    "random z": {
+     "success_rate": 0.77,
+     "crash": 0.16,
+     "missed": 0.07
+    },
+    "random z, first action": {
+     "success_rate": 0.8,
+     "crash": 0.19,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.03092518076300621,
+    2.6341042518615723
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, padded",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.87,
+     "crash": 0.11,
+     "missed": 0.02
+    },
+    "half chunk": {
+     "success_rate": 0.9,
+     "crash": 0.09,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.75,
+     "crash": 0.09,
+     "missed": 0.16
+    },
+    "random z, first action": {
+     "success_rate": 0.77,
+     "crash": 0.14,
+     "missed": 0.09
+    }
+   },
+   "final_loss": [
+    0.030926218256354332,
+    2.991020441055298
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, padded",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.97,
+     "crash": 0.01,
+     "missed": 0.02
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.83,
+     "crash": 0.06,
+     "missed": 0.11
+    },
+    "random z, first action": {
+     "success_rate": 0.79,
+     "crash": 0.18,
+     "missed": 0.03
+    }
+   },
+   "final_loss": [
+    0.04547926038503647,
+    2.519838809967041
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "ACT, padded",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.86,
+     "crash": 0.07,
+     "missed": 0.07
+    },
+    "half chunk": {
+     "success_rate": 0.83,
+     "crash": 0.09,
+     "missed": 0.08
+    },
+    "first action": {
+     "success_rate": 0.88,
+     "crash": 0.12,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "random z": {
+     "success_rate": 0.78,
+     "crash": 0.08,
+     "missed": 0.14
+    },
+    "random z, first action": {
+     "success_rate": 0.78,
+     "crash": 0.21,
+     "missed": 0.01
+    }
+   },
+   "final_loss": [
+    0.040425390005111694,
+    2.9994101524353027
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "absolute error",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.65,
+     "crash": 0.13,
+     "missed": 0.22
+    },
+    "half chunk": {
+     "success_rate": 0.89,
+     "crash": 0.11,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.83,
+     "crash": 0.17,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.08376183360815048,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "absolute error",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.71,
+     "crash": 0.17,
+     "missed": 0.12
+    },
+    "half chunk": {
+     "success_rate": 0.9,
+     "crash": 0.1,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.79,
+     "crash": 0.21,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.10182871669530869,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "absolute error",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.75,
+     "crash": 0.08,
+     "missed": 0.17
+    },
+    "half chunk": {
+     "success_rate": 0.92,
+     "crash": 0.07,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.83,
+     "crash": 0.11,
+     "missed": 0.06
+    }
+   },
+   "final_loss": [
+    0.09037439525127411,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "absolute error",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.75,
+     "crash": 0.12,
+     "missed": 0.13
+    },
+    "half chunk": {
+     "success_rate": 0.9,
+     "crash": 0.1,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.83,
+     "crash": 0.17,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.10601214319467545,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "absolute error",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.54,
+     "crash": 0.38,
+     "missed": 0.08
+    },
+    "half chunk": {
+     "success_rate": 0.68,
+     "crash": 0.32,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.73,
+     "crash": 0.27,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.12004204839468002,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "squared error",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.49,
+     "crash": 0.4,
+     "missed": 0.11
+    },
+    "half chunk": {
+     "success_rate": 0.64,
+     "crash": 0.36,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.96,
+     "crash": 0.04,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.79,
+     "crash": 0.21,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.03293769061565399,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "squared error",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.43,
+     "crash": 0.41,
+     "missed": 0.16
+    },
+    "half chunk": {
+     "success_rate": 0.64,
+     "crash": 0.35,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.89,
+     "crash": 0.11,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.64,
+     "crash": 0.36,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.05162278562784195,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "squared error",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.57,
+     "crash": 0.33,
+     "missed": 0.1
+    },
+    "half chunk": {
+     "success_rate": 0.73,
+     "crash": 0.27,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.83,
+     "crash": 0.17,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.7,
+     "crash": 0.3,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.04492988437414169,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "squared error",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.32,
+     "crash": 0.54,
+     "missed": 0.14
+    },
+    "half chunk": {
+     "success_rate": 0.51,
+     "crash": 0.48,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.94,
+     "crash": 0.06,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.66,
+     "crash": 0.34,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.051808685064315796,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "squared error",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.55,
+     "crash": 0.32,
+     "missed": 0.13
+    },
+    "half chunk": {
+     "success_rate": 0.73,
+     "crash": 0.26,
+     "missed": 0.01
+    },
+    "first action": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "ensemble": {
+     "success_rate": 0.74,
+     "crash": 0.26,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.060277700424194336,
+    0.0
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "Diffusion",
+   "seed": 0,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.97,
+     "crash": 0.03,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.95,
+     "crash": 0.05,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.006262216717004776
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "Diffusion",
+   "seed": 1,
+   "results": {
+    "whole chunk": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.96,
+     "crash": 0.04,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.005537267308682203
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "Diffusion",
+   "seed": 2,
+   "results": {
+    "whole chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.95,
+     "crash": 0.05,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.005841100588440895
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "Diffusion",
+   "seed": 3,
+   "results": {
+    "whole chunk": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.005593521520495415
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  },
+  {
+   "task": "obstacle",
+   "policy": "Diffusion",
+   "seed": 4,
+   "results": {
+    "whole chunk": {
+     "success_rate": 1.0,
+     "crash": 0.0,
+     "missed": 0.0
+    },
+    "half chunk": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    },
+    "first action": {
+     "success_rate": 0.99,
+     "crash": 0.01,
+     "missed": 0.0
+    }
+   },
+   "final_loss": [
+    0.00607830286026001
+   ],
+   "provenance": {
+    "git_commit": "e959e41cfe041e7e4c2a2624936331a9f86e7e68",
+    "git_dirty": false,
+    "python": "3.12.3",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.39",
+    "gymnasium": "1.4.0",
+    "numpy": "2.5.5",
+    "tensorflow": "2.22.0",
+    "keras": "3.15.1",
+    "gpus": 0,
+    "command": "controls.py --jobs 12 --out /tmp/claude-1000/s/893629640230/scratchpad/controls.json",
+    "threads": 1
+   }
+  }
+ ]
+}

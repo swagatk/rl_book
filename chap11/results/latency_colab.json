@@ -1,0 +1,40 @@
+{
+ "milliseconds": {
+  "ACT": {
+   "median": 1.8,
+   "p90": 2.152
+  },
+  "DDPM 50": {
+   "median": 9.173,
+   "p90": 11.405
+  },
+  "DDIM 10": {
+   "median": 3.753,
+   "p90": 5.336
+  },
+  "DDIM 5": {
+   "median": 2.471,
+   "p90": 3.265
+  },
+  "DDIM 2": {
+   "median": 2.036,
+   "p90": 3.376
+  }
+ },
+ "cpu": [
+  "Intel(R) Xeon(R) CPU @ 2.20GHz"
+ ],
+ "threads": 1,
+ "provenance": {
+  "git_commit": "unknown",
+  "git_dirty": null,
+  "python": "3.13.18",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "gymnasium": "1.4.0",
+  "numpy": "2.4.6",
+  "tensorflow": "2.22.0",
+  "keras": "3.15.1",
+  "gpus": 0,
+  "command": "latency.py"
+ }
+}

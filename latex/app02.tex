@@ -14,7 +14,7 @@ $$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) = q(\mathbf{A}^k \vert{
 
 \subsection{Step 1: Isolating the Exponent of the Posterior}
 
-Since we are interested in finding the distribution with respect to the variable $\mathbf{A}^{k-1}$, any term in the denominator or numerator that does not contain $\mathbf{A}^{k-1}$ acts merely as a normalizing constant. Thus, we can simplify our analysis by writing:
+Since we are interested in finding the distribution with respect to the variable $\mathbf{A}^{k-1}$, any term in the denominator or numerator that does not contain $\mathbf{A}^{k-1}$ acts merely as a normalising constant. Thus, we can simplify our analysis by writing:
 
 $$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) \propto q(\mathbf{A}^k \vert{} \mathbf{A}^{k-1}) \cdot q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^0)$$
 
@@ -36,17 +36,17 @@ $$q(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k, \mathbf{A}^0) \propto \exp\left( -\fr
 
 \subsection{Step 2: Expanding and Grouping Terms}
 
-Let us focus purely on the terms inside the square brackets. We will expand the quadratic vector norms and group them by powers of $\mathbf{A}^{k-1}$ (quadratic, linear, and constant terms):
+Let us focus purely on the terms inside the square brackets. We will expand the quadratic vector norms and group them by powers of $\mathbf{A}^{k-1}$ (quadratic, linear and constant terms). A dot denotes the inner product of two chunks, read as vectors:
 
 $$\text{Exponent} = \frac{\Vert{}\mathbf{A}^k - \sqrt{\alpha_k}\mathbf{A}^{k-1}\Vert{}^2}{\beta_k} + \frac{\Vert{}\mathbf{A}^{k-1} - \sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^0\Vert{}^2}{1 - \bar{\alpha}_{k-1}}$$
 
-$$= \frac{(\mathbf{A}^k)^2 - 2\sqrt{\alpha_k}\mathbf{A}^k \mathbf{A}^{k-1} + \alpha_k (\mathbf{A}^{k-1})^2}{\beta_k} + \frac{(\mathbf{A}^{k-1})^2 - 2\sqrt{\bar{\alpha}_{k-1}}\mathbf{A}^{k-1}\mathbf{A}^0 + \bar{\alpha}_{k-1}(\mathbf{A}^0)^2}{1 - \bar{\alpha}_{k-1}}$$
+$$= \frac{\Vert{}\mathbf{A}^k\Vert{}^2 - 2\sqrt{\alpha_k}\,\mathbf{A}^k \cdot \mathbf{A}^{k-1} + \alpha_k \Vert{}\mathbf{A}^{k-1}\Vert{}^2}{\beta_k} + \frac{\Vert{}\mathbf{A}^{k-1}\Vert{}^2 - 2\sqrt{\bar{\alpha}_{k-1}}\,\mathbf{A}^{k-1} \cdot \mathbf{A}^0 + \bar{\alpha}_{k-1}\Vert{}\mathbf{A}^0\Vert{}^2}{1 - \bar{\alpha}_{k-1}}$$
 
-Now, we group the coefficients of $(\mathbf{A}^{k-1})^2$ and $\mathbf{A}^{k-1}$:
+Now, we group the coefficients of $\Vert{}\mathbf{A}^{k-1}\Vert{}^2$ and $\mathbf{A}^{k-1}$:
 
-$$= \left[ \frac{\alpha_k}{\beta_k} + \frac{1}{1 - \bar{\alpha}_{k-1}} \right] (\mathbf{A}^{k-1})^2 - 2 \left[ \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 \right] \mathbf{A}^{k-1} + C$$
+$$= \left[ \frac{\alpha_k}{\beta_k} + \frac{1}{1 - \bar{\alpha}_{k-1}} \right] \Vert{}\mathbf{A}^{k-1}\Vert{}^2 - 2 \left[ \frac{\sqrt{\alpha_k}}{\beta_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}}{1 - \bar{\alpha}_{k-1}}\mathbf{A}^0 \right] \cdot \mathbf{A}^{k-1} + C$$
 
-where $C$ is a constant term containing only $(\mathbf{A}^k)^2$ and $(\mathbf{A}^0)^2$, which does not depend on $\mathbf{A}^{k-1}$.
+where $C$ is a constant term containing only $\Vert{}\mathbf{A}^k\Vert{}^2$ and $\Vert{}\mathbf{A}^0\Vert{}^2$, which does not depend on $\mathbf{A}^{k-1}$.
 
 \subsection{Step 3: Completing the Square}
 
@@ -58,7 +58,7 @@ By matching coefficients between our grouped expression and the standard Gaussia
 
 \subsubsection{ 1. Finding the True Posterior Variance $\tilde{\beta}_k$}
 
-Matching the quadratic coefficients of $(\mathbf{A}^{k-1})^2$:
+Matching the quadratic coefficients of $\Vert{}\mathbf{A}^{k-1}\Vert{}^2$:
 
 $$\frac{1}{\tilde{\beta}_k} = \frac{\alpha_k}{\beta_k} + \frac{1}{1 - \bar{\alpha}_{k-1}}$$
 
@@ -110,7 +110,7 @@ Combining these two distributed expressions yields our final analytical mean for
 
 This completes the proof.
 
-\section{Derivation of Parameterized Mean Updated $\boldsymbol{\mu}_\theta$}
+\section{Derivation of the Parameterised Mean $\boldsymbol{\mu}_\theta$}
 
 In Denoising Diffusion Probabilistic Models (DDPMs), the goal of the reverse process is to
 approximate the intractable transition step $p_\theta(\mathbf{A}^{k-1} \vert{} \mathbf{A}^k)$. We do
@@ -131,7 +131,7 @@ During inference, we do not have access to the true clean trajectory $\mathbf{A}
 
 $$\mathbf{\hat{A}}^0 = \frac{1}{\sqrt{\bar{\alpha}_k}}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right)$$
 
-We now plug this parameterization of $\mathbf{\hat{A}}^0$ directly into the expression for the analytical mean $\tilde{\boldsymbol{\mu}}_k$ to find our parameterized network update $\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)$:
+We now plug this parameterisation of $\mathbf{\hat{A}}^0$ directly into the expression for the analytical mean $\tilde{\boldsymbol{\mu}}_k$ to find our parameterised network update $\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)$:
 
 $$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{\sqrt{\alpha_k}(1 - \bar{\alpha}_{k-1})}{1 - \bar{\alpha}_k}\mathbf{A}^k + \frac{\sqrt{\bar{\alpha}_{k-1}}\beta_k}{1 - \bar{\alpha}_k} \left[ \frac{1}{\sqrt{\bar{\alpha}_k}}\left(\mathbf{A}^k - \sqrt{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right) \right]$$
 
@@ -171,11 +171,11 @@ $$\text{Coeff}(\mathbf{A}^k) = \frac{\alpha_k - \bar{\alpha}_k + (1 - \alpha_k)}
 
 \subsection{Step 5: Final Equation Assembly}
 
-Because the grouped coefficient for $\mathbf{A}^k$ simplifies beautifully to $1$, the terms inside the brackets collapse to:
+Because the grouped coefficient for $\mathbf{A}^k$ simplifies to $1$, the terms inside the brackets collapse to:
 
 $$\boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{1}{\sqrt{\alpha_k}} \left[ \mathbf{A}^k - \frac{\beta_k\sqrt{1 - \bar{\alpha}_k}}{1 - \bar{\alpha}_k}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) \right]$$
 
-Since $\frac{\sqrt{1 - \bar{\alpha}_k}}{1 - \bar{\alpha}_k} = \frac{1}{\sqrt{1 - \bar{\alpha}_k}}$, we arrive at our final parameterized mean equation:
+Since $\frac{\sqrt{1 - \bar{\alpha}_k}}{1 - \bar{\alpha}_k} = \frac{1}{\sqrt{1 - \bar{\alpha}_k}}$, we arrive at our final parameterised mean equation:
 
 \begin{equation}
 \boldsymbol{\mu}_\theta(\mathbf{A}^k, k, \mathbf{O}_t) = \frac{1}{\sqrt{\alpha_k}}\left(\mathbf{A}^k - \frac{\beta_k}{\sqrt{1 - \bar{\alpha}_k}}\boldsymbol{\epsilon}_\theta(\mathbf{A}^k, k, \mathbf{O}_t)\right)
