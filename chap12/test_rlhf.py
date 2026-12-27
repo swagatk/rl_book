@@ -14,7 +14,8 @@ import tensorflow as tf
 
 import balance
 import rlhf
-from balance import Human, T, ask, demonstrations, rollout, true_return
+from balance import (Human, T, ask, demonstrations, fallen, rollout,
+                     true_return)
 from pg_utils import seed_everything
 from rlhf import (Policy, RewardModel, advantages, clone, dpo, dpo_loss,
                   log_probs, ppo, preference_loss)
@@ -184,7 +185,7 @@ def test_dpo_ignores_actions_after_the_fall(episodes):
   assert (a != other).any() and x == pytest.approx(y, rel=1e-6)
 
 
-def test_dpo_makes_the_winners_more_likely(episodes):
+def test_dpo_ranks_the_winners_higher(episodes):
   seed_everything(0)
   reference = Policy(0)
   policy = reference.copy()
@@ -193,6 +194,9 @@ def test_dpo_makes_the_winners_more_likely(episodes):
                lr=3e-3)
   assert losses[0] == pytest.approx(np.log(2), rel=1e-5)
   assert losses[-10:].mean() < 0.6
+  margin = [tf.reduce_sum(up * (log_probs(policy.net, s[:, :-1], a) - log_probs(
+      reference.net, s[:, :-1], a)), axis=1) for s, a, up in episodes]
+  assert np.mean(margin[0]) > np.mean(margin[1])
   for w, old in zip(reference.net.weights, before):
     np.testing.assert_array_equal(w, old)              # it stays frozen
 
@@ -213,6 +217,43 @@ def test_ppo_learns_a_simple_reward_and_kl_holds_it_back():
     kl[beta] = d.sum() / up.sum()
   assert right[0.0] > right[100.0] + 0.02
   assert kl[0.0] > 2 * kl[100.0]
+
+
+def test_ppo_reward_is_centred_scaled_and_penalised(monkeypatch):
+  """What the critic learns from, for a policy with known probabilities."""
+  policy, reference = Policy(0), Policy(0)
+  for p, b in ((policy, 1.0), (reference, 0.0)):
+    p.net.layers[-1].kernel.assign(np.zeros(p.net.layers[-1].kernel.shape))
+    p.net.layers[-1].bias.assign([0.0, b])
+  seen, history = [], []
+  reward = lambda s: 5 + s[:, 1:, 0]
+  monkeypatch.setattr(rlhf, "advantages", lambda r, v, gamma: seen.append(
+      (r.copy(), gamma)) or advantages(r, v, gamma))
+  ppo(policy, reference, reward, beta=0.5, n_iterations=1, n_episodes=4,
+      log=lambda s, r, d: history.append((s, r, d)))
+  (states, r, _), (scaled, gamma) = history[0], seen[0]
+  # log pi / pi_ref for the actions 0 and 1; nothing after a fall
+  logp = np.log([1 / (1 + np.e), np.e / (1 + np.e)]) - np.log(0.5)
+  penalty = (r - r.mean() - scaled * r.std() / (1 - gamma)) / 0.5
+  up = ~fallen(states[:, :-1])
+  assert gamma == 0.99 and not up.all()
+  near = np.abs(penalty[..., None] - logp).min(-1)
+  assert near[up].max() < 1e-3 and np.abs(penalty[~up]).max() < 1e-3
+  assert len(np.unique(penalty[up].round(2))) == 2
+
+
+def test_measured_kl():
+  """Two policies with fixed probabilities have a known divergence."""
+  from run_experiments import measure
+  policy, start = Policy(0), Policy(1)
+  for p, b in ((policy, 0.5), (start, 0.0)):
+    p.net.layers[-1].kernel.assign(np.zeros(p.net.layers[-1].kernel.shape))
+    p.net.layers[-1].bias.assign([0.0, b])
+  p = 1 / (1 + np.exp(-0.5))
+  step = p * np.log(p / 0.5) + (1 - p) * np.log((1 - p) / 0.5)
+  up = rollout(policy.act, 30_000 + np.arange(100))[2].sum(1).mean()
+  assert measure(policy, start, None, 30_000)["kl"] == pytest.approx(
+      step * up, rel=0.35)
 
 
 def test_exact_example():
@@ -250,13 +291,14 @@ def test_true_reward_is_the_true_return(episodes):
 
 def test_all_runs_are_known():
   from settings import QUICK, RUNS
-  assert len(set(RUNS)) == len(RUNS) and set(QUICK) <= set(RUNS)
+  assert len(set(RUNS)) == len(RUNS) == 40 and set(QUICK) <= set(RUNS)
 
 
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["start", "PPO", "DPO", "PPO, rounds",
                                     "PPO, longer",
-                                    "clone winners", "true reward"])
+                                    "clone winners", "true reward",
+                                    "PPO, gamma 0.97", "DPO, longer"])
 def test_one_run(method, tmp_path, monkeypatch):
   import json
   import run_experiments as run
@@ -264,7 +306,7 @@ def test_one_run(method, tmp_path, monkeypatch):
   for name, n in short.items():
     f = getattr(rlhf, name)
     monkeypatch.setattr(rlhf, name, lambda *a, f=f, n=n, **k: f(
-        *a, n_updates=n, **k))
+        *a, **{**k, "n_updates": n}))
   monkeypatch.setattr(rlhf, "ppo", lambda *a, f=rlhf.ppo, **k: f(
       *a, n_iterations=2, n_episodes=4, **k))
   out = tmp_path / "run.json"

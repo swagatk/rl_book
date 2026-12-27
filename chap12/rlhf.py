@@ -99,7 +99,8 @@ class RewardModel:
 
 
 def advantages(rewards, values, gamma=0.99, lam=0.95):
-  """GAE for episodes that all end after T steps (Chapter 6)."""
+  """GAE (Chapter 6). The critic does not know the time, so step T is
+  treated like any other step, and not as the end of the task."""
   adv, g = np.zeros_like(rewards), 0.0
   for t in reversed(range(rewards.shape[1])):
     delta = rewards[:, t] + gamma * values[:, t + 1] - values[:, t]
@@ -110,7 +111,7 @@ def advantages(rewards, values, gamma=0.99, lam=0.95):
 
 def ppo(policy, reference, reward, beta, n_iterations=100,
         n_episodes=32, epochs=5, batch=512, lr=3e-4, critic_lr=3e-3,
-        epsilon=0.2, gamma=0.97, seed=0, log=None):
+        epsilon=0.2, gamma=0.99, seed=0, log=None):
   """Stage 3: PPO with the reward r - beta log(pi / pi_ref)."""
   rng = np.random.default_rng(seed)
   critic = dense_network(4, 1, (64, 64), "tanh")

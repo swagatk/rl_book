@@ -60,7 +60,7 @@ Keep the browser tab open while the cells are running.
 """.replace("@TIME@", TIME)),
            code("""
 SEEDS = 1                 # training seeds; the book uses 5
-SELECTION = "--quick"     # 8 of the 29 settings; "" runs all of them (many hours)
+SELECTION = "--quick"     # 8 of the 40 settings; "" runs all of them (many hours)
 SAVE_TO_DRIVE = False     # True: keep finished runs in your Google Drive
 """),
            code("""

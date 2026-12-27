@@ -116,10 +116,31 @@ def pairs_table(runs):
                + " & ".join(map(str, sizes)), body)
 
 
+def gamma_table(runs):
+  """PPO with the discount factor of the book and with a smaller one."""
+  body = []
+  for b in betas(runs, "PPO") + [None]:
+    for name in ("", ", gamma 0.97"):
+      rs = (select(runs, "true reward" + name, 0, 0.0) if b is None
+            else select(runs, "PPO" + name, beta=b))
+      results = [r["results"] for r in rs]
+      first = "" if name else (
+          "True reward" if b is None else f"$\\beta={b:g}$")
+      body.append(" & ".join(
+          [first, "0.97" if name else "0.99"]
+          + [cell([r[k] for r in results]) for k in ("true", "up")]
+          + [cell([gain(r) for r in results if "learned" in r], 1)])
+          + " \\\\")
+  return frame(runs, "lcccc", "PPO & $\\gamma$ & True return"
+               " & Pole still up & Learned reward", body)
+
+
 def tables(runs):
   result = {"chap12_methods.tex": methods_table(runs)}
   if select(runs, "PPO, rounds", beta=0.0):
     result["chap12_rounds.tex"] = rounds_table(runs)
+  if select(runs, "PPO, gamma 0.97", beta=0.0):
+    result["chap12_gamma.tex"] = gamma_table(runs)
   if any(r["n_pairs"] == 2000 for r in runs):
     result["chap12_pairs.tex"] = pairs_table(runs)
   return result
@@ -137,10 +158,16 @@ def quoted_numbers(runs):
     for s in select(runs, "start"):
       if (s["seed"], s["n_pairs"]) == (r["seed"], r["n_pairs"]):
         assert s["accuracy"] == r["accuracy"]
-  for method in ("PPO", "DPO", "PPO, rounds", "PPO, longer"):
+  for method in ("PPO", "DPO", "PPO, rounds", "PPO, longer",
+                 "DPO, longer"):
     for b in betas(runs, method):
       print(f"{method}, beta {b:g}: preferred to the start policy", cell(
           [r["results"]["preferred"] for r in select(runs, method, beta=b)]))
+  for b in betas(runs, "DPO, longer"):
+    r = [r["results"] for r in select(runs, "DPO, longer", beta=b)]
+    print(f"DPO, longer, beta {b:g}: true, up, gain, KL:", cells(r))
+  for r in select(runs, "start"):
+    print("seed", r["seed"], "compared episodes:", r["compared"])
   print("true reward: preferred", cell([r["results"]["preferred"] for r in
                                         select(runs, "true reward", 0, 0.0)]))
 

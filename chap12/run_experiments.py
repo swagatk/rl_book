@@ -47,7 +47,8 @@ def measure(policy, start, model, first_seed):
   from settings import N_EVAL
   seeds = first_seed + np.arange(N_EVAL)
   s, a, up = rollout(policy.act, seeds)
-  s0 = rollout(start.copy(seed=1).act, seeds)[0]
+  # random numbers of their own: training seeds are small numbers
+  s0 = rollout(start.copy(seed=12345).act, seeds)[0]
   ratio = up * (np.array(log_probs(policy.net, s[:, :-1], a))
                 - np.array(log_probs(start.net, s[:, :-1], a)))
   result = dict(true=float(true_return(s).mean()),
@@ -70,7 +71,7 @@ def one_run(job):
   from balance import Human, ask, demonstrations, rollout, true_return
   from pg_utils import provenance, seed_everything
   from rlhf import Policy, RewardModel, clone, dpo, ppo
-  from settings import N_DEMOS, ROUNDS
+  from settings import N_DEMOS, ROUNDS, SHORT
   begin = time.perf_counter()
   seed_everything(seed)
   start = Policy(seed)
@@ -94,6 +95,11 @@ def one_run(job):
     winners, losers = ask(human, rollout(start.act, seeds),
                           rollout(start.act, seeds))
     model = learn_reward(winners, losers)
+    x = np.concatenate([winners[0], losers[0]])[..., 0]
+    record["compared"] = dict(          # places in the compared episodes
+        range98=np.percentile(x, [1, 99]).round(3).tolist(),
+        episodes=len(x), largest=round(float(np.abs(x).max()), 3),
+        beyond=[int((x.max(1) > limit).sum()) for limit in (1.0, 1.5)])
     test = start_seeds(seed, 9, 500)
     record["accuracy"] = accuracy(model, rollout(start.act, test)[0],
                                   rollout(start.act, test)[0])
@@ -102,12 +108,16 @@ def one_run(job):
     record["reward_at"] = np.array(model.score(grid))[:, 0].tolist()
   tf.keras.utils.set_random_seed(2000 + seed)
   policy = start.copy(seed)
-  if method == "PPO":
-    ppo(policy, start, model.score, beta, seed=seed, log=log)
-  elif method == "true reward":
-    ppo(policy, start, true_reward, beta, seed=seed, log=log)
+  short = dict(gamma=SHORT) if method.endswith(str(SHORT)) else {}
+  results = None
+  if method in ("PPO", f"PPO, gamma {SHORT}"):
+    ppo(policy, start, model.score, beta, seed=seed, log=log, **short)
+  elif method in ("true reward", f"true reward, gamma {SHORT}"):
+    ppo(policy, start, true_reward, beta, seed=seed, log=log, **short)
   elif method == "DPO":
     dpo(policy, start, winners, losers, beta, seed=seed)
+  elif method == "DPO, longer":
+    dpo(policy, start, winners, losers, beta, n_updates=20_000, seed=seed)
   elif method == "clone winners":
     policy = Policy(seed)
     clone(policy, *winners, seed=seed)
@@ -126,10 +136,11 @@ def one_run(job):
       # refers to the start policy
       ppo(policy, start, model.score, beta, seed=seed + 100 * k, log=log)
       record["rounds"].append(measure(policy, start, model, first_seed))
+    results = record["rounds"][-1]
   elif method != "start":
     raise ValueError(method)
   record = dict(method=method, n_pairs=n_pairs, beta=beta, seed=seed,
-                results=measure(policy, start, model, first_seed),
+                results=results or measure(policy, start, model, first_seed),
                 history=np.round(history, 3).tolist(), **record,
                 provenance=dict(provenance(), threads=1),
                 seconds=round(time.perf_counter() - begin, 1))

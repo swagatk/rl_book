@@ -120,9 +120,8 @@ def reward_figure(runs):
   fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.7))
   x = np.linspace(-2.4, 2.4, 49)
   ax, rs = axes[0], select(runs, "start")
-  data = np.concatenate([np.ravel(r["results"]["paths"]) for r in rs])
-  low, high = np.percentile(data, [1, 99])
-  ax.axvspan(low, high, color="0.88", lw=0, label="98% of the data")
+  low, high = np.mean([r["compared"]["range98"] for r in rs], axis=0)
+  ax.axvspan(low, high, color="0.88", lw=0, label="98% of the places")
   for r in rs:
     y = np.array(r["reward_at"])
     ax.plot(x, y - y[24], c="tab:red", lw=0.9, alpha=0.7,

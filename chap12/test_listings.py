@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 
+import numpy as np
 import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -89,3 +90,6 @@ def test_printed_output_is_current(demo, output):
   # threads, but the numbers can differ between CPUs and library versions, so compare only the wording
   words = lambda text: re.sub(r"-?\d+(\.\d+)?|\s+", "", text)
   assert words(fresh) == words(book)
+  if demo == "dpo_exact.py":            # no random numbers
+    values = [np.array(re.findall(r"-?\d+\.\d+", x), float) for x in (fresh, book)]
+    np.testing.assert_allclose(*values, atol=0.0015)
