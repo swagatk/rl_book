@@ -10,6 +10,14 @@ Files in `results/`:
 * `sides.json`: where the plans of four policies pass the obstacle, for 41 start positions (`sides.py`)
 * `latency.json`: time to compute one chunk on one CPU core (`latency.py`)
 * `preliminary_runs.json`: the trial runs that were used to choose the settings
+* `diffusion_results_colab.json`, `latency_colab.json`, `pip_freeze_colab.txt`: a smaller run of `chap11_colab.ipynb` on Google
+  Colab (seed 0, four settings, with the scripts of commit 0815328), and its package versions
+
+The Colab run agrees with the book in its main result: with whole chunks on the obstacle task, Diffusion Policy solves 0.95 of the
+episodes, absolute error 0.68 and squared error 0.59 (means in the book: 0.99, 0.68 and 0.47). The numbers are not identical to
+those of the same seed in the book, although the settings and the number of demonstration steps are the same. Most success rates
+differ by at most 0.06, the largest difference is 0.12 (DDIM with two steps on the obstacle task). A few lie just outside the
+range of the book's five seeds; the clearest case is DDIM with five steps on the obstacle task: 0.87, and 0.93 to 0.98 in the book.
 
 The script of the first edition (`diffusion_lunarlander.py`) predicted single actions. It was replaced; it is still in the git
 history.

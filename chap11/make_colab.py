@@ -29,8 +29,9 @@ def code(text):
           "source": text.strip("\n").splitlines(True)}
 
 
-TIME = """**Time:** plan for up to two hours on a free Colab CPU machine. This is an estimate; the
-notebook has not been timed on Colab yet."""
+TIME = """**Time:** the experiments took about 45 minutes on a free Colab CPU machine with the settings
+below (4 runs, two at a time). The tests and the two programs from the book run before them. Their
+time was not recorded; we estimate about half an hour."""
 
 
 def book_summary():
