@@ -12,6 +12,8 @@ RUNS = ([("PPO", N_PAIRS, b) for b in (0.0, 0.01, 0.03, 0.1, 0.3, 1.0)]
         + [("DPO", n, b) for n in (100, 2000) for b in (0.03, 0.1, 0.3)]
         # new questions about the improved policy after every round
         + [("PPO, rounds", N_PAIRS, b) for b in (0.0, 0.1)]
+        # control: the same training without new questions
+        + [("PPO, longer", N_PAIRS, b) for b in (0.0, 0.1)]
         + [("clone winners", N_PAIRS, None), ("true reward", 0, 0.0),
            ("start", N_PAIRS, None)])
 # a smaller selection for a free Colab machine

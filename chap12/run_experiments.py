@@ -111,10 +111,11 @@ def one_run(job):
   elif method == "clone winners":
     policy = Policy(seed)
     clone(policy, *winners, seed=seed)
-  elif method == "PPO, rounds":
+  elif method in ("PPO, rounds", "PPO, longer"):
     record["rounds"] = []
     for k in range(ROUNDS):
-      if k:                     # ask about the policy of the last round
+      # ask about the policy of the last round, or only train longer
+      if k and method == "PPO, rounds":
         seeds = start_seeds(seed, k, n_pairs)
         new = ask(human, rollout(policy.act, seeds),
                   rollout(start.act, seeds))

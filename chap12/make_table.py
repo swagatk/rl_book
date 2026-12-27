@@ -81,12 +81,16 @@ def methods_table(runs):
 
 def rounds_table(runs):
   body = []
-  for b in betas(runs, "PPO, rounds"):
-    rs = select(runs, "PPO, rounds", beta=b)
-    for k in range(len(rs[0]["rounds"])):
-      first = f"$\\beta={b:g}$" if k == 0 else ""
+  for method, b in [(m, b) for b in betas(runs, "PPO, rounds")
+                    for m in ("PPO, rounds", "PPO, longer")]:
+    rs = select(runs, method, beta=b)
+    asks = method == "PPO, rounds"
+    for k in range(0 if asks else 1, len(rs[0]["rounds"]) if rs else 0):
+      name = "asks again" if asks else "only trains longer"
+      first = f"$\\beta={b:g}$, {name}" if k == (not asks) else ""
       results = [r["rounds"][k] for r in rs]
-      body.append(f"{first} & {k + 1} & {(k + 1) * N_PAIRS} & "
+      n = (k + 1) * N_PAIRS if asks else N_PAIRS
+      body.append(f"{first} & {k + 1} & {n} & "
                   f"{cell([r['true'] for r in results])} & "
                   f"{cell([r['up'] for r in results])} \\\\")
   return frame(runs, "lcccc", "PPO & Round & Comparisons"
@@ -133,7 +137,7 @@ def quoted_numbers(runs):
     for s in select(runs, "start"):
       if (s["seed"], s["n_pairs"]) == (r["seed"], r["n_pairs"]):
         assert s["accuracy"] == r["accuracy"]
-  for method in ("PPO", "DPO", "PPO, rounds"):
+  for method in ("PPO", "DPO", "PPO, rounds", "PPO, longer"):
     for b in betas(runs, method):
       print(f"{method}, beta {b:g}: preferred to the start policy", cell(
           [r["results"]["preferred"] for r in select(runs, method, beta=b)]))

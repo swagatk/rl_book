@@ -255,6 +255,7 @@ def test_all_runs_are_known():
 
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["start", "PPO", "DPO", "PPO, rounds",
+                                    "PPO, longer",
                                     "clone winners", "true reward"])
 def test_one_run(method, tmp_path, monkeypatch):
   import json
@@ -275,5 +276,5 @@ def test_one_run(method, tmp_path, monkeypatch):
   assert ("learned" in r) == (n_pairs > 0)
   if method == "start":
     assert r["kl"] == 0
-  if method == "PPO, rounds":
+  if method in ("PPO, rounds", "PPO, longer"):
     assert len(record["rounds"]) == 3 and len(record["history"]) == 6

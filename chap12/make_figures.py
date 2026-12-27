@@ -25,7 +25,8 @@ def box(ax, x, y, text, colour, w=2.0, h=0.62):
 
 
 def arrow(ax, start, end, text="", offset=(0, 0.12)):
-  ax.annotate("", end, start, arrowprops=dict(arrowstyle="-|>", lw=0.9))
+  ax.annotate("", end, start, arrowprops=dict(arrowstyle="-|>", lw=0.9,
+                                               color="black"))
   ax.text((start[0] + end[0]) / 2 + offset[0],
           (start[1] + end[1]) / 2 + offset[1], text, ha="center",
           fontsize=7.5)
@@ -34,7 +35,7 @@ def arrow(ax, start, end, text="", offset=(0, 0.12)):
 def pipeline_figure():
   blue, green, orange, grey = "#cfe2f3", "#d9ead3", "#fce5cd", "#eeeeee"
   fig, ax = plt.subplots(figsize=(7.4, 3.7))
-  ax.set_xlim(-0.3, 10.9)
+  ax.set_xlim(-0.3, 11.1)
   ax.set_ylim(-0.75, 4.55)
   ax.axis("off")
   for y, text in [(4.0, "1. Clone"), (2.6, "2. Ask"), (0.9, "3. Improve")]:
@@ -42,20 +43,20 @@ def pipeline_figure():
   box(ax, 3.0, 4.0, "demonstrations", grey)
   box(ax, 6.2, 4.0, "policy $\\pi_{\\rm ref}$", blue)
   arrow(ax, (4.0, 4.0), (5.2, 4.0), "cloning")
-  box(ax, 3.0, 2.6, "pairs of episodes", grey)
+  box(ax, 3.0, 2.6, "pairs of episodes", grey, w=2.2)
   box(ax, 6.2, 2.6, "preferences $y_w\\succ y_l$", grey, w=2.3)
   box(ax, 9.6, 2.6, "reward model $r_\\psi$", green)
-  arrow(ax, (4.0, 2.6), (5.05, 2.6), "human")
+  arrow(ax, (4.1, 2.6), (5.05, 2.6), "human")
   arrow(ax, (7.35, 2.6), (8.6, 2.6), "fit")
   arrow(ax, (5.2, 3.85), (3.4, 2.95), "sample", (-0.45, 0.05))
-  box(ax, 9.6, 0.9, "PPO with KL penalty", orange, w=2.3)
+  box(ax, 9.6, 0.9, "PPO with KL penalty", orange, w=2.7)
   box(ax, 6.2, 0.9, "DPO", orange, w=1.3)
-  box(ax, 3.0, 0.1, "improved policy $\\pi_\\theta$", blue)
+  box(ax, 3.0, 0.1, "improved policy $\\pi_\\theta$", blue, w=2.5)
   arrow(ax, (9.6, 2.25), (9.6, 1.25))
   arrow(ax, (6.2, 2.25), (6.2, 1.25))
-  arrow(ax, (5.55, 0.75), (4.05, 0.25))
+  arrow(ax, (5.55, 0.75), (4.3, 0.25))
   ax.plot([9.6, 9.6], [0.55, -0.05], c="black", lw=0.9)
-  arrow(ax, (9.6, -0.05), (4.05, -0.05))
+  arrow(ax, (9.6, -0.05), (4.3, -0.05))
   return fig
 
 
