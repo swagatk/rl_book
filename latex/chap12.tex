@@ -496,7 +496,9 @@ start policy. A new reward model learns from all comparisons so far, and PPO con
 \end{table}
 
 Without a penalty, the true return rises from 0.41 to 0.69 (Table~\ref{tab:rlhf_rounds}). It is not enough to train longer: with the old reward model, two more rounds change nothing. It is also better than 2000 comparisons of the start policy, although fewer comparisons were needed. The new pairs show the human the
-exploits, and the human rejects them. The path is not smooth, however: after the second round, only 20\% of the poles are up. With $\beta=0.1$, the mean stays almost the same, but
+exploits, and the human rejects them. The path is not smooth, however: after the second round, only 20\% of the poles are up. Even the third round is no guarantee. We repeated the run with
+seed 0 on another computer (Google Colab). The true return was the same (0.64), but only 23\% of the poles were up at the end, against 96\% before: small rounding differences had grown during the training, and the cart now ran past the right place and left
+the track in the last steps. With $\beta=0.1$, the mean stays almost the same, but
 single seeds change: the one that failed in the first round recovers from 0.31 to 0.56, and another one falls from 0.70 to 0.50.
 
 Christiano et al.\ \cite{christiano2017deep} saw the same: with comparisons only from the beginning of the training, some of their agents behaved strangely, and they recommend asking during the whole training.
