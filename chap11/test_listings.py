@@ -74,7 +74,9 @@ def test_colab_notebook_is_up_to_date():
 
 def test_tables_are_up_to_date():
   module = load("make_table")
-  for name, text in module.tables(*module.load()).items():
+  controls = module.load_controls()
+  assert controls
+  for name, text in module.tables(*module.load(), controls).items():
     assert open(os.path.join(ROOT, "latex", "tables", name)).read() == text
 
 

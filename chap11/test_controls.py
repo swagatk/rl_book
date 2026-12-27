@@ -107,3 +107,37 @@ def test_planned_runs():
   for task, policy in controls.RUNS:
     assert task in TASKS
     assert policy in POLICIES or policy in controls.CONTROLS
+
+
+def test_stored_results():
+  """The policies that were trained again are those of the main runs, and
+  the three endings of the episodes add up to one."""
+  import json
+  results = controls.HERE / "results"
+  main, new = [json.loads((results / name).read_text())["runs"] for name in
+               ("diffusion_results.json", "controls.json")]
+  main = {(r["task"], r["policy"], r["seed"]): r["results"] for r in main}
+  assert len(new) == 55
+  compared = 0
+  for r in new:
+    old = main.get((r["task"], r["policy"], r["seed"]), {})
+    for mode in old.keys() & r["results"].keys():
+      assert (r["results"][mode]["success_rate"]
+              == old[mode]["success_rate"])
+      compared += 1
+    if r["task"] == "obstacle":
+      for x in r["results"].values():
+        assert x["success_rate"] + x["crash"] + x["missed"] == pytest.approx(1)
+  assert compared == 5 * (3 * 5 + 2 * 4 + 3)
+
+
+def test_rows_of_act_in_the_tables():
+  """The two ways with random z are in the right columns."""
+  import make_table
+  rate = lambda x: {"success_rate": x}
+  row = make_table.rows_of("ACT", [{"results": {
+      "whole chunk": rate(0.1), "half chunk": rate(0.2),
+      "first action": rate(0.3), "ensemble": rate(0.4),
+      "random z": rate(0.5), "random z, first action": rate(0.6)}}], None)
+  assert [[c.strip()[:4] for c in r.split("&")[1:]] for r in row] == [
+      ["0.10", "0.20", "0.30", "0.40"], ["0.50", "--", "0.60", "-- \\"]]

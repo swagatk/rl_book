@@ -389,9 +389,12 @@ print(f"100 plans for one state: {left:.0%} pass on the left")
   \label{lst:obstacle_dp}
 \end{listing}
 
-Cloning with the squared error fails in most episodes, and Diffusion Policy solves nearly all of them. For the same state, its plans use both sides. In the demonstrations, 40\% pass on the left.
+Cloning with the squared error fails in most episodes, and Diffusion Policy solves nearly all of them. (Diffusion Policy was trained for longer here, but the comparison with equal training in Table~\ref{tab:dp_obstacle} gives the same order.) For the same state, its plans use both sides. In the demonstrations, 40\% pass on the left.
 
-Table~\ref{tab:dp_obstacle} shows longer trainings with 20\,000 updates and five seeds, also for the policy with the absolute error (ACT without the CVAE) and for ACT. Figure~\ref{fig:dp_plans} shows what the
+Table~\ref{tab:dp_obstacle} shows longer trainings with 20\,000 updates and five seeds, also for the policy with the absolute error (ACT without the CVAE) and for ACT. The listings of Diffusion Policy contain two things that ACT did not have in Chapter~\ref{chap:act}: the learning rate
+falls, and the weights are averaged. To see how much this matters, we also trained ACT in the same way (ACT$^*$ in the table).
+
+Figure~\ref{fig:dp_plans} shows what the
 four policies plan for one state, and Figure~\ref{fig:dp_denoising} how the plans of Diffusion Policy develop from noise.
 
 \begin{table}[htbp]
@@ -399,10 +402,21 @@ four policies plan for one state, and Figure~\ref{fig:dp_denoising} how the plan
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \input{tables/chap11_obstacle}
-  \caption{Success rate on the obstacle task when whole chunks are executed, the share of the solved episodes that pass on the left, and the success rate when only the first action of each chunk is executed. The values are means over five training seeds, with the lowest and the highest
-    seed in brackets.}
+  \caption{Success rate on the obstacle task when whole chunks ($T_a=20$), half chunks ($T_a=10$) or only the first action ($T_a=1$) are executed, and with the temporal ensemble of ACT. ACT$^*$ is trained with the falling learning rate and the averaged weights of Diffusion Policy.
+    The values are means over five training seeds, with the lowest and the highest seed in brackets. A dash means that we did not test this case.}
   \label{tab:dp_obstacle}
 \end{table}
+
+\begin{table}[htbp]
+  \centering
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \input{tables/chap11_endings}
+  \caption{How the episodes on the obstacle task end when whole chunks are executed: the point reaches the goal, touches the obstacle, or does neither within 60 steps. The last column is the share of the solved episodes that pass on the left. Means over five training seeds, with the lowest and the highest seed in brackets.}
+  \label{tab:dp_endings}
+\end{table}
+
+When whole chunks are executed, Diffusion Policy is the best policy, with 0.99. ACT reaches 0.89. About half of this difference comes from the training: ACT$^*$ reaches 0.94. The rest remains, and Diffusion Policy was better than ACT$^*$ with each of the five seeds.
 
 \begin{figure}[htbp]
   \centering
@@ -435,10 +449,17 @@ obstacle. With the squared error, 43\% of the plans in this experiment touch the
 With $z=0$, ACT also gives one answer for each start, but for all five seeds, it changes the side only once, and almost without plans in between: 1.5\% touch the obstacle. With random $z$, more
 episodes fail than with $z=0$. Some values of $z$ belong to neither side, as Figure~\ref{fig:dp_plans} shows.
 
-Diffusion Policy behaves differently. Its 20 plans use both sides for nearly \emph{every} start, and only 0.2\% of its plans touch the obstacle. This is what we wanted: it has learned a distribution, not one answer for each state.
+Averages do not explain every failure. Table~\ref{tab:dp_endings} shows that most of the failed episodes of ACT with $z=0$ do not touch the obstacle at all. The point passes it, but misses the goal. A demonstration has about 23 steps, so the policy needs a second chunk for the last few of them. One cause is a
+small difference between the methods: after the end of a demonstration, Diffusion Policy learns to repeat the last action, while ACT ignores these steps in its loss. When we let ACT learn them as well, fewer episodes missed the goal (3\% instead of 7\%), but more touched the obstacle (8\% instead of 3\%), and the success rate
+stayed at 0.89.
+
+Diffusion Policy behaves differently. Its 20 plans use both sides for nearly \emph{every} start, and only 0.2\% of its plans touch the obstacle. This is what we wanted: samples from both sides, and almost none in between.
+
+But Diffusion Policy also memorises. The expert chooses each side with a probability of 0.5, whatever the start is. The share of the plans that pass on the left, however, depends on the start: with seed 0, it lies between 5\% and 90\%. With 50 demonstrations, the
+network cannot learn that the start does not matter.
 
 \subsection{Looking Again Also Helps}
-The last column of Table~\ref{tab:dp_obstacle} is a warning against simple conclusions. If the policies execute only the first action and then plan again, even the squared error solves 92\% of the episodes, and the absolute error nearly all. A small step to one side
+The other columns of Table~\ref{tab:dp_obstacle} are a warning against simple conclusions. If the policies execute only the first action and then plan again, even the squared error solves 92\% of the episodes, and the absolute error nearly all. ACT is then as good as Diffusion Policy, and so it is with temporal ensembling. A small step to one side
 changes the state, and from the new state, this side is usually the better answer. So several good answers are a problem mainly if a policy acts for a long time without looking.
 
 \section{Results on the Tasks of Chapter 10}\label{sec:dp_results}
@@ -476,26 +497,29 @@ for name, n_sample, eta in [("DDPM, 50 steps", 50, 1.0),
 Table~\ref{tab:dp_policies} compares the policies over five training seeds. Every policy was trained with 20\,000 updates and 64 samples per batch, and the chunks have 20 actions except where $T_p=1$. ACT has the settings of Chapter~\ref{chap:act}, but there, it
 was trained with 32 samples per batch and mostly with 5000 updates, so its results differ a little.
 
-The comparison is not perfectly fair. We chose the settings of Diffusion Policy in trial runs on these tasks, with one other training seed and other evaluation episodes (\texttt{chap11/results/preliminary\_runs.json}), but did not tune ACT again. The falling learning rate and the average of the weights are
-used only by Diffusion Policy.
+The comparison is not perfectly fair. We chose the settings of Diffusion Policy in trial runs on these tasks, with one other training seed and other evaluation episodes (\texttt{chap11/results/preliminary\_runs.json}), but for ACT we tried only one other setting (a larger $\beta$, which was much worse with whole chunks). The falling learning rate and the average of the weights belong to
+Diffusion Policy. The rows ACT$^*$ show ACT with the same training.
 
 \begin{table}[htbp]
   \centering
   \footnotesize
   \setlength{\tabcolsep}{4pt}
   \input{tables/chap11_policies}
-  \caption{Success rates of ACT and Diffusion Policy (DDPM with 50 steps). Whole chunks: all 20 actions are executed ($T_a=20$); half chunks: $T_a=10$; first action: $T_a=1$. The values are means over five training seeds, with the lowest and the
-    highest seed in brackets. On the robot arm, a policy that does not move at all has a success rate of 0.06.}
+  \caption{Success rates of ACT and Diffusion Policy (DDPM with 50 steps). Whole chunks: all 20 actions are executed ($T_a=20$); half chunks: $T_a=10$; first action: $T_a=1$. ACT$^*$ is trained like Diffusion Policy. The values are means over five training seeds, with the lowest and the
+    highest seed in brackets. A dash means that we did not test this case, or that it does not exist. On the robot arm, a policy that does not move at all has a success rate of 0.06.}
   \label{tab:dp_policies}
 \end{table}
 
 \subsection{Waiting}
 \label{sec:dp_waiting}
-Both methods solve the robot arm. ACT with temporal ensembling is the most reliable, with 0.99 on the scripted and 1.00 on the hesitant demonstrations. Diffusion Policy reaches 0.95 and 0.94 with half chunks.
+Both methods solve the robot arm. ACT with temporal ensembling is very reliable, with 0.99 on the scripted and 1.00 on the hesitant demonstrations. Diffusion Policy reaches 0.95 and 0.94 with half chunks. With whole chunks and hesitant demonstrations, ACT has two weak seeds and a mean of 0.85, but with the training of Diffusion Policy, it reaches 0.97.
 
 The great difference is in the column ``First action''. If ACT looks again after every step, it fails, because $z=0$ always gives the most typical
-plan, and this plan begins with waiting. The arm waits, the state does not change, and the next plan begins with waiting again. Diffusion Policy draws a new sample in every step. Some of the samples begin to move at once (Figure~\ref{fig:dp_waiting}), so
-sooner or later the arm leaves the waiting phase. It reaches 0.92 and 0.84.
+plan, and this plan begins with waiting. The arm waits, the state does not change, and the next plan begins with waiting again. Diffusion Policy draws a new sample in every step, and the pauses in its samples have different lengths (Figure~\ref{fig:dp_waiting}). In the figure, the gripper has just arrived, and nearly all samples still wait in the first step, as the expert always does. But the policy draws again in every step, and
+sooner or later, a sample begins with the movement. Then the arm leaves the waiting phase. Diffusion Policy reaches 0.92 and 0.84.
+
+Is this an advantage of diffusion, or of drawing at random? ACT can also draw: it only needs a new random $z$ in every step. Table~\ref{tab:dp_policies} shows that this is enough. ACT with random $z$ reaches 0.99 and 0.72 with the first action, and ACT$^*$ reaches 1.00 and 0.83. So it is the
+randomness that ends the waiting, and not the diffusion model.
 
 \begin{figure}[htbp]
   \centering
@@ -512,10 +536,10 @@ network that learns whole chunks seems to learn it better. We have not studied t
 A second state, $T_o=2$, changes little here. The differences are smaller than those between the training seeds.
 
 \subsection{How Many Actions to Execute}
-On Lunar Lander, Diffusion Policy is better with whole and half chunks than ACT, but both are best when only the first action is used, with about 0.90. And the best policy of all has $T_p=1$: it solves every episode, just as simple behavioural cloning did in
+On Lunar Lander, Diffusion Policy is better with whole and half chunks than ACT, and the training does not explain this: ACT$^*$ is hardly better than ACT there. But both methods are best when only the first action is used, with about 0.90, and ACT$^*$ even with 0.99. And the best policy of all has $T_p=1$: it solves every episode, just as simple behavioural cloning did in
 Chapter~\ref{chap:act}. The expert of this task reacts only to the present state. There is nothing to be gained from chunks, and much to be lost from acting without looking.
 
-On the robot arm, it is the other way round. Here, $T_a=1$ is the worst choice for Diffusion Policy, and $T_a=10$ and 20 are close together. This is the compromise from Section~\ref{sec:dp_policy}, and it has to be found by experiment for every task.
+On the robot arm, it is the other way round. Here, $T_a=1$ is on average the worst choice for Diffusion Policy, clearly so with the hesitant demonstrations, and $T_a=10$ and 20 are close together. This is the compromise from Section~\ref{sec:dp_policy}, and it has to be found by experiment for every task.
 
 \subsection{How Many Diffusion Steps}
 The trained network can be used with DDPM or DDIM and with any number of steps. Table~\ref{tab:dp_samplers} compares them.
@@ -531,7 +555,7 @@ The trained network can be used with DDPM or DDIM and with any number of steps. 
 \end{table}
 
 With 10 steps, DDIM is at most 0.05 worse than DDPM with 50, and it takes a third of the time. With 5 steps, only Lunar Lander becomes clearly worse. Two steps are too few on
-the first three tasks: the policy cannot decide for one plan in so few steps.
+the first three tasks: the policy cannot decide for one plan in so few steps. On Lunar Lander, 2 steps were even a little better than 5. The seeds differ so much there that this may be chance.
 
 Our networks are tiny, and even 50 steps take only a few milliseconds. With camera images and large networks, the time matters much more. The authors of Diffusion Policy trained with 100 steps and
 sampled with 10 steps of DDIM, which took 0.1~s on an Nvidia 3080 GPU \cite{chi2023diffusion}. Chunks help here as well: while the robot executes one chunk, the computer can prepare the next.
@@ -542,14 +566,16 @@ Both methods predict chunks and use the same kind of network. They differ in how
 \begin{itemize}
 \item \textbf{ACT} puts the differences between the demonstrations into $z$ and then acts with $z=0$. It computes a chunk in one pass and always gives the same answer in the same state, so
   overlapping chunks can be averaged.
-\item \textbf{Diffusion Policy} samples from the distribution of the demonstrations. It needs several passes, and its plans differ from call to call. Temporal ensembling is dangerous here, because the average of a plan to the left and a plan to the right leads into the obstacle.
+\item \textbf{Diffusion Policy} samples from the distribution of the demonstrations. It needs several passes, and its plans differ from call to call. We expect temporal ensembling to be dangerous here, because the average of a plan to the left and a plan to the right leads into the obstacle. Exercise~\ref{ex:dp_ensemble} tests this.
 \end{itemize}
 
-What do our experiments say? Diffusion Policy was better on the obstacle, and on Lunar Lander with whole and half chunks. ACT with temporal ensembling was better on the robot arm. On Lunar Lander, the simplest method won. None of
-the two is always better, and the way in which the chunks are executed often mattered more than the choice between them.
+What do our experiments say? Diffusion Policy was better when it had to act for a long time without looking: on the obstacle with whole chunks, and on Lunar Lander with whole and half chunks. When the policies planned again in every step, or with temporal ensembling, ACT was just as good on the obstacle. On the robot arm, ACT with
+temporal ensembling was better. On Lunar Lander, the simplest method won.
+
+Neither of the two is always better. The way in which the chunks are executed often mattered more than the choice between them, and so did the training on some tasks: a falling learning rate and averaged weights helped ACT, too. If you compare two methods, train them in the same way.
 
 These are small tasks with states instead of images, and with scripted experts. For larger ones, we can only quote the literature. Chi et al. tested 15 tasks from four benchmarks, some of them with a real robot, and report an
-average improvement of 46.9\% over earlier methods \cite{chi2023diffusion}. ACT is not among the methods in their comparison.
+average improvement of 46.9\% over earlier methods \cite{chi2024diffusion}. ACT is not among the methods in their comparison.
 
 For your own task, this order saves work:
 \begin{enumerate}
@@ -566,7 +592,7 @@ If the demonstrations contain several good answers, a policy with one answer has
 The training is simple: add noise to a chunk, and let a network predict this noise. To act, the policy starts with pure noise and removes it step by step. DDPM uses all steps and adds a little new noise in each. DDIM can leave out most of them, with the same network.
 
 The policy predicts $T_p$ actions, executes $T_a$ of them, and then plans again. In our experiments, it solved the obstacle task almost
-perfectly, and it could leave a waiting phase even when it planned again in every step. On the robot arm, ACT with temporal ensembling remained slightly better, and on Lunar Lander, a chunk of one action was best.
+perfectly, even with whole chunks, and it could leave a waiting phase when it planned again in every step. ACT can do the latter as well if it draws $z$ at random. On the robot arm, ACT with temporal ensembling remained slightly better, and on Lunar Lander, a chunk of one action was best.
 
 \section{Exercises}
 \begin{enumerate}
@@ -578,7 +604,7 @@ perfectly, and it could leave a waiting phase even when it planned again in ever
 
 \item Remove the limit on $\hat{A}^0$ in Listing~\ref{lst:dp_sample} and evaluate a trained policy for the obstacle again. Compare DDPM with 50 steps and DDIM with 5 steps.
 
-\item Write a temporal ensemble for Diffusion Policy and test it on the obstacle. Then let all overlapping chunks start from the same noise, with DDIM and $\eta=0$. Does this help?
+\item \label{ex:dp_ensemble} Write a temporal ensemble for Diffusion Policy and test it on the obstacle. Then let all overlapping chunks start from the same noise, with DDIM and $\eta=0$. Does this help?
 
 \item Let the expert pass on the left in 90\% of the demonstrations. How often does Diffusion Policy pass on the left, and what do ACT and the policy with the absolute error do?
 \end{enumerate}

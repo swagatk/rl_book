@@ -139,7 +139,7 @@ Needs the same packages as Chapter 8; no GPU. The scripts use the transformer la
 * Policies for comparison: `baselines.py` (and ACT from `chap10/act.py`)
 * Programs shown in the book: `obstacle_dp.py` and `pick_dp.py`
 * Settings of the experiments: `settings.py`
-* Results: `python run_experiments.py && python latency.py && python sides.py && python make_table.py && python make_figures.py`
+* Results: `python run_experiments.py && python latency.py && python sides.py && python controls.py && python make_table.py && python make_figures.py`
 * Refresh the book's listings from the scripts: `python update_listings.py`
 * Colab notebook: `chap11_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap11` (add `-m "not slow"` to skip the slow tests)

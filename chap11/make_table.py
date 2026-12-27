@@ -1,7 +1,7 @@
 """
 Write the results tables of Chapter 11 (LaTeX) from
-results/diffusion_results.json and results/latency.json. Each cell gives
-the mean over the training seeds and, in brackets, the lowest and the
+results/diffusion_results.json, results/controls.json (controls.py) and
+results/latency.json. Each cell gives the mean over the training seeds and, in brackets, the lowest and the
 highest seed.
 
 Usage (from this folder):  python make_table.py
@@ -19,6 +19,7 @@ TITLES = {"scripted": "Pick-and-place, scripted demonstrations",
 NAMES = {"Diffusion": "Diffusion Policy",
          "Diffusion, 2 states": "Diffusion Policy, 2 states",
          "Diffusion, k=1": "Diffusion Policy, $T_p=1$", "ACT": "ACT",
+         "ACT, same training": "ACT$^*$",
          "absolute error": "Absolute error",
          "squared error": "Squared error"}
 MODES = ["whole chunk", "half chunk", "first action", "ensemble"]
@@ -53,40 +54,79 @@ def frame(runs, columns, head, body):
       + body + ["\\hline", "\\end{tabular}"]) + "\n"
 
 
-def obstacle_table(runs):
+def z_rows(name, rs):
+  """Names and modes of the rows of an ACT policy: z = 0 and random z."""
+  rows = [(name + ", $z=0$", MODES)]
+  if any("random z" in r["results"] for r in rs):
+    rows.append((name + ", random $z$", [
+        "random z", "-", "random z, first action", "-"]))
+  return rows
+
+
+def act_runs(runs, controls, task):
+  """The runs of ACT with the extra modes of controls.py, and those with
+  the other training."""
+  extra = {r["seed"]: r["results"] for r in select(controls, task, "ACT")}
+  act = [dict(r, results=extra.get(r["seed"], {}) | r["results"])
+         for r in select(runs, task, "ACT")]
+  return [("ACT", act), ("ACT, same training", select(
+      controls, task, "ACT, same training"))]
+
+
+def rows_of(name, rs, modes):
+  if not rs:
+    return []
+  kinds = (z_rows(NAMES[name], rs) if name.startswith("ACT")
+           else [(NAMES[name], modes)])
+  return [f"{title} & " + " & ".join(cell(rates(rs, m)) for m in ms)
+          + " \\\\" for title, ms in kinds]
+
+
+HEAD = "Policy & Whole chunks & Half chunks & First action & Ensemble"
+
+
+def obstacle_table(runs, controls=()):
   body = ["\\hline"]
-  for policy in ["squared error", "absolute error", "ACT", "Diffusion"]:
-    rs = select(runs, "obstacle", policy)
-    kinds = [("whole chunk", NAMES[policy])]
-    if policy == "ACT":
-      kinds = [("whole chunk", "ACT, $z=0$"), ("random z", "ACT, random $z$")]
-    for mode, name in kinds if rs else []:
-      left = [r["share_left"][mode] for r in rs]
-      first = rates(rs, "first action") if mode == "whole chunk" else []
-      body.append(f"{name} & {cell(rates(rs, mode))} & {cell(left)}"
-                  f" & {cell(first)} \\\\")
-  return frame(runs, "lccc", "Policy & Whole chunks & Passes on the left"
-               " & First action", body)
+  for policy in ["squared error", "absolute error"]:
+    body += rows_of(policy, select(runs, "obstacle", policy), MODES)
+  for name, rs in act_runs(runs, controls, "obstacle"):
+    body += rows_of(name, rs, MODES)
+  body += rows_of("Diffusion", select(runs, "obstacle", "Diffusion"), MODES)
+  return frame([*runs, *controls], "lcccc", HEAD, body)
 
 
-def policy_table(runs):
+def endings_table(runs, controls):
+  """How the episodes with whole chunks end, and on which side they pass."""
+  body = ["\\hline"]
+  for policy, mode, name in [
+      ("squared error", "whole chunk", "Squared error"),
+      ("absolute error", "whole chunk", "Absolute error"),
+      ("ACT", "whole chunk", "ACT, $z=0$"),
+      ("ACT", "random z", "ACT, random $z$"),
+      ("Diffusion", "whole chunk", "Diffusion Policy")]:
+    ends = [r["results"][mode] for r in select(controls, "obstacle", policy)]
+    left = [r["share_left"][mode] for r in select(runs, "obstacle", policy)]
+    cells = [[e[k] for e in ends] for k in ("success_rate", "crash", "missed")]
+    body.append(f"{name} & " + " & ".join(map(cell, cells + [left]))
+                + " \\\\")
+  return frame([*runs, *controls], "lcccc", "Policy & Goal reached"
+               " & Obstacle touched & Goal missed & Passes on the left", body)
+
+
+def policy_table(runs, controls=()):
   body = []
   for task, title in TITLES.items():
-    policies = [p for p in ["ACT", "Diffusion", "Diffusion, 2 states",
-                            "Diffusion, k=1"] if select(runs, task, p)]
-    if policies:
-      body += ["\\hline",
-               f"\\multicolumn{{5}}{{l}}{{\\emph{{{title}}}}} \\\\"]
-    for policy in policies:
-      rs = select(runs, task, policy)
+    rows = []
+    for name, rs in act_runs(runs, controls, task):
+      rows += rows_of(name, rs, MODES)
+    for policy in ["Diffusion", "Diffusion, 2 states", "Diffusion, k=1"]:
       # with a chunk of one action, there is only one way to execute it
-      cells = [cell(rates(rs, m)) for m in MODES]
-      if policy == "Diffusion, k=1":
-        cells = ["--", "--", cells[0], "--"]
-      body.append(f"{NAMES[policy]} & " + " & ".join(cells) + " \\\\")
-  return frame(runs, "lcccc",
-               "Policy & Whole chunks & Half chunks & First action & Ensemble",
-               body)
+      modes = ["-", "-", "whole chunk", "-"] if policy.endswith("1") else MODES
+      rows += rows_of(policy, select(runs, task, policy), modes)
+    if rows:
+      body += ["\\hline",
+               f"\\multicolumn{{5}}{{l}}{{\\emph{{{title}}}}} \\\\"] + rows
+  return frame([*runs, *controls], "lcccc", HEAD, body)
 
 
 def sampler_table(runs, latency):
@@ -110,20 +150,66 @@ def sampler_table(runs, latency):
                " & DDIM, 2 steps", body)
 
 
-def tables(runs, latency=None):
-  return {"chap11_obstacle.tex": obstacle_table(runs),
-          "chap11_policies.tex": policy_table(runs),
-          "chap11_samplers.tex": sampler_table(runs, latency)}
+def tables(runs, latency=None, controls=()):
+  result = {"chap11_obstacle.tex": obstacle_table(runs, controls),
+            "chap11_policies.tex": policy_table(runs, controls),
+            "chap11_samplers.tex": sampler_table(runs, latency)}
+  if controls:
+    result["chap11_endings.tex"] = endings_table(runs, controls)
+  return result
 
 
 def load():
-  runs = json.loads((HERE / "results"
-                     / "diffusion_results.json").read_text())["runs"]
-  path = HERE / "results" / "latency.json"
+  results = HERE / "results"
+  runs = json.loads((results / "diffusion_results.json").read_text())["runs"]
+  path = results / "latency.json"
   return runs, json.loads(path.read_text()) if path.exists() else None
 
 
+def load_controls():
+  path = HERE / "results" / "controls.json"
+  return json.loads(path.read_text())["runs"] if path.exists() else []
+
+
+def quoted_numbers(runs, controls):
+  """Prints the numbers of the text that are not in a table."""
+  path = HERE / "results" / "sides.json"
+  if path.exists():
+    sides = json.loads(path.read_text())["runs"]
+    for policy in ("squared error", "absolute error", "ACT", "Diffusion"):
+      hits = [np.mean(r["touches"]) for r in sides if r["policy"] == policy]
+      print(f"{policy}: {np.mean(hits):.1%} of the plans touch the obstacle")
+    for r in sides:
+      if r["policy"] == "Diffusion":
+        left = np.array([np.mean([x < 0 for x in xs if x is not None])
+                         for xs in r["crossing"]])
+        print(f"Diffusion, seed {r['seed']}: share of plans on the left"
+              f" {left.min():.2f} to {left.max():.2f} between the starts;"
+              f" {np.mean((left <= 0.15) | (left >= 0.85)):.0%} of the starts"
+              " have at least 85% on one side")
+  for policy in ("Diffusion", "ACT"):
+    first = [np.array(r["probe"]["plans"])[-20:, 0, 2]
+             for r in select(runs, "hesitant", policy)]
+    if first:
+      print(f"{policy}, hesitant: {np.sum(np.array(first) < -0.2)} of"
+            f" {np.size(first)} plans move down in the first step")
+  for r in controls:            # these policies are those of the main runs
+    for old in select(runs, r["task"], r["policy"]):
+      if old["seed"] == r["seed"]:
+        assert all(r["results"][k]["success_rate"] == v["success_rate"]
+                   for k, v in old["results"].items() if k in r["results"])
+  for mode in ("whole chunk", "first action"):
+    padded = [r["results"][mode] for r in
+              select(controls, "obstacle", "ACT, padded")]
+    if padded:
+      print(f"ACT, padded, {mode}: " + ", ".join(
+          f"{k} {cell([p[k] for p in padded])}" for k in padded[0]))
+
+
 if __name__ == "__main__":
-  for name, text in tables(*load()).items():
+  runs, latency = load()
+  controls = load_controls()
+  for name, text in tables(runs, latency, controls).items():
     (TABLES / name).write_text(text)
     print("Wrote", TABLES / name)
+  quoted_numbers(runs, controls)

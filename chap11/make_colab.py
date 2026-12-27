@@ -15,7 +15,8 @@ SCRIPTS = ["chap05/dqn_utils.py", "chap05/buffer.py", "chap06/pg_utils.py", "cha
            "chap08/sac_utils.py", "chap10/act.py", "chap10/experts.py", "chap10/settings.py"
            ] + ["chap11/" + s for s in [
                "diffusion.py", "obstacle.py", "baselines.py", "obstacle_dp.py", "pick_dp.py",
-               "settings.py", "run_experiments.py", "sides.py", "latency.py", "make_table.py", "make_figures.py",
+               "settings.py", "run_experiments.py", "sides.py", "controls.py",
+               "latency.py", "make_table.py", "make_figures.py",
                "test_diffusion.py"]]
 DEMOS = [("obstacle_dp.py", "chap11_obstacle.out"), ("pick_dp.py", "chap11_pick.out")]
 
