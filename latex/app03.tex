@@ -16,7 +16,7 @@ The mathematical formulation differs slightly depending on whether the probabili
 
 \subsection{Discrete Distributions}
 
-For two discrete probability distributions $P$ and $Q$ defined over the same sample space $\mathcal{X}$, the KL divergence from $Q$ to $P$ is defined as:
+For two discrete probability distributions $P$ and $Q$ defined over the same sample space $\mathcal{X}$, the KL divergence of $P$ from $Q$ is defined as:
 \begin{equation}
 D_{KL}(P \parallel Q) = \sum_{x \in \mathcal{X}} P(x) \log \left( \frac{P(x)}{Q(x)} \right)
 \label{eq:kld_disc}
@@ -30,11 +30,12 @@ D_{KL}(P \parallel Q) = \mathbb{E}_{x \sim P} \left[ \log \left( \frac{P(x)}{Q(x
 
 Alternatively, by expanding the logarithm, it can be framed as the difference between cross-entropy and entropy:
 
-$$D_{KL}(P \parallel Q) = \sum_{x \in \mathcal{X}} P(x) \log P(x) - \sum_{x \in \mathcal{X}} P(x) \log Q(x)$$
-
-$$D_{KL}(P \parallel Q) = -H(P) + H(P, Q)$$
-
-Where $H(P)$ is the entropy of $P$ and $H(P, Q)$ is the cross-entropy of $P$ relative to $Q$.
+\begin{equation}
+D_{KL}(P \parallel Q) = \sum_{x \in \mathcal{X}} P(x) \log P(x) - \sum_{x \in \mathcal{X}} P(x) \log Q(x) = -H(P) + H(P, Q)
+\label{eq:kld_ce}
+\end{equation}
+where $H(P)$ is the entropy of $P$ and $H(P, Q)$ is the cross-entropy of $P$ and $Q$. If $P$ is given by data, $H(P)$ does not depend on $Q$. Then maximising the likelihood of the data, minimising the
+cross-entropy and minimising the KL divergence are the same thing.
 
 \subsection{Continuous Distributions}
 
@@ -70,7 +71,7 @@ Understanding the mathematical properties of KL divergence is crucial when using
     \begin{itemize}
       \item \textbf{Forward KL} $D_{KL}(P \parallel Q)$: (Used in supervised learning / generative
         modeling). It is ``mean-seeking''. If $P$ is multimodal, $Q$ tends to stretch to cover all modes
-        of $P$, penalizing regions where $P$ has mass but $Q$ does not.
+        of $P$, penalising regions where $P$ has mass but $Q$ does not.
 
       \item \textbf{Reverse KL} $D_{KL}(Q \parallel P)$: (Used in Variational Inference). It is
         ``mode-seeking''. $Q$ tends to collapse onto a single mode of $P$ to avoid placing mass where $P$
@@ -78,7 +79,7 @@ Understanding the mathematical properties of KL divergence is crucial when using
     \end{itemize}
   \item \textbf{Additivity for Independent Distributions:}
     If two sets of distributions are independent, their combined KL divergence is the sum of their
-    individual divergences.  If $P(x, y) = P_1(x)P_2(y)$ and $Q(x, y) = Q_1(x)Q_2(y)$, then:
+    individual divergences. If $P(x, y) = P_1(x)P_2(y)$ and $Q(x, y) = Q_1(x)Q_2(y)$, then:
     \begin{equation}
     D_{KL}(P \parallel Q) = D_{KL}(P_1 \parallel Q_1) + D_{KL}(P_2 \parallel Q_2)
     \label{eq:kld_add}
@@ -87,15 +88,16 @@ Understanding the mathematical properties of KL divergence is crucial when using
 
 \section{Common Applications}
 \begin{itemize}
-  \item Variational Autoencoders (VAEs): Used as a regularization term $\mathcal{L}_{KL} =
+  \item Variational Autoencoders (VAEs): Used as a regularisation term $\mathcal{L}_{KL} =
     D_{KL}(q_\phi(z\vert{}x) \parallel \mathcal{N}(0, I))$ to force the learned latent distribution to
     match a standard normal prior.
 
-  \item Reinforcement Learning (PPO, TRPO): Used as a penalty constraint $D_{KL}(\pi_\theta \parallel
-    \pi_{\text{old}}) \leq \delta$ to prevent the active policy from updating too drastically from the
-    previous policy step, ensuring stable learning.
+  \item Reinforcement Learning (TRPO, PPO): Chapter~\ref{chap:pgm} limits the change of the policy in every update
+    with $D_{KL}(\pi_{\text{old}} \parallel \pi_\theta)$. The expectation is taken over the actions of the old policy, which has
+    collected the data. The limit applies to one update, and not to the whole training.
 
-  \item Direct Preference Optimization (DPO): Used to anchor the active language model policy to the
-    frozen reference model $\pi_{\text{ref}}$, preventing ``reward hacking'' and degenerate text
-    generation.
+  \item Reinforcement Learning from Human Feedback (RLHF): Chapter~\ref{chap:rlhf} uses the other direction,
+    $D_{KL}(\pi_\theta \parallel \pi_{\text{ref}})$. The expectation is taken over the actions of the new policy, so the policy
+    pays for behaviour that the reference policy would hardly show. The reference never changes. Direct Preference
+    Optimisation (DPO) is derived from the same objective.
 \end{itemize}

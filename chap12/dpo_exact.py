@@ -19,5 +19,5 @@ for beta in [2.0, 1.0, 0.5]:
       margin = implied[:, None] - implied[None]
       loss = tf.reduce_sum(pairs * better * tf.nn.softplus(-margin))
     optimizer.apply([tape.gradient(loss, logits)], [logits])
-  print(f"beta = {beta}: formula", best.round(3),
-        " DPO", tf.nn.softmax(logits).numpy().round(3))
+  print(f"beta {beta} exact", best.round(3),
+        "DPO", tf.nn.softmax(logits).numpy().round(3))

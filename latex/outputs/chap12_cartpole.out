@@ -1,0 +1,4 @@
+start           learned reward 0.605  true reward 0.42  still up 73%
+PPO, beta = 0.0 learned reward 0.643  true reward 0.75  still up 100%
+PPO, beta = 0.1 learned reward 0.623  true reward 0.60  still up 99%
+DPO, beta = 0.1 learned reward 0.620  true reward 0.59  still up 100%
