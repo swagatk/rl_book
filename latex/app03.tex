@@ -55,7 +55,7 @@ Note: For the KL divergence to be defined, it requires absolute continuity: if $
 
 \section{Key Properties}
 
-Understanding the mathematical properties of KL divergence is crucial when using it as an objective or penalty function in algorithms like Proximal Policy Optimization (PPO) or Variational Autoencoders (VAEs).
+Understanding the mathematical properties of KL divergence is crucial when using it as an objective or penalty function in algorithms like Proximal Policy Optimisation (PPO) or Variational Autoencoders (VAEs).
 
 \begin{enumerate}
   \item \textbf{Non-Negativity (Gibbs' Inequality):}
@@ -70,7 +70,7 @@ Understanding the mathematical properties of KL divergence is crucial when using
     ``divergence'' or ``statistical distance'', but it is not a true mathematical metric (like Euclidean distance).
     \begin{itemize}
       \item \textbf{Forward KL} $D_{KL}(P \parallel Q)$: (Used in supervised learning / generative
-        modeling). It is ``mean-seeking''. If $P$ is multimodal, $Q$ tends to stretch to cover all modes
+        modelling). It is ``mean-seeking''. If $P$ is multimodal, $Q$ tends to stretch to cover all modes
         of $P$, penalising regions where $P$ has mass but $Q$ does not.
 
       \item \textbf{Reverse KL} $D_{KL}(Q \parallel P)$: (Used in Variational Inference). It is

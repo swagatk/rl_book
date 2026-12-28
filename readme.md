@@ -1,12 +1,12 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 12 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** All twelve chapters of this free edition have been revised, and their code has been run and tested (except the LeRobot example in Chapter 10, a single run with an earlier version of that library). The problems found in the first version, and what has been corrected, are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
 
 ## Leanpub edition
-The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
+The complete free edition is on Leanpub. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
     cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 10 11 12 --appendices 1 2 3 --out rl_book_free.pdf
 

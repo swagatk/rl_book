@@ -69,8 +69,11 @@ Where:
   time steps.
 
 \end{itemize}
+Because of the discount, the values of $\rho_\pi$ add up to $\sum_t\gamma^t = 1/(1-\gamma)$ and not to 1. Strictly speaking, only
+$(1-\gamma)\rho_\pi(s,a)$ is a probability distribution. The constant factor does not change which policy is the best.
+
 In simpler terms, $\rho_\pi(s, a)$ tells you, on average, how frequently (or with what probability
 density for continuous spaces) the agent will encounter a specific state $s$ and then choose action
 $a$ when it consistently behaves according to policy $\pi$ over an extended period. It is a
-fundamental concept for understanding the expected behavior and performance of a policy.
+fundamental concept for understanding the expected behaviour and performance of a policy.
 
