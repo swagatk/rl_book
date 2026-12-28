@@ -89,7 +89,8 @@ def tradeoff_figure(runs):
     ax.set_xlabel("KL divergence from the start policy")
     ax.grid(alpha=0.3)
   axes[0].legend(frameon=False, fontsize=8)
-  axes[1].legend(frameon=False, fontsize=8)
+  axes[1].set_ylim(0.25, 1.15)
+  axes[1].legend(frameon=False, fontsize=8, ncol=2, loc="upper left")
   fig.tight_layout()
   return fig
 
@@ -97,7 +98,7 @@ def tradeoff_figure(runs):
 def history_figure(runs):
   """The two rewards during PPO without and with a KL penalty."""
   fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.7))
-  for b, colour in [(0.0, "tab:red"), (0.3, "tab:purple")]:
+  for b, colour in [(0.0, "tab:red"), (1.0, "tab:purple")]:
     h = np.array([r["history"] for r in select(runs, "PPO", beta=b)])
     for ax, i in zip(axes, (1, 0)):
       y = h[..., i] - (h[:, :1, i] if i == 1 else 0)
@@ -159,7 +160,7 @@ def main():
   jobs = {"pipeline.png": (pipeline_figure, None),
           "tradeoff.png": (tradeoff_figure, start),
           "history.png": (history_figure, [("PPO", 500, 0.0),
-                                           ("PPO", 500, 0.3)]),
+                                           ("PPO", 500, 1.0)]),
           "reward.png": (reward_figure, start)}
   for name, (draw, needed) in jobs.items():
     if needed and not all(select(runs, *x) for x in needed):

@@ -129,7 +129,7 @@ same for both answers and cancels:
   -\beta\log\frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)\right]
   \label{eq:dpo_loss}
 \end{equation}
-The loss makes the preferred answer more probable and the other one less, compared with the reference policy. There is no reward model, no critic and no sampling, only the two policies and a
+The loss raises the probability of the preferred answer \emph{relative to} the other one. Only the difference counts, so both can become less probable than under the reference policy, if other answers gain. There is no reward model, no critic and no sampling, only the two policies and a
 fixed set of comparisons. But DPO is not a formula that gives the policy at once. The loss is minimised with gradient descent like any other, and for a neural network,
 it is not convex.
 
@@ -267,14 +267,15 @@ class RewardModel:
 
 \subsection{Stage 3: PPO with a KL Penalty}
 Listing~\ref{lst:rlhf_ppo} is PPO as in Chapter~\ref{chap:pgm}, with three changes. The reward comes from the reward model. The penalty \eqref{eq:rlhf_step} is subtracted from it.
-And since only differences of the learned reward mean anything, we subtract its mean and scale it before the critic sees it. Without this step, our critic learned so slowly that even
-PPO with the true reward drove the cart off the track in the first trials.
+And since only differences of the learned reward mean anything, we subtract its mean and scale it, so that the critic learns numbers of a moderate size.
+The sum \eqref{eq:rm_sum} has no discount, but PPO still uses $\gamma=0.99$ as in Chapter~\ref{chap:pgm}. Our critic does not know the time either, so step 200 is treated like any other step. Section~\ref{sec:rlhf_gamma} shows that the discount
+matters more than one might think.
 
 \begin{listing}
 \begin{pygments}[frame=single,indent=L]{python}
 def ppo(policy, reference, reward, beta, n_iterations=100,
         n_episodes=32, epochs=5, batch=512, lr=3e-4, critic_lr=3e-3,
-        epsilon=0.2, gamma=0.97, seed=0, log=None):
+        epsilon=0.2, gamma=0.99, seed=0, log=None):
   """Stage 3: PPO with the reward r - beta log(pi / pi_ref)."""
   rng = np.random.default_rng(seed)
   critic = dense_network(4, 1, (64, 64), "tanh")
@@ -397,7 +398,7 @@ for name, policy in policies.items():
   \label{lst:cartpole_rlhf}
 \end{listing}
 
-The learned reward and the true reward both rise. In this run, PPO without a penalty is even the best. Can we then leave the penalty out? This was only one training run, and we need more of them for an answer.
+Without a penalty, PPO gets the highest learned reward of all policies. But all poles are down at the end, and the human likes this policy less than the one with a penalty, which has a lower learned reward. This is reward hacking. But it is only one training run, and we need more of them.
 
 \section{Results}\label{sec:rlhf_results}
 We train everything again with five training seeds. Each seed has its own demonstrations, start policy, comparisons and networks, and all methods with the same seed start from the same policy and see
@@ -414,25 +415,22 @@ stand are hidden from the algorithms. The learned reward is what PPO sees, summe
 \end{table}
 
 \subsection{Reward Hacking}
-Without a penalty ($\beta=0$), PPO raises the learned reward by 14 on average. The human gets nothing from it: the true return is 0.41, against 0.39 for the start policy, and at the end of the episode, only 27\% of the poles
-are still up, against 60\% before the training.
+RLHF works: PPO improves the true return from 0.39 to between 0.56 and 0.61 on average, depending on $\beta$. But the averages hide a failure. With every $\beta$ from 0 to 0.3, one of the five seeds (always seed 2) ends at about 0.3, below its start policy, and
+not one pole is up at the end. In the learned reward, the same seed is the \emph{best} of all, with a gain of about 40. Whoever only sees the learned reward would choose exactly this policy.
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{./figures/chap12/reward.png}
   \caption{\emph{Left:} the learned reward of a step for each of the five seeds, for a cart at rest with an upright pole, and the true reward on the same scale. The grey area contains 98\% of the
-    places that the start policy visits. \emph{Right:} the place of the cart in four episodes of every seed. The dashed line is the place that the human likes, and the solid line at 2.4 is the end of the track.}
+    places in the compared episodes (mean over the seeds). \emph{Right:} the place of the cart in four episodes of every seed. The dashed line is the place that the human likes, and the solid line at 2.4 is the end of the track.}
   \label{fig:rlhf_reward}
 \end{figure}
 
-Figure~\ref{fig:rlhf_reward} shows why. The start policy stays within about 0.7 of the middle. Nobody ever saw a cart at 1.5, and so nobody could say that this is too far. Outside the grey area, the network continues the line in its own way, differently for each seed.
-PPO makes use of this. In four of the five seeds, the cart runs past the place that the human likes and ends about two units or more to the right of the middle, often beyond the end of the track.
-The left plot is only one cut through a reward that also depends on the two velocities and on the angle, so it does not explain every seed. For example, one of the five curves has its highest point near 0.6, and the cart still went to the right.
+Figure~\ref{fig:rlhf_reward} shows the reason. In the episodes that the human compared, the cart mostly stays within about 0.8 of the middle. Only 3 of the 5000 episodes went further to the right than 1.5, and none left the track. So the reward model knows hardly anything about these
+places. There, the network continues the line in its own way, differently for each seed. PPO makes use of this. Without a penalty, the cart runs past the place that the human likes with \emph{all} seeds, and usually ends near 2. In four seeds, this costs a part of the
+return. In the fifth, the cart races off the track. The left plot is only one cut through a reward that also depends on the two velocities and on the angle, so it does not explain every seed.
 
-On new pairs from the start policy, the same reward models are right in 94\% of the cases. This test does not reveal the problem, because it only asks about familiar episodes.
-
-One of the five seeds (seed 2) failed in another way. The cart runs off to the \emph{left}, the true return is 0.13, and even the \emph{learned} reward is slightly lower than at the start. This is not reward hacking, but a failure of PPO to maximise its reward. From the
-true return alone, we could not tell the two apart.
+On new pairs from the start policy, the reward models are right in 94\% of the cases. This test does not reveal the problem, because it only asks about familiar episodes.
 
 \subsection{How Far May the Policy Go?}
 \begin{figure}[htbp]
@@ -443,11 +441,11 @@ true return alone, we could not tell the two apart.
   \label{fig:rlhf_tradeoff}
 \end{figure}
 
-The penalty decides how far the policy moves away (Figure~\ref{fig:rlhf_tradeoff}). With $\beta=1$, it hardly moves and improves only a little. With smaller $\beta$, the true return of PPO first
-rises and then falls again. Gao et al.\ \cite{gao2023scaling} found the same shape for language models, where a large reward model played the human.
+The penalty decides how far the policy moves away (Figure~\ref{fig:rlhf_tradeoff}). The learned reward keeps rising with the distance, from 7 with $\beta=1$ to 26 without a penalty. The true return does not follow: its mean stays between 0.56 and 0.61, and these differences are small compared with those
+between the seeds. What the penalty changes is the risk. With $\beta=1$, the worst seed reaches 0.58, and the seed that failed above reaches 0.60. The price is that the best seeds are worse, too: 0.63 instead of up to 0.74.
 
-The best mean for PPO is 0.61 with $\beta=0.1$. Four seeds reach 0.66 to 0.71, but the fifth one ends at 0.31 with all poles down, although its learned reward increased more than in any other run of the table. With $\beta=0.3$, the mean is 0.57, and the worst seed still reaches 0.51.
-In a real project, there is no column with the true return. The careful choice is then the larger $\beta$, or people who judge the improved policy again.
+Gao et al.\ \cite{gao2023scaling} studied this for language models, with a large reward model in the role of the human. There, the true reward first rises with the distance and then falls. In our averages, such a fall is hardly visible, but it is in single seeds and in time:
+Figure~\ref{fig:rlhf_history} shows that without a penalty, the mean true return reaches 0.66 after only five iterations, and drops to about 0.5 while the learned reward still increases. Later, it recovers to 0.57. Somebody who only looks at the left plot sees a successful training.
 
 \begin{figure}[htbp]
   \centering
@@ -456,14 +454,26 @@ In a real project, there is no column with the true return. The careful choice i
   \label{fig:rlhf_history}
 \end{figure}
 
-Figure~\ref{fig:rlhf_history} shows the two rewards during the training. Without a penalty, the true return first rises to 0.56 at iteration 9, and then it falls to about 0.42 while the learned reward still increases. Somebody who only
-looks at the left plot sees a successful training.
+\subsection{The Discount Factor}\label{sec:rlhf_gamma}
+In the first version of these experiments, PPO used $\gamma=0.97$, so it hardly looked further than some 30 steps ahead. Table~\ref{tab:rlhf_gamma} compares both values. With the true reward, there is hardly any difference. With the learned reward, it is large: for $\gamma=0.97$ and no
+penalty, the mean true return is only 0.41, and only 27\% of the poles are up. With this value alone, we would have concluded that PPO without a penalty is useless, and that $\beta=0.1$ is best. Neither is true for $\gamma=0.99$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{PPO with two discount factors and 500 comparisons (mean, lowest and highest of five seeds).}
+  \label{tab:rlhf_gamma}
+  \small
+  \input{tables/chap12_gamma.tex}
+\end{table}
+
+Two lessons remain for both values. The learned reward does not tell us whether the human is satisfied, and only a sufficiently large $\beta$ protects all seeds. But how large it must be depends on the other settings: 0.3 is enough for $\gamma=0.97$, but not for 0.99.
 
 \subsection{DPO}
-DPO reaches a true return of 0.54 to 0.56 for every $\beta$ from 0.003 to 0.3, and all or nearly all poles stay up. No seed of DPO is worse than its start policy. It does not reach the best seeds of PPO, but it never fails, needs only
+DPO reaches a true return of 0.54 to 0.56 for every $\beta$ from 0.003 to 0.3, and all or nearly all poles stay up. No seed of DPO is worse than its start policy. It does not reach the good seeds of PPO, but it never fails, needs only
 one network besides the reference policy, and makes no new episodes.
 
-Why does a tiny $\beta$ do no harm here? Our DPO only learns from episodes of the start policy, and we stop after 2000 updates. Its KL divergence never gets larger than 11, whereas PPO without a penalty reaches 101. DPO is not immune, however. Rafailov et al.\ \cite{rafailov2024scaling} report that for language models,
+Why does a tiny $\beta$ do no harm here? One might think that we stop too early, after 2000 updates. But with ten times more updates, the true return is 0.58 for $\beta=0.003$ and 0.57 for $\beta=0.1$, and hardly any pole falls. The likely reason is that DPO only learns from
+episodes of the start policy and never follows its own ideas to new places. Its KL divergence stays below 12 in all these runs, whereas PPO without a penalty reaches 105. DPO is not immune, however. Rafailov et al.\ \cite{rafailov2024scaling} report that for language models,
 DPO and similar methods also become worse if they move too far away from the start.
 
 It would be wrong to conclude from one small task that DPO is better than PPO, or the other way round. For language models, Xu et al.\ \cite{xu2024dpo} found that well-tuned PPO surpassed DPO in all their comparisons.
@@ -480,8 +490,8 @@ the other episode.
   \input{tables/chap12_pairs.tex}
 \end{table}
 
-Four times as many comparisons from the \emph{same} start policy hardly help (Table~\ref{tab:rlhf_pairs}). PPO without a penalty still reaches only 0.44 with 2000 comparisons. DPO and PPO with $\beta=0.3$ are almost as good with 100 as with 2000 comparisons. More answers about familiar
-episodes do not tell the reward model what happens elsewhere.
+More comparisons from the \emph{same} start policy are no cure (Table~\ref{tab:rlhf_pairs}). Without a penalty, PPO is even worse with 2000 comparisons than with 500: in all five seeds, the cart leaves the track in every episode. In four seeds, the learned reward now clearly rises all the way to the end of the track (measured as in the left part of Figure~\ref{fig:rlhf_reward}).
+The human has still seen no cart that went there. With $\beta=0.3$, the additional comparisons do help, and the worst seed reaches 0.61. DPO is almost as good with 100 as with 2000 comparisons.
 
 \subsection{Ask Again}
 The reward model knows too little about the places where PPO goes. So let us ask about these places. After the first training, the human compares 500 new pairs, each with one episode of the \emph{improved} policy and one of the
@@ -495,18 +505,17 @@ start policy. A new reward model learns from all comparisons so far, and PPO con
   \input{tables/chap12_rounds.tex}
 \end{table}
 
-Without a penalty, the true return rises from 0.41 to 0.69 (Table~\ref{tab:rlhf_rounds}). It is not enough to train longer: with the old reward model, two more rounds change nothing. It is also better than 2000 comparisons of the start policy, although fewer comparisons were needed. The new pairs show the human the
-exploits, and the human rejects them. The path is not smooth, however: after the second round, only 20\% of the poles are up. Even the third round is no guarantee. We repeated the run with
-seed 0 on another computer (Google Colab). The true return was the same (0.64), but only 23\% of the poles were up at the end, against 96\% before: small rounding differences had grown during the training, and the cart now ran past the right place and left
-the track in the last steps. With $\beta=0.1$, the mean stays almost the same, but
-single seeds change: the one that failed in the first round recovers from 0.31 to 0.56, and another one falls from 0.70 to 0.50.
+This helps more than anything else (Table~\ref{tab:rlhf_rounds}). The true return rises to 0.74 without a penalty and to 0.73 with $\beta=0.1$, and no seed ends below 0.70, not even the one that failed before. It is not enough to train longer: with the old reward model, two more rounds change nothing.
+The new pairs contain the places where PPO found its high rewards, and the human says what they are really worth.
 
-Christiano et al.\ \cite{christiano2017deep} saw the same: with comparisons only from the beginning of the training, some of their agents behaved strangely, and they recommend asking during the whole training.
+With $\beta=0.1$, one new round repairs the failed seed. Without a penalty, all its poles are still down after the second round, and it needs the third.
+
+Christiano et al.\ \cite{christiano2017deep} saw something similar: with comparisons only from the beginning of the training, some of their agents behaved strangely, and they conclude that human feedback should accompany the whole training.
 
 \subsection{What Is Still Missing}
 If PPO receives the true reward, it reaches 0.85, clearly more than any method that learns from comparisons. So the task can be solved, and PPO can solve it. What is missing is information about the place that the human likes.
 
-Our experiment is kinder than reality. The simulated human never gets tired, never changes their mind and always follows the Bradley-Terry model. We also chose the settings of PPO in trial runs on this task, with other seeds, and looked at the true return while doing so. Nobody can do this with real people.
+Our experiment is kinder than reality. The simulated human never gets tired, never changes their mind and always follows the Bradley-Terry model. We also looked at the true return in trial runs with other seeds, and changed the task, the demonstrations, the settings of PPO and the rounds of questions until the experiment worked and showed what we wanted to explain. For example, in an early version, the start policy hardly ever fell, and the reward model learned nothing about falls. Nobody can look at the true return with real people. And five seeds are few: a failure in one of five may be much rarer or more frequent in truth.
 
 \section{From the Cart to Language Models}\label{sec:rlhf_llm}
 Table~\ref{tab:rlhf_llm} translates the terms of this chapter. The equations stay the same, but some practical points are different:
@@ -557,17 +566,17 @@ Table~\ref{tab:rl_comp} compares the approaches of this chapter with ordinary re
 \begin{itemize}
 \item If a reward is hard to write down, it can be learned from comparisons. The Bradley-Terry model turns the difference of two rewards into the probability of an answer.
 \item RLHF has three stages: clone demonstrations, learn a reward model from comparisons, and improve the policy with PPO.
-\item The reward model is only reliable near the data it was trained on. In our experiment, PPO without a KL penalty raised the learned reward, but not the true return, and most poles fell or left the track.
-\item The coefficient $\beta$ controls how far the policy moves from the reference. If it is too large, little improves, and if it is too small, the policy exploits the errors of the reward model.
-\item DPO inserts the formula of the best policy into the loss of the reward model and trains the policy directly on the comparisons. In our experiment, it improved the policy with every seed, but did not reach the best seeds of PPO.
-\item A good result on the learned reward proves nothing. New questions about the \emph{improved} policy do.
+\item The reward model is only reliable near the data it was trained on. In our experiment, the policy with the highest learned reward was one of the worst for the human.
+\item The coefficient $\beta$ controls how far the policy moves from the reference. If it is too large, little improves, and if it is too small, the policy can exploit the errors of the reward model. The right value depends on the other settings.
+\item DPO inserts the formula of the best policy into the loss of the reward model and trains the policy directly on the comparisons. In our experiment, it improved the policy with every seed, but did not reach the good seeds of PPO.
+\item A good result on the learned reward is not enough. In our experiment, new questions about the \emph{improved} policy helped more than a penalty, longer training or more questions about the start policy.
 \end{itemize}
 
 \section{Exercises}
 \begin{enumerate}
 \item Show that $P(y_1\succ y_2)+P(y_2\succ y_1)=1$ in the Bradley-Terry model, and that the probabilities stay the same if the same number is added to all rewards.
 
-\item Compute the gradient of the DPO loss \eqref{eq:dpo_loss} for one pair. Which factor makes the update small when the policy already ranks the two answers correctly?
+\item Compute the gradient of the DPO loss \eqref{eq:dpo_loss} for one pair. Which factor makes the update small when the difference of the two log-ratios already agrees with the comparison?
 
 \item What does the best policy \eqref{eq:dpo_best} become for $\beta\to 0$ and for $\beta\to\infty$? What happens to an answer with $\pi_{\text{ref}}(y)=0$?
 

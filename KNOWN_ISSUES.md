@@ -280,7 +280,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Wrong] $\sigma$ is used for both trajectory and sigmoid (§2). The Bradley–Terry model is cited to Firth (2005, an R package) rather than Bradley & Terry (1952). The boat-race example (OpenAI CoastRunners) has no citation.
 - **(fixed)** [Results] The 500-step result comes from one run of 10 evaluation episodes with no seed set. "a few minutes on a commercial GPU laptop" is not measured anywhere in the code.
 - **(fixed)** [Minor] "loosing" should be "losing"; "main stops" should be "main steps".
-- **(fixed)** [Results] Found during the revision: the old demo could not show the main risk of RLHF, because nothing was measured except the return of CartPole itself. The new experiments have a simulated human with a hidden return, so the learned reward and the true one can be compared, with five training seeds.
+- **(fixed)** [Results] Found during the revision: the old demo could not show the main risk of RLHF, because nothing was measured except the return of CartPole itself. The new experiments have a simulated human with a hidden return, so the learned reward and the true one can be compared, with five training seeds. An independent review then found that the first version of the new results depended on the discount factor of PPO; both values are now shown.
 
 **Appendices**
 - A: "Bayesian Theorem of Conditional Probability" labels the product rule. $\rho_\pi(s,a)$ as defined sums to $1/(1-\gamma)$, so it is not a probability distribution unless multiplied by $(1-\gamma)$.

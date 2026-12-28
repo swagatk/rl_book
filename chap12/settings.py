@@ -24,6 +24,6 @@ RUNS = ([("PPO", N_PAIRS, b) for b in (0.0, 0.01, 0.03, 0.1, 0.3, 1.0)]
            ("start", N_PAIRS, None)])
 # a smaller selection for a free Colab machine
 QUICK = [("start", N_PAIRS, None), ("PPO", N_PAIRS, 0.0),
-         ("PPO", N_PAIRS, 0.1), ("PPO", N_PAIRS, 0.3),
+         ("PPO", N_PAIRS, 0.1), ("PPO", N_PAIRS, 1.0),
          ("DPO", N_PAIRS, 0.1), ("PPO, rounds", N_PAIRS, 0.0),
          ("clone winners", N_PAIRS, None), ("true reward", 0, 0.0)]

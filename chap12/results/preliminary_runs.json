@@ -1,5 +1,5 @@
 {
- "note": "Trial runs used to choose the settings of Chapter 12, made before the code was committed; not part of the book's results. Training seeds 100 to 103, 100 evaluation episodes with seeds from 20000. The true return was looked at when the settings were chosen. With training seed 100, the pairs of episodes use the environment seeds from 20,000,000, which are also those of the second round of questions of training seed 0 in the book ('PPO, rounds'); everything else in the book uses other environment seeds. Earlier versions of the task are not listed: a first version in which a fallen cart kept its velocity, one whose demonstrations had no mistakes (the start policy hardly ever fell, and the reward model learned nothing about falls), and a PPO whose reward was not centred and scaled, which failed even with the true reward.",
+ "note": "Trial runs used to choose the settings of Chapter 12, made before the code was committed; not part of the book's results. Training seeds 100 to 103, 100 evaluation episodes with seeds from 20000. The true return was looked at when the settings were chosen. The environment seeds of the compared episodes of trial seed 100 + k in one round of questions are those of training seed k of the book in the next round ('PPO, rounds'); all other episodes of the book use other environment seeds. All trial runs with PPO used the discount factor 0.97; after an independent review, the book uses 0.99 as in Chapter 6 and keeps 0.97 as a comparison. This was decided before the final runs. Earlier versions of the task are not listed, and their results were not kept: a first version in which a fallen cart kept its velocity, one whose demonstrations had no mistakes (the start policy hardly ever fell, and the reward model learned nothing about falls), and a PPO with a smaller learning rate of the critic and rewards that were not centred and scaled.",
  "first": {
   "note": "constant learning rate of the policy; 'PPO, rounds' starts every round again from the start policy",
   "runs": [
@@ -45,7 +45,7 @@
   ]
  },
  "final": {
-  "note": "learning rate of the policy falls to zero, as in the book",
+  "note": "learning rate of the policy falls to zero, as in the book; discount factor 0.97",
   "runs": [
    "PPO pairs 500 beta 0.0 seed 100: true 0.33 up 0.00 preferred 0.35 kl 55.09 learned 132.89 learned_start 119.83 (112 s)",
    "PPO pairs 500 beta 0.0 seed 101: true 0.46 up 0.00 preferred 0.55 kl 51.24 learned 139.39 learned_start 126.87 (116 s)",
