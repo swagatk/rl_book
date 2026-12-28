@@ -272,22 +272,23 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Minor] Caption "ID U-Net" should be "1D".
 - **(fixed)** [Results] Found during the revision: the comparison with ACT came from single runs on one task, on which plain behavioural cloning is already perfect (see Chapter 10). The script was replaced, and the chapter now compares the methods on four tasks with five training seeds.
 
-**Chapter 12**
-- [Wrong] "At the token/step level, the KL penalty term is computed **analytically** as $\log\pi_\theta/\pi_{\text{ref}}$": that is a single-sample estimate, not the analytic KL.
-- [Wrong] DPO is called "closed-form optimization step" and "convex cross-entropy training". The loss is not convex in network parameters, and DPO still needs iterative optimisation.
-- [Wrong] The comparison table lists "2 networks" for SAC; SAC uses ≥ 3.
-- [Wrong] The CartPole demo's reference policy is a **random** network, not an SFT policy. The "human preferences" are labels from a fixed heuristic controller, so the demo is close to supervised imitation of that heuristic. Say so.
-- [Wrong] $\sigma$ is used for both trajectory and sigmoid (§2). The Bradley–Terry model is cited to Firth (2005, an R package) rather than Bradley & Terry (1952). The boat-race example (OpenAI CoastRunners) has no citation.
-- [Results] The 500-step result comes from one run of 10 evaluation episodes with no seed set. "a few minutes on a commercial GPU laptop" is not measured anywhere in the code.
-- [Minor] "loosing" should be "losing"; "main stops" should be "main steps".
+**Chapter 12** (revised on 2026-12-27; all items below are fixed)
+- **(fixed)** [Wrong] "At the token/step level, the KL penalty term is computed **analytically** as $\log\pi_\theta/\pi_{\text{ref}}$": that is a single-sample estimate, not the analytic KL.
+- **(fixed)** [Wrong] DPO is called "closed-form optimization step" and "convex cross-entropy training". The loss is not convex in network parameters, and DPO still needs iterative optimisation.
+- **(fixed)** [Wrong] The comparison table lists "2 networks" for SAC; SAC uses ≥ 3.
+- **(fixed)** [Wrong] The CartPole demo's reference policy is a **random** network, not an SFT policy. The "human preferences" are labels from a fixed heuristic controller, so the demo is close to supervised imitation of that heuristic. Say so.
+- **(fixed)** [Wrong] $\sigma$ is used for both trajectory and sigmoid (§2). The Bradley–Terry model is cited to Firth (2005, an R package) rather than Bradley & Terry (1952). The boat-race example (OpenAI CoastRunners) has no citation.
+- **(fixed)** [Results] The 500-step result comes from one run of 10 evaluation episodes with no seed set. "a few minutes on a commercial GPU laptop" is not measured anywhere in the code.
+- **(fixed)** [Minor] "loosing" should be "losing"; "main stops" should be "main steps".
+- **(fixed)** [Results] Found during the revision: the old demo could not show the main risk of RLHF, because nothing was measured except the return of CartPole itself. The new experiments have a simulated human with a hidden return, so the learned reward and the true one can be compared, with five training seeds. An independent review then found that the first version of the new results depended on the discount factor of PPO; both values are now shown.
 
 **Appendices**
 - A: "Bayesian Theorem of Conditional Probability" labels the product rule. $\rho_\pi(s,a)$ as defined sums to $1/(1-\gamma)$, so it is not a probability distribution unless multiplied by $(1-\gamma)$.
 - B: correct. Section title "Parameterized Mean **Updated**" (**fixed**). Squares of vectors are written as $(\mathbf{A})^2$ rather than as norms or inner products (**fixed**). Step 1 of §B.2 repeats §B.1.
-- C: the KL direction in "Common Applications" (PPO/TRPO) differs from ch. 6.
+- C: the KL direction in "Common Applications" (PPO/TRPO) differed from ch. 6 (**fixed**).
 
 ### 3.3 Bibliography
 
-All cited keys exist in `ref.bib`. The chapter 1 history now cites Watkins & Dayan (1992), Silver et al. (2016) and Mnih et al. (2015), which were checked against OpenAlex **(fixed)**, and every figure file exists. The other entries were **not** verified the entries against external databases. The following look wrong for the claims they support (see the chapter notes): `sewak2019actor` (A3C; replaced by Mnih et al. (2016) **(fixed)**) and `firth2005bradley` (Bradley–Terry). `cadene2026lerobot` (arXiv 2602.22818) is unchecked.
+All cited keys exist in `ref.bib`. The chapter 1 history now cites Watkins & Dayan (1992), Silver et al. (2016) and Mnih et al. (2015), which were checked against OpenAlex **(fixed)**, and every figure file exists. The other entries were **not** verified the entries against external databases. The following look wrong for the claims they support (see the chapter notes): `sewak2019actor` (A3C; replaced by Mnih et al. (2016) **(fixed)**) and `firth2005bradley` (Bradley–Terry; replaced by Bradley & Terry (1952) **(fixed)**). `cadene2026lerobot` (arXiv 2602.22818) is unchecked.
 
 ---

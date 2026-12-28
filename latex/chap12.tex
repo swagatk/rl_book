@@ -1,721 +1,590 @@
 \chapter{Reinforcement Learning from Human Feedback (RLHF)}\label{chap:rlhf}
 \index{Reinforcement Learning from Human Feedback (RLHF)}
 
-\section{Introduction: The Reward Engineering Bottleneck}
+In all chapters on reinforcement learning so far, the environment came with a reward. For a real task, somebody has to write this reward down, and
+that can be hard. When is an answer ``helpful''? When is a towel folded ``neatly''? And even a reward that looks sensible can go wrong. In a well-known experiment \cite{clark2016faulty},
+an agent was to win a boat race and received points for hitting targets along the course. It found a lagoon where it could turn in circles and hit the same three targets
+again and again. It went the wrong way, caught fire and hit other boats, and still scored about 20\% more than human players.
+Exploiting a reward against its intention is called \emph{reward hacking} \index{Reward Hacking} \cite{amodei2016concrete}.
 
-In standard Reinforcement Learning (RL), the agent's objective is defined by a scalar reward
-function $R(s, a)$. Throughout Chapters 5–9, we assumed that this reward function was known,
-tractable, and perfectly aligned with the designer's true intentions.
+People often cannot write down what they want, but they recognise it when they see it. \emph{Reinforcement learning from human feedback} (RLHF) uses this: a person compares two examples of the agent's behaviour
+and says which one is better, and the agent learns from these comparisons. Christiano et al.\ \cite{christiano2017deep}
+taught a simulated robot to do backflips with 900 such comparisons, which took a person less than an hour. The method became famous
+through language models: in 2022, people preferred the answers of a model with 1.3 billion parameters that was trained with human feedback (InstructGPT) to those of the 175 billion parameters of GPT-3
+\cite{ouyang2022training}.
 
-In practice, designing an effective reward function—a process known as reward engineering—is
-notoriously difficult. Handcrafted reward functions frequently suffer from severe specification
-errors, leading to reward hacking or perverse instantiation. For example:
+In this chapter, we go through the whole method on a task that is small enough for a laptop, first with a learned reward and PPO, and then with
+\emph{direct preference optimisation} (DPO), which needs no reward model. Because our ``human'' is a program, we can measure what is hidden in
+practice: whether the agent does what the human wants, or only what the learned reward says.
 
-In a simulated boat racing game, an agent trained to maximize score by collecting targets learned to
-drive in continuous circles hitting the same re-spawning targets, perpetually catching fire and
-crashing rather than completing the race.
+\section{Learning a Reward from Comparisons}\label{sec:rlhf_reward}
+\subsection{The Bradley-Terry Model}
+\index{Bradley-Terry Model}
+We use the notation for language models. A \emph{prompt} $x$ is given, and the policy $\pi(y|x)$ produces an answer $y$. In a control task, $x$ is the
+start state and $y$ is the episode that follows, with all its states and actions.
 
-In robotic manipulation, defining a dense scalar reward for ``cleaning a room'' or ``grasping a
-delicate glass object'' requires hand-tuning dozens of distance penalties, force thresholds, and
-orientation metrics. A slightly miscalibrated coefficient often causes the robot to slam into
-surfaces or freeze.
-
-When scaling RL to high-dimensional spaces, complex reasoning, and natural language processing,
-explicitly writing a mathematical reward function becomes impossible. How do you formulate a
-closed-form scalar equation for whether an answer is ``helpful, honest, and harmless'' or whether a
-robot folded a towel ``neatly''?
-
-Reinforcement Learning from Human Feedback (RLHF) resolves this bottleneck by substituting
-handcrafted reward functions with a learned reward model trained directly on human preferences.
-Introduced in foundational works by Christiano et al. (2017) \cite{christiano2017deep} and
-popularized in large language model alignment by Stiennon et al. (2020) \cite{stiennon2020learning}
-and Ouyang et al. (2022) \cite{ouyang2022training}, RLHF allows agents to learn complex, subjective
-tasks directly from human judgment.
-
-
-\section{Mathematical Foundations: Preference-Based Modeling}
-Instead of asking human annotators to assign absolute numerical reward values $r \in \mathbb{R}$ to
-individual states or trajectories—which is cognitively demanding and highly noisy across different
-evaluators—RLHF relies on pairwise preference comparisons.
-\subsection{The Bradley-Terry Preference Model}
-Let $\sigma = \left( (s_{0}, a_{0}), (s_{1}, a_{1}), \dots, (s_{T-1}, a_{T-1}) \right)$ represent a
-trajectory segment of physical or temporal length $T$. In context generation tasks (such as natural
-language processing), $s_{0} = x$ represents a prompt, and the trajectory consists of generating a
-sequence of tokens $y = a_{0:T-1}$.
-Suppose a human evaluator is presented with a prompt $x$ (or initial state) and two candidate
-trajectories/responses: $\sigma_{1}$ and $\sigma_{2}$. The annotator expresses a preference, denoted
-as:
-$$\sigma_{1} \succ \sigma_{2} \quad (\text{Trajectory } \sigma_{1} \text{ is preferred over } \sigma_{2})$$
-
-We assume the human evaluator's choices are governed by an unobserved, latent reward function
-$r^{*}(s, a)$. The total latent reward of a trajectory segment is the sum of its step-wise rewards:
-$$R^{*}(\sigma) = \sum_{t=0}^{T-1} r^{*}(s_{t}, a_{t})$$
-
-Under the classical \textbf{Bradley-Terry (BT)} model \cite{firth2005bradley} for pairwise comparisons, the probability that a human
-prefers trajectory $\sigma_{1}$ over trajectory $\sigma_{2}$ is proportional to the exponential of
-their latent rewards:
+A person sees two answers $y_1$ and $y_2$ to the same prompt, and we write $y_1\succ y_2$ if they prefer the first. Comparing is easier than giving marks: two people
+may agree on the better answer, although one gives it 6 points and the other 9. We assume that the person has a hidden reward $r^*(x,y)$ in mind, and that they
+decide with some randomness. In the \emph{Bradley-Terry model} \cite{bradley1952rank}, the probability is
 \begin{equation}
-P\left(\sigma_{1} \succ \sigma_{2} \mid \sigma_{1}, \sigma_{2}\right) = \frac{\exp\left(R^{*}(\sigma_{1})\right)}{\exp\left(R^{*}(\sigma_{1})\right) + \exp\left(R^{*}(\sigma_{2})\right)}
-\label{eq:btmodel}
+  P(y_1\succ y_2\,|\,x) = \frac{e^{r^*(x,y_1)}}{e^{r^*(x,y_1)}+e^{r^*(x,y_2)}} = \sigma\big(r^*(x,y_1)-r^*(x,y_2)\big),
+  \qquad \sigma(z)=\frac{1}{1+e^{-z}}
+  \label{eq:bt_model}
 \end{equation}
+If both rewards are equal, the person tosses a coin. If the difference is 3, they choose the better answer in 95\% of the cases. Only differences count, so we could
+add any number to all rewards without changing a single answer.
 
-By dividing the numerator and denominator by $\exp\left(R^{*}(\sigma_{1})\right)$, we can rewrite
-this expression using the standard logistic sigmoid function $\sigma(z) = \frac{1}{1 + e^{-z}}$:
+\subsection{The Reward Model}
+\index{Reward Model}
+The \emph{reward model} $r_\psi(x,y)$ is a network that is trained to explain the comparisons. For a set $\mathcal{D}$ of prompts with a preferred answer $y_w$ (``win'') and another one $y_l$ (``lose''), we maximise the likelihood
+of the answers of the human, or minimise
 \begin{equation}
-P\left(\sigma_{1} \succ \sigma_{2} \mid \sigma_{1}, \sigma_{2}\right) = \frac{1}{1 + \exp\left( -\left( R^{*}(\sigma_{1}) - R^{*}(\sigma_{2}) \right) \right)} = \sigma\left( R^{*}(\sigma_{1}) - R^{*}(\sigma_{2}) \right)
-\label{eq:bt_model}
+  L_{\text{RM}}(\psi) = -\,\mathbb{E}_{(x,y_w,y_l)\sim\mathcal{D}}\Big[\log\sigma\big(r_\psi(x,y_w)-r_\psi(x,y_l)\big)\Big]
+  \label{eq:pref_loss}
 \end{equation}
-This mathematical formulation forms the core optimization backbone for learning reward models from human feedback.
+This is logistic regression, with the difference of two outputs of the same network as its input. For an episode, we let the network give a reward to every step, and $r_\psi(x,y)$ is their sum,
+\begin{equation}
+  r_\psi(x,y) = \sum_{t=0}^{T-1} r_\psi(s_{t+1})
+  \label{eq:rm_sum}
+\end{equation}
+The human only judges whole episodes. The network has to find out which moments made the difference.
 
-\section{The Classic Three-Stage RLHF Pipeline}
-The standard RLHF architecture operates through a structured three-stage pipeline:(1) Supervised
-Fine-Tuning, (2) Reward Modeling, and (3) Reinforcement Learning Policy Optimization as shown in Figure
-\ref{fig:rlhf_pipeline}
-
+\section{The Three Stages}\label{sec:rlhf_stages}
 \begin{figure}[htbp]
   \centering
-  \includegraphics[scale=0.15]{./figures/chap12/rlhf_pipeline.png}
-  \caption{Three Stages of RLHF Pipeline}
+  \includegraphics[width=0.95\textwidth]{./figures/chap12/pipeline.png}
+  \caption{The three stages of RLHF. DPO goes from the preferences directly to the improved policy.}
   \label{fig:rlhf_pipeline}
 \end{figure}
 
-\subsection{Stage 1: Supervised Fine-Tuning (SFT)}
-Before learning from preferences, the agent must possess basic domain competence. Executing RL on an
-untrained, randomly initialized policy over human feedback is extraordinarily inefficient because
-the agent rarely produces viable trajectories worth evaluating.
-\begin{itemize}
-  \item In Language Models: A base foundation model is trained on high-quality demonstration datasets
-(prompts paired with expert reference answers) using standard maximum likelihood estimation
-(cross-entropy loss).
-\item In Robotics: The policy $\pi_{0}$ is initialized via Behavioral Cloning (BC) or
-  Action-Chunking Transformers (ACT) using expert demonstrations.
-\end{itemize}
-The resulting policy is designated as the SFT baseline policy $\pi^{\text{SFT}}$ (or reference policy $\pi_{\text{ref}}$).
-
-\subsection{Stage 2: Reward Model Training}
-Next, a parameterized reward model $r_{\psi}(s, a)$ (or $r_{\psi}(x, y)$ in language tasks) is
-trained to approximate human preferences.
+RLHF usually has three stages (Figure~\ref{fig:rlhf_pipeline}):
 \begin{enumerate}
-  \item \textbf{Dataset Collection:} The system samples prompts/initial states $x \sim
-    \mathcal{D}_{\text{prompts}}$. For each $x$, the current policy generates two distinct
-    completions or trajectories $(y_{w}, y_{l})$.
-
-  \item \textbf{Human Labeling:} Human annotators evaluate the pair and designate $y_{w}$ as the
-    preferred (winning) trajectory and $y_{l}$ as the non-preferred (losing) trajectory, forming a
-    preference dataset:
-    \begin{equation}
-   \mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}
-   \label{eq:pref_ds}
- \end{equation}
-
- \item \textbf{Loss Function:} Parameterizing $r_{\psi}$ as a deep neural network, we optimize
-   $\psi$ by minimizing the negative log-likelihood of the human preference data under the
-   Bradley-Terry model:
-   \begin{equation}
-   \mathcal{L}_{\text{RM}}(\psi) = -\mathbb{E}_{(x, y_{w}, y_{l}) \sim \mathcal{D}} \left[ \log \sigma\left( r_{\psi}(x, y_{w}) - r_{\psi}(x, y_{l}) \right) \right]
-   \label{eq:pref_loss}
- \end{equation}
-\end{enumerate}
-When $r_{\psi}(x, y_{w}) \gg r_{\psi}(x, y_{l})$, the term inside the logarithm approaches $1$,
-making the loss approach $0$. Conversely, if the reward model assigns a higher score to the losing
-trajectory $y_{l}$, the loss penalizes the network heavily.
-
-\subsection{Stage 3: Policy Optimization via PPO with KL Penalty}
-Once the reward model $r_{\psi}$ is trained, its parameters are frozen. We then optimize the policy
-$\pi_{\theta}$ (initialized from $\pi^{\text{SFT}}$) using policy gradient methods, most commonly
-Proximal Policy Optimization (PPO).
-
-\subsubsection{The Over-optimization Problem and KL Divergence}
-If we simply optimize $\pi_{\theta}$ to maximize $r_{\psi}(x, y)$ without constraints, the policy
-will rapidly discover exploit paths in $r_{\psi}$—producing out-of-distribution, repetitive, or
-nonsensical outputs that trick the neural reward model into assigning artificially high scores. This
-is a direct manifestation of Goodhart's Law \cite{chrystal2003goodhart}: \emph{``When a measure becomes a target, it ceases to
-be a good measure.''}
-
-To prevent the policy from diverging too far from the valid data manifold, we introduce an explicit
-\textbf{Kullback-Leibler (KL) divergence penalty} relative to the initial reference policy $\pi_{\text{ref}}
-= \pi^{\text{SFT}}$. The modified per-step objective function for a generated sequence $y$ given prompt $x$ is defined
-as:
-\begin{equation}
-R_{\text{total}}(x, y) = r_{\psi}(x, y) - \beta D_{\text{KL}}\left(\pi_{\theta}(y \mid x) \parallel
-\pi_{\text{ref}}(y \mid x)\right)
-\label{eq:obj_xy}
-\end{equation}
-where $\beta > 0$ is a hyperparameter scaling the strength of the KL penalty.
-
-At the token/step level, the KL penalty term is computed analytically as:
-\begin{eqnarray}
-D_{\text{KL}}\left(\pi_{\theta}(y \mid x) \parallel \pi_{\text{ref}}(y \mid x)\right) &=& \log
-\frac{\pi_{\theta}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} \nonumber \\
-&=& \sum_{t=1}^{T} \left( \log \pi_{\theta}(y_{t} \mid x, y_{<t}) - \log \pi_{\text{ref}}(y_{t} \mid x, y_{<t}) \right)
-\end{eqnarray}
-
-The full constrained RL objective maximized by PPO is therefore:
-\begin{equation}
-  J(\theta^*) = \max_{\theta} \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi_{\theta}(\cdot \mid x)} \left[
-r_{\psi}(x, y) - \beta \log \frac{\pi_{\theta}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} \right]
-\label{eq:ppo_obj}
-\end{equation}
-
-\section{Direct Preference Optimization (DPO): Bypassing the Reward Model}
-\index{Reinforcement Learning from Human Feedback (RLHF)!DPO}
-\index{Direct Preference Optimization (DPO)}
-
-While the three-stage RLHF pipeline with PPO is effective, it is notoriously unstable and complex to
-implement. It requires maintaining four separate large deep neural networks in GPU memory
-simultaneously during Stage 3:
-\begin{enumerate}
-  \item The Policy Network $\pi_{\theta}$ (being optimized)
-
-  \item The Reference Policy $\pi_{\text{ref}}$ (frozen, for KL penalty)
-
-  \item The Reward Model $r_{\psi}$ (frozen, providing scalar rewards)
-
-  \item The Value Network $V_{\phi}$ (trained via PPO for baseline variance reduction)
+\item \textbf{Clone.} A policy that acts at random produces nothing worth comparing. So the policy first learns from demonstrations, by behavioural cloning as in Chapter~\ref{chap:act}. For language models, this stage is called \emph{supervised fine-tuning} (SFT).\index{Supervised Fine-Tuning (SFT)} The result is the start policy, which is also kept as the \emph{reference policy} $\pi_{\text{ref}}$.
+\item \textbf{Ask.} The start policy produces pairs of answers to the same prompts. People compare them, and the reward model is trained with \eqref{eq:pref_loss}.
+\item \textbf{Improve.} The policy is trained with reinforcement learning, usually with PPO (Chapter~\ref{chap:pgm}), and the learned reward takes the place of the real one.
 \end{enumerate}
 
-In 2023, Rafael Rafailov et al. introduced Direct Preference Optimization (DPO)
-\cite{rafailov2023direct}, proving
-mathematically that the reward modeling and PPO stages can be collapsed into a single, closed-form
-optimization step directly over the preference dataset $\mathcal{D}$.
+InstructGPT used about 13\,000 prompts for the first stage, 33\,000 for the second and 31\,000 for the third, and the feedback came from about 40 people \cite{ouyang2022training}.
 
-\subsection{Mathematical Derivation of DPO}
+\subsection{Why the Policy Must Stay Near the Start}
+\index{Goodhart's Law}
+The third stage has a weakness. The reward model has seen only answers of the start policy. For very different answers, its output is a guess. But reinforcement learning searches for exactly
+those answers that receive a high reward, and sooner or later it finds some that the reward model overrates. This is reward hacking again, with a reward that
+was learned instead of written. It is an example of \emph{Goodhart's law}, in the words of Strathern: ``When a measure becomes a target, it ceases to be a good
+measure'' \cite{strathern1997improving}.
 
-Consider the general KL-constrained reward maximization objective:
+The usual remedy is a penalty for moving away from the reference policy. Stage 3 maximises
 \begin{equation}
-J^* = \max_{\pi} \mathbb{E}_{x \sim \mathcal{D}, y \sim \pi(\cdot \mid x)} \left[ r(x, y) \right]
-- \beta D_{\text{KL}}\left(\pi(y \mid x) \parallel \pi_{\text{ref}}(y \mid x)\right)
-\label{eq:dpo_objf}
+  J(\theta) = \mathbb{E}_{x}\Big[\,\mathbb{E}_{y\sim\pi_\theta(\cdot|x)}\big[r_\psi(x,y)\big] - \beta\, D_{KL}\big(\pi_\theta(\cdot|x)\,\Vert\,\pi_{\text{ref}}(\cdot|x)\big)\Big]
+  \label{eq:rlhf_obj}
 \end{equation}
-We expand the expectation and KL divergence definitions (see Appendix \ref{chap:kld}) explicitly:
-\begin{eqnarray}
-   J^*&=& \max_{\pi} \sum_{y} \pi(y \mid x) r(x, y) - \beta \sum_{y} \pi(y \mid x) \log \frac{\pi(y \mid
-   x)}{\pi_{\text{ref}}(y \mid x)} \nonumber \\
-&=& \max_{\pi} \beta \sum_{y} \pi(y \mid x) \left[ \frac{r(x, y)}{\beta} - \log \frac{\pi(y \mid
-x)}{\pi_{\text{ref}}(y \mid x)} \right] \nonumber \\ 
-&=& \min_{\pi} \beta \sum_{y} \pi(y \mid x) \left[ \log \frac{\pi(y \mid x)}{\pi_{\text{ref}}(y \mid
-x)} - \log \exp\left(\frac{r(x, y)}{\beta}\right) \right] \nonumber \\
-&=& \min_{\pi} \beta \sum_{y} \pi(y \mid x) \log \left( \frac{\pi(y \mid x)}{\pi_{\text{ref}}(y \mid
-x) \exp\left(\frac{1}{\beta} r(x, y)\right)} \right)
-\end{eqnarray}
-
-To turn the denominator into a valid probability distribution, we define the partition function
-$Z(x) = \sum_{y} \pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)$. Substituting
-$Z(x)$ inside the logarithm yields:
-$$J^*= \min_{\pi} \beta \sum_{y} \pi(y \mid x) \log \left( \frac{\pi(y \mid x)}{\frac{1}{Z(x)}
-\pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)} \right) - \beta \log Z(x)$$
-
-Notice that the sum over $y$ is now exactly a KL divergence between $\pi(y \mid x)$ and an
-unnormalized target distribution $p^{*}(y \mid x) = \frac{1}{Z(x)} \pi_{\text{ref}}(y \mid x)
-\exp\left(\frac{1}{\beta} r(x, y)\right)$:
-$$J^*= \min_{\pi} \beta D_{\text{KL}}\left( \pi(y \mid x) \parallel \frac{1}{Z(x)} \pi_{\text{ref}}(y
-\mid x) \exp\left(\frac{1}{\beta} r(x, y)\right) \right) - \beta \log Z(x)$$
-
-Since the KL divergence achieves its absolute minimum of $0$ if and only if both distributions are
-identical, the optimal policy $\pi^{*}$ under the ground-truth reward $r(x, y)$ has the analytical
-form:
-$$\pi^{*}(y \mid x) = \frac{1}{Z(x)} \pi_{\text{ref}}(y \mid x) \exp\left(\frac{1}{\beta} r(x, y)\right)$$
-
-\subsection{Reparameterizing the Reward Function}
-
-Now, we perform the key breakthrough step: we rearrange the optimal policy equation to express the
-implicit reward function $r(x, y)$ purely in terms of the optimal policy $\pi^{*}$ and reference
-policy $\pi_{\text{ref}}$:
-
-$$\frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} = \frac{1}{Z(x)} \exp\left(\frac{1}{\beta}
-r(x, y)\right)$$
-
-Taking the natural logarithm of both sides:
-\begin{eqnarray}
-\log \frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} &=& \frac{1}{\beta} r(x, y) - \log Z(x)
-\nonumber \\
-r(x, y) &=& \beta \log \frac{\pi^{*}(y \mid x)}{\pi_{\text{ref}}(y \mid x)} + \beta \log Z(x)
-\label{eq:dpo_rewd_func}
-\end{eqnarray}
-
-\subsection{The DPO Loss Function}
-We now substitute this implicit reparameterized reward expression into the original Bradley-Terry
-preference loss $\mathcal{L}_{\text{RM}}(\psi)$ from equation \eqref{eq:pref_loss} to compute the
-DPO loss function as shown below:
-
-From equation \eqref{eq:bt_model}, the probability of selecting the winning response is given by
+The KL divergence (Appendix~\ref{chap:kld}) is an expectation over the answers of the policy,
 \begin{equation}
-P(y_{w} \succ y_{l} \mid x) = \sigma\left( r(x, y_{w}) - r(x, y_{l}) \right)
-\label{eq:prob_yw}
+  D_{KL}\big(\pi_\theta(\cdot|x)\,\Vert\,\pi_{\text{ref}}(\cdot|x)\big) = \mathbb{E}_{y\sim\pi_\theta(\cdot|x)}\left[\log\frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)}\right]
+  \label{eq:rlhf_kl}
+\end{equation}
+We cannot sum over all possible answers, but we do not have to: PPO samples answers anyway, and for each of them, the logarithm of the ratio is an unbiased estimate. So we simply subtract it from the reward.
+An answer consists of many actions (or words), and the ratio is a product over them. The penalty can therefore be paid step by step:
+\begin{equation}
+  \tilde{r}_t = r_\psi(s_{t+1}) - \beta\,\log\frac{\pi_\theta(a_t|s_t)}{\pi_{\text{ref}}(a_t|s_t)}
+  \label{eq:rlhf_step}
 \end{equation}
 
-Substituting $r(x, y_{w})$ and $r(x, y_{l})$ using equation \eqref{eq:dpo_rewd_func}:
-$$r(x, y_{w}) - r(x, y_{l}) = \left( \beta \log \frac{\pi_{\theta}(y_{w} \mid
-x)}{\pi_{\text{ref}}(y_{w} \mid x)} + \beta \log Z(x) \right) - \left( \beta \log
-\frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)} + \beta \log Z(x) \right)$$
+Do not confuse this penalty with the one in Chapter~\ref{chap:pgm}. There, PPO limited each \emph{update}, and after many updates, the policy could be anywhere. Here, the reference never changes, and the
+penalty limits the \emph{total} distance.
 
-Notice that the normalization constant $\beta \log Z(x)$ cancels out completely:
+\section{Direct Preference Optimisation (DPO)}\label{sec:dpo}
+\index{Direct Preference Optimisation (DPO)}
+Stage 3 needs four networks: the policy, the reference policy, the reward model and the critic of PPO. It also needs new samples from the policy all the time. Rafailov et al.\ \cite{rafailov2023direct} found that
+the preferences can train the policy directly. The key is that the solution of \eqref{eq:rlhf_obj} can be written down.
 
-$$r(x, y_{w}) - r(x, y_{l}) = \beta \log \frac{\pi_{\theta}(y_{w} \mid x)}{\pi_{\text{ref}}(y_{w}
-\mid x)} - \beta \log \frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)}$$
-
-Plugging this difference into the cross-entropy preference objective \eqref{eq:pref_loss} gives the Direct Preference
-Optimization (DPO) Loss:
+\subsection{The Best Policy for a Given Reward}
+We leave out $x$, because every prompt can be treated separately, and look for the policy $\pi$ that maximises
 \begin{equation}
-\mathcal{L}_{\text{DPO}}(\theta) = -\mathbb{E}_{(x, y_{w}, y_{l}) \sim \mathcal{D}} \left[ \log
-\sigma \left( \beta \log \frac{\pi_{\theta}(y_{w} \mid x)}{\pi_{\text{ref}}(y_{w} \mid x)} - \beta
-\log \frac{\pi_{\theta}(y_{l} \mid x)}{\pi_{\text{ref}}(y_{l} \mid x)} \right) \right]
-\label{eq:dpo_loss}
+  \sum_y \pi(y)\,r(y) - \beta\sum_y\pi(y)\log\frac{\pi(y)}{\pi_{\text{ref}}(y)}
+  = -\beta\sum_y\pi(y)\log\frac{\pi(y)}{\pi_{\text{ref}}(y)\,e^{r(y)/\beta}}
+  \label{eq:dpo_objf}
 \end{equation}
+The denominator on the right looks like a distribution, but its sum is not 1. We divide it by $Z=\sum_y\pi_{\text{ref}}(y)\,e^{r(y)/\beta}$ and define
+\begin{equation}
+  \pi^*(y) = \frac{1}{Z}\,\pi_{\text{ref}}(y)\,e^{r(y)/\beta}
+  \label{eq:dpo_best}
+\end{equation}
+Then \eqref{eq:dpo_objf} is $-\beta D_{KL}(\pi\,\Vert\,\pi^*)+\beta\log Z$. The second term does not depend on $\pi$, and the KL divergence is never negative and zero only for $\pi=\pi^*$. So $\pi^*$
+is the best policy.
 
-DPO requires no separate reward model, no value function, no PPO sampling loops, and no
-hyperparameter tuning for actor-critic steps. The policy network $\pi_{\theta}$ is trained directly
-on the preference dataset using standard supervised gradient backpropagation.
+The formula is worth a closer look. The best policy takes the reference policy and gives more weight to answers with a high reward. With a large $\beta$, it hardly changes anything. With a small $\beta$, almost only the
+best answer is left. An answer that the reference policy never gives keeps the probability zero.
 
-\section{Implementation Algorithmic Details}
+\subsection{The Loss}
+Now we turn \eqref{eq:dpo_best} round. If $\pi^*$ is the best policy for a reward, then this reward is
+\begin{equation}
+  r(x,y) = \beta\log\frac{\pi^*(y|x)}{\pi_{\text{ref}}(y|x)} + \beta\log Z(x)
+  \label{eq:dpo_reward}
+\end{equation}
+Every policy is thus a reward model! We insert \eqref{eq:dpo_reward} into the loss of the reward model \eqref{eq:pref_loss}, with our network $\pi_\theta$ in the place of $\pi^*$. The number $Z(x)$, which we could not compute, is the
+same for both answers and cancels:
+\begin{equation}
+  L_{\text{DPO}}(\theta) = -\,\mathbb{E}_{(x,y_w,y_l)\sim\mathcal{D}}\left[\log\sigma\left(\beta\log\frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)}
+  -\beta\log\frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)\right]
+  \label{eq:dpo_loss}
+\end{equation}
+The loss raises the probability of the preferred answer \emph{relative to} the other one. Only the difference counts, so both can become less probable than under the reference policy, if other answers gain. There is no reward model, no critic and no sampling, only the two policies and a
+fixed set of comparisons. But DPO is not a formula that gives the policy at once. The loss is minimised with gradient descent like any other, and for a neural network,
+it is not convex.
 
-\subsection{Reward Model Training (Classical Approach)}
-Reward model training is needed for classical approach. The process involves creating a human
-preference dataset containing tuples of states, winning and loosing actions. This dataset is then
-used to train a reward model $r_\psi$ by minimising log-sigmoid cross entropy loss. The pseudocode
-for this algorithm is provided in the Algorithm Table \ref{alg:reward_model}. 
-
-\begin{algorithm}[!h]
-  \caption{Reward Model Training from Pairwise Preferences}
-  \label{alg:reward_model}
-  \begin{algorithmic}[1]
-\State Initialize: Base network parameters $\psi$, learning rate $\alpha$, batch size $B$, scaling constant $\beta$.
-\State Input: Human preference dataset $\mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}$.
-\While{not converged}
-   \State Sample batch $\mathcal{B} = \{ (x_i, y_{w, i}, y_{l, i}) \}_{i=1}^B \sim \mathcal{D}$
-   \For{each sample $i \in \mathcal{B}$}:
-      \State Forward pass winning completion: $r_w \leftarrow r_\psi(x_i, y_{w, i})$
-      \State Forward pass losing completion: $r_l \leftarrow r_\psi(x_i, y_{l, i})$
-      \State Compute log-sigmoid cross-entropy loss: $\ell_i \leftarrow -\log \sigma(r_w - r_l)$
-   \EndFor
-   \State Compute total batch loss: $\mathcal{L}_{\text{RM}}(\psi) \leftarrow \frac{1}{B} \sum_{i=1}^B \ell_i$
-   \State Update parameters $\psi$ via gradient descent: $\psi \leftarrow \psi - \alpha \nabla_\psi \mathcal{L}_{\text{RM}}(\psi)$
-\EndWhile
-\end{algorithmic}
-\end{algorithm}
-
-\subsection{Direct Preference Optimization (DPO) Training}
-In contrast to the classical approach, DPO does not require learning reward model separately. It
-only needs a policy network and a frozen reference policy weights. The policy network $\pi_\theta$
-is trained directly on the human preference dataset by minimising the DPO loss function given by the
-equation \eqref{eq:dpo_loss}. The pseudocode for the DPO algorithm is provided in the Algorithm
-table \ref{alg:dpo}. 
-
-\begin{algorithm}[!h]
-  \caption{Direct Preference Optimization (DPO) Parameter Update}
-  \label{alg:dpo}
-  \begin{algorithmic}[1]
-\State Initialize: Policy network parameters $\theta$ (initialized from SFT weights), frozen
-reference policy weights $\pi_{\text{ref}}$, learning rate $\alpha$, KL coefficient $\beta$.
-\State Input: Human preference dataset $\mathcal{D} = \{ (x^{(i)}, y_{w}^{(i)}, y_{l}^{(i)}) \}_{i=1}^{M}$.
-\While{not converged}:
-   \State Sample batch $\mathcal{B} = \{ (x_i, y_{w, i}, y_{l, i}) \}_{i=1}^B \sim \mathcal{D}$
-   \For{each sample $i \in \mathcal{B}$}:
-    \State Evaluate current policy log probabilities:
-         $\log \pi_\theta(y_{w, i} \mid x_i)$ and $\log \pi_\theta(y_{l, i} \mid x_i)$
-    \State Evaluate frozen reference policy log probabilities:
-    $\log \pi_{\text{ref}}(y_{w, i} \mid x_i)$ and $\log \pi_{\text{ref}}(y_{l, i} \mid x_i)$
-    \State Compute implicit log ratios:
-    \begin{eqnarray*}
-      u_w &\leftarrow& \log \pi_\theta(y_{w, i} \mid x_i) - \log \pi_{\text{ref}}(y_{w, i} \mid
-      x_i)\\
-      u_l &\leftarrow& \log \pi_\theta(y_{l, i} \mid x_i) - \log \pi_{\text{ref}}(y_{l, i} \mid x_i)
-    \end{eqnarray*}
-    \State Compute DPO loss:
-         $$\ell_i \leftarrow -\log \sigma \left( \beta (u_w - u_l) \right)$$
-   \EndFor
-   \State Compute mini-batch loss: $\mathcal{L}_{\text{DPO}}(\theta) \leftarrow \frac{1}{B}
-   \sum_{i=1}^B \ell_i$
-   \State Update policy parameters $\theta$ via gradient descent:
-   $$\theta \leftarrow \theta - \alpha \nabla_\theta \mathcal{L}_{\text{DPO}}(\theta)$$
-\EndWhile
-  \end{algorithmic}
-\end{algorithm}  
-
-
-
-\section{Comparative Analysis: PPO-based RLHF vs. DPO vs. Standard RL}
-
-\begin{table}[!h]
-  \centering
-  \caption{Comparison between different RL approaches}
-  \label{tab:rl_comp}
-  \begin{scriptsize}
-  \begin{tabular}{p{0.15\textwidth}p{0.2\textwidth}p{0.2\textwidth}p{0.2\textwidth}}    \hline
-Dimension & Standard Continuous RL (PPO/SAC) & Classical RLHF (PPO Pipeline) & Direct Preference
-Optimization (DPO) \\   \hline
-Reward Signal Source & Explicit scalar function $R(s, a)$ & Learned Reward Model $r_{\psi}(x, y)$ & 
-Implicit within preference ratios.  \\
-Data Requirement & Environment interaction steps & Pairwise human comparison pairs & 
-Static preference comparison pairs \\
-Active Networks in GPU Memory & $2$ (Actor, Critic) & $4$ (Actor, Critic, Ref Policy, Reward Model)
-& $2$ (Policy $\pi_{\theta}$, Ref Policy $\pi_{\text{ref}}$)\\
-Sampling Mechanism & Online environment exploration & Online model generation during PPO & 
-Offline supervised mini-batches. \\
-Stability \& Tuning & Sensitive to hyperparameter choice & High instability; vulnerable to reward
-hacking &  Highly stable; convex cross-entropy training. \\
-Primary Failure Mode & Local optima / exploration failure & Reward exploitation / KL collapse & 
-Overfitting to static preference dataset. \\ \hline
-  \end{tabular}
-\end{scriptsize}
-\end{table}
-
-\section{Solving \texttt{CartPole-v1} Problem using DPO Algorithm}
-In order to understand the basics, we will implement DPO algorithm to solve the Gymnasium's
-\texttt{CartPole-v1} environment which has a continuous observation space and a discrete
-action space. The main stops of solving this problem are discussed next.
-
-\subsection{Step 1: Create a Discrete Policy Network}
-First, we use a deep network to generate discrete policy for a given observation input. The Python
-code for implementing a discrete policy network is provided in the Code Listing
-\ref{lst:dpo_disc_policy}. 
-\begin{listing}
-  \begin{scriptsize}
-    \begin{pygments}[frame=single, indent=L]{python}
-class DiscretePolicy(tf.keras.Model):
-    """
-    A simple MLP policy for discrete action spaces that outputs action logits.
-    """
-
-    def __init__(self, num_actions: int, hidden_dim: int = 64):
-        super().__init__()
-        self.net = tf.keras.Sequential(
-            [
-                tf.keras.layers.Dense(hidden_dim, activation="relu"),
-                tf.keras.layers.Dense(hidden_dim, activation="relu"),
-                tf.keras.layers.Dense(num_actions),
-            ]
-        )
-
-    def call(self, state: tf.Tensor) -> tf.Tensor:
-        return self.net(state)
-
-    def get_action(self, state: tf.Tensor) -> int:
-        """Sample an action from the categorical distribution over logits."""
-        logits = self(state)
-        action = tf.random.categorical(logits, num_samples=1)
-        return int(action[0, 0])
-
-    \end{pygments}
-    \caption{Python class for creating a discrete policy network needed for implementing DPO
-    Algorithm.}
-    \label{lst:dpo_disc_policy}
-  \end{scriptsize}
-\end{listing}
-
-\subsection{Step 2: Generate Human Preference Dataset}
-The second step is to generate a human preference dataset $\mathcal{D}$ consisting a set of
-observations and the corresponding preferred (winning) and non-preferred (losing) policies as
-described in equation \eqref{eq:pref_ds}. For Cart-Pole problem, we would create a synthetic
-preference dataset by using a heuristic that tries to move in the direction of the fall momentum.
-The corresponding code is provide in the code Listing \ref{lst:cp_dpo_hpref_data}.
+\subsection{A Test with Four Answers}
+With four possible answers and one prompt, we can compute everything exactly and check the derivation. Listing~\ref{lst:dpo_exact} chooses a reward and a reference policy, and compares the
+formula \eqref{eq:dpo_best} with the result of DPO. Instead of random comparisons, the loss uses their exact probabilities, as if we had asked infinitely often.
 
 \begin{listing}
-  \begin{scriptsize}
-    \begin{pygments}[frame=single, indent=L]{python}
-def generate_cartpole_preferences(num_samples: int = 2000):
-    """
-    Simulate a synthetic preference dataset for CartPole.
-    CartPole state: [cart_position, cart_velocity, pole_angle, pole_velocity]
-    Actions: 0 (left), 1 (right)
-    """
-    print("Generating synthetic 'Human Preference' data for CartPole...")
-
-    positions = np.random.uniform(-2.4, 2.4, num_samples)
-    velocities = np.random.uniform(-1.0, 1.0, num_samples)
-    angles = np.random.uniform(-0.2, 0.2, num_samples)
-    angular_vels = np.random.uniform(-1.0, 1.0, num_samples)
-
-    states = np.stack([positions, velocities, \
-              angles, angular_vels], axis=1).astype(np.float32)
-    a_win = []
-    a_lose = []
-    for state in states:
-        angle = state[2]
-        angular_vel = state[3]
-
-        # Heuristic preference: move in the direction of current fall momentum.
-        if angle + 0.1 * angular_vel > 0:
-            preferred_action = 1
-            rejected_action = 0
-        else:
-            preferred_action = 0
-            rejected_action = 1
-
-        a_win.append(preferred_action)
-        a_lose.append(rejected_action)
-
-    return (
-        tf.constant(states),
-        tf.constant(a_win, dtype=tf.int32),
-        tf.constant(a_lose, dtype=tf.int32),
-    )
-    \end{pygments}
-    \caption{Python function for generating human preference dataset for \texttt{CartPole-v1}
-      environment.}
-    \label{lst:cp_dpo_hpref_data}
-  \end{scriptsize}
-\end{listing}
-\subsection{Step 3: Create functions to compute DPO Loss}
-The Python function for computing DPO loss is provided in the code Listing \ref{lst:cp_dpo_loss}.
-It uses the preference dataset created in step 2 and the policy functions created in Step 1 to
-compute the DPO loss using the equation \eqref{eq:dpo_loss}. 
-
-\begin{listing}
-  \begin{scriptsize}
-    \begin{pygments}[frame=single, indent=L]{python}
-def get_action_log_probs(logits: tf.Tensor, actions: tf.Tensor) -> tf.Tensor:
-    """Return log-probabilities corresponding to the provided discrete actions."""
-    log_probs_all = tf.nn.log_softmax(logits, axis=-1)
-
-    batch_size = tf.shape(actions)[0]
-    indices = tf.stack([tf.range(batch_size), actions], axis=1)
-    return tf.gather_nd(log_probs_all, indices)
-
-def compute_discrete_dpo_loss(
-    pi_theta: Any,
-    pi_ref: Any,
-    states: tf.Tensor,
-    a_win: tf.Tensor,
-    a_lose: tf.Tensor,
-    beta: float = 0.1,
-):
-    """Compute DPO loss for discrete actions."""
-    logits_ref = pi_ref(states)
-    log_prob_ref_w = get_action_log_probs(logits_ref, a_win)
-    log_prob_ref_l = get_action_log_probs(logits_ref, a_lose)
-
-    logits_theta = pi_theta(states)
-    log_prob_w = get_action_log_probs(logits_theta, a_win)
-    log_prob_l = get_action_log_probs(logits_theta, a_lose)
-
-    implicit_reward_win = beta * (log_prob_w - log_prob_ref_w)
-    implicit_reward_lose = beta * (log_prob_l - log_prob_ref_l)
-
-    logits = implicit_reward_win - implicit_reward_lose
-    # Numerically stable equivalent of -log(sigmoid(logits)).
-    loss = tf.reduce_mean(tf.nn.softplus(-logits))
-
-    reward_margin = tf.reduce_mean(implicit_reward_win - implicit_reward_lose)
-    return loss, reward_margin
-    \end{pygments}
-    \caption{Python functions for computing direct preference optimization loss}
-    \label{lst:cp_dpo_loss}
-  \end{scriptsize}
-\end{listing}
-
-\subsection{Step 4: Training and Evaluation Loop}
-
-The function for evaluating a policy is provided in the code Listing \ref{lst:cp_dpo_eval}. The main
-function for running the training and evaluation loop is provided in the code Listing
-\ref{lst:cp_dpo_main}. The main function performs the following four steps in sequence: (1)
-instantiates the problem environment, (2) generates a preference dataset (3) Initializes an active
-and reference policy function and finally, (4) runs the training and validation loop. It is to be
-noted that the active and reference policy networks share same weights in the beginning. During each
-training epoch, dpo loss is computed by sampling a batch from the preference dataset which is then
-used to update the policy parameters. It should be noted the reference policy parameters are not
-updated during the training. In other words, the reference policy remains fixed. Only the active
-policy parameters are updated.  The resulting performance curves are shown in Figure
-\ref{fig:cp_dpo_perf}. It can be seen that the DPO algorithm successfully solves the
-\texttt{CartPole-v1} problem in about 30 epochs which takes a few minutes on a commercial GPU
-laptop. 
-
-\begin{listing}
-  \begin{small}
-    \begin{pygments}[frame=single, indent=L]{python}
-def evaluate_policy(env, model: Any, episodes: int = 3) -> float:
-    """Run the policy in the environment and return mean episode length."""
-    total_rewards = []
-    for _ in range(episodes):
-        state, _ = env.reset()
-        done = False
-        episode_return = 0.0
-        while not done:
-            state_tensor = tf.convert_to_tensor([state], dtype=tf.float32)
-            action = model.get_action(state_tensor)
-            state, reward, terminated, truncated, _ = env.step(action)
-            done = terminated or truncated
-            episode_return += float(reward)
-        total_rewards.append(episode_return)
-    return float(np.mean(total_rewards))
-    \end{pygments}
-    \caption{Python functions for evaluating a DPO policy}
-    \label{lst:cp_dpo_eval}
-  \end{small}
-\end{listing}
-
-
-\begin{listing}
-  \begin{scriptsize}
-    \begin{pygments}[frame=single, indent=L]{python}
-import os
-from typing import Any
-import gymnasium as gym
+\begin{pygments}[frame=single,indent=L]{python}
+import keras
 import numpy as np
 import tensorflow as tf
 
-def main():
-    # step 1: instantiate the CartPole environment and check action space
-    env = gym.make("CartPole-v1")
-    if not isinstance(env.action_space, gym.spaces.Discrete):
-        raise TypeError("CartPole-v1 is expected to have a discrete action space")
-    num_actions = int(env.action_space.n)
+reward = np.array([2.0, 1.0, 0.0, -1.0], np.float32)  # four answers
+reference = np.array([0.1, 0.3, 0.4, 0.2], np.float32)
+better = tf.sigmoid(reward[:, None] - reward[None])   # P(i beats j)
+pairs = reference[:, None] * reference[None]      # how often we ask
 
-    batch_size = 64
-    epochs = 30
-    beta = 0.5
-    eval_episodes = 10
+for beta in [2.0, 1.0, 0.5]:
+  best = reference * np.exp(reward / beta)        # the formula
+  best /= best.sum()
+  logits = tf.Variable(np.log(reference))         # DPO
+  optimizer = keras.optimizers.Adam(0.05)
+  for _ in range(500):
+    with tf.GradientTape() as tape:
+      logp = tf.nn.log_softmax(logits)
+      implied = beta * (logp - np.log(reference))     # the reward
+      margin = implied[:, None] - implied[None]
+      loss = tf.reduce_sum(pairs * better * tf.nn.softplus(-margin))
+    optimizer.apply([tape.gradient(loss, logits)], [logits])
+  print(f"beta {beta} exact", best.round(3),
+        "DPO", tf.nn.softmax(logits).numpy().round(3))
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap12_exact.out}
+\end{framed}
+  \caption{DPO finds the best policy for a reward that it never sees (\texttt{chap12/dpo\_exact.py}).}
+  \label{lst:dpo_exact}
+\end{listing}
 
-    # step 2: generate synthetic preference dataset and create a TensorFlow dataset
-    states, a_win, a_lose = generate_cartpole_preferences(num_samples=2500)
-    dataset = tf.data.Dataset.from_tensor_slices((states, a_win, a_lose))
-    dataset = dataset.shuffle(2500).batch(batch_size)
+DPO never uses the reward itself, only the comparisons, and it still finds the policy of the formula. With $\beta=0.5$, two thirds of the
+answers are the best one, which the reference policy gave in only 10\% of the cases.
 
-    # step 3: initialize the reference and active policies, and the optimizer
-    print("\nInitializing Policies...")
-    pi_ref = DiscretePolicy(num_actions=num_actions)
-    pi_theta = DiscretePolicy(num_actions=num_actions)
+This test is kinder than reality in three ways: the comparisons are exact, the reference policy produced all the answers itself, and every answer has its own parameter. With a neural network and a
+few hundred comparisons, we have to try it out.
 
-    dummy_state = tf.zeros((1, 4), dtype=tf.float32)
-    pi_ref(dummy_state)
-    pi_theta(dummy_state)
-    pi_theta.set_weights(pi_ref.get_weights())
+\section{A Cart that Pleases a Human}\label{sec:rlhf_task}
+\subsection{The Task}
+We use the \texttt{CartPole-v1} environment of Chapter~\ref{chap:dqn}, but not its reward. Imagine a person who watches the cart for 200 steps. They want two things: the pole should not fall, and
+the cart should stand one unit to the right of the middle. Nobody tells the agent about this place. The person only compares pairs of episodes.
 
-    optimizer = tf.keras.optimizers.Adam(learning_rate=1e-3)
+Our person is a program with a hidden \emph{true return} between 0 and 1. A step counts 0 if the pole has fallen, and otherwise $1-|x-1|/2$ or 0 if this is negative, where $x$ is the position of the cart. The true return is the
+mean over all steps. The person decides with the Bradley-Terry model and $r^*=20$ times the true return, so they make mistakes if two episodes are
+similarly good (Listing~\ref{lst:rlhf_human}). A real person would be less consistent, and different people would not agree.
 
-    print("\nEvaluating Reference Policy (Before DPO)...")
-    pre_train_reward = evaluate_policy(env, pi_ref, episodes=eval_episodes)
-    print(f"Average Survival Steps (Pre-Training): {pre_train_reward:.1f} steps")
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def true_return(states):
+  """What the human likes: a standing pole, and the cart near SPOT.
+  From 0 (bad) to 1 (perfect). The algorithms never see it."""
+  near = np.maximum(1 - np.abs(states[..., 0] - SPOT) / 2, 0)
+  return np.where(fallen(states), 0.0, near)[:, 1:].mean(1)
 
-    # step 4: training loop for Direct Preference Optimization (DPO)
-    print("\nBeginning Direct Preference Optimization (DPO)...")
-    for epoch in range(1, epochs + 1):
-        epoch_loss = 0.0
-        epoch_margin = 0.0
-        steps = 0
 
-        for batch_states, batch_win, batch_lose in dataset:
-            with tf.GradientTape() as tape:
-                loss, margin = compute_discrete_dpo_loss(
-                    pi_theta,
-                    pi_ref,
-                    batch_states,
-                    batch_win,
-                    batch_lose,
-                    beta=beta,
-                )
+class Human:
+  """Compares two episodes. The larger the difference, the more
+  reliable the answer (Bradley-Terry model)."""
+  def __init__(self, seed=0, sharpness=20.0):
+    self.rng = np.random.default_rng([1, seed])
+    self.sharpness = sharpness
 
-            grads = tape.gradient(loss, pi_theta.trainable_variables)
-            optimizer.apply_gradients(zip(grads, pi_theta.trainable_variables))
+  def probability(self, first, second):
+    d = true_return(first) - true_return(second)
+    return 1 / (1 + np.exp(-self.sharpness * d))
 
-            epoch_loss += float(loss.numpy())
-            epoch_margin += float(margin.numpy())
-            steps += 1
+  def prefers_first(self, first, second):
+    p = self.probability(first, second)
+    return self.rng.random(len(p)) < p
+\end{pygments}
+  \caption{The simulated human (\texttt{chap12/balance.py}).}
+  \label{lst:rlhf_human}
+\end{listing}
 
-        avg_loss = epoch_loss / steps
-        avg_margin = epoch_margin / steps
+All episodes have the same length. If the pole falls or the cart leaves the track at $|x|=2.4$, everything stops, and the last state is repeated until step 200. This is important. If the episode ended there, an algorithm
+could learn from its length alone that falling is bad or, with a negative learned reward, that it is good. Christiano et al.\ \cite{christiano2017deep} removed all early ends for the same reason.
 
-        if epoch % 3 == 0 or epoch == 1:
-            print(
-                f"Epoch {epoch:02d}/{epochs} | "
-                f"DPO Loss: {avg_loss:.4f} | "
-                f"Implicit Reward Margin (Win - Lose): {avg_margin:.4f}"
-            )
+\subsection{Stage 1: The Start Policy}
+The demonstrations come from a simple controller. In each of the 100 episodes, it keeps the cart at another place between $-1$ and 1, and 20\% of its actions are mistakes. The policy is a small network with a probability for each of
+the two actions, and it is trained by behavioural cloning.
 
-    print("\nEvaluating Active Policy (After DPO)...")
-    post_train_reward = evaluate_policy(env, pi_theta, episodes=eval_episodes)
-    print(f"Average Survival Steps (Post-Training): {post_train_reward:.1f} steps")
-    env.close()
+\subsection{Stage 2: The Reward Model}
+The start policy produces 500 pairs of episodes, each with the same start state. The human compares them, and the reward model learns from the answers (Listing~\ref{lst:rlhf_rm}).
 
-if __name__ == "__main__":
-    main()    
-  \end{pygments}
-\end{scriptsize}
-  \begin{framed}
-    \begin{scriptsize}
-    \begin{verbatim}
-Generating synthetic 'Human Preference' data for CartPole...
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def preference_loss(difference):
+  """-log sigmoid(difference), for the reward of the preferred episode
+  minus the reward of the other one."""
+  return tf.reduce_mean(tf.nn.softplus(-difference))
 
-Initializing Policies...
 
-Evaluating Reference Policy (Before DPO)...
-Average Survival Steps (Pre-Training): 18.1 steps
+class RewardModel:
+  """Stage 2: a reward for every step. Its sum over an episode
+  explains which of two episodes the human prefers."""
+  def __init__(self, hidden=(64, 64)):
+    self.net = dense_network(4, 1, hidden, "tanh")
+    self.score = tf.function(self.rewards, jit_compile=True)
 
-Beginning Direct Preference Optimization (DPO)...
-Epoch 01/30 | DPO Loss: 0.6696 | Implicit Reward Margin (Win - Lose): 0.0582
-Epoch 03/30 | DPO Loss: 0.5557 | Implicit Reward Margin (Win - Lose): 0.4030
-Epoch 06/30 | DPO Loss: 0.2114 | Implicit Reward Margin (Win - Lose): 2.0534
-Epoch 09/30 | DPO Loss: 0.1003 | Implicit Reward Margin (Win - Lose): 4.1497
-Epoch 12/30 | DPO Loss: 0.0679 | Implicit Reward Margin (Win - Lose): 5.7554
-Epoch 15/30 | DPO Loss: 0.0544 | Implicit Reward Margin (Win - Lose): 7.0089
-Epoch 18/30 | DPO Loss: 0.0472 | Implicit Reward Margin (Win - Lose): 8.2377
-Epoch 21/30 | DPO Loss: 0.0460 | Implicit Reward Margin (Win - Lose): 9.2793
-Epoch 24/30 | DPO Loss: 0.0335 | Implicit Reward Margin (Win - Lose): 10.2136
-Epoch 27/30 | DPO Loss: 0.0293 | Implicit Reward Margin (Win - Lose): 11.1462
-Epoch 30/30 | DPO Loss: 0.0323 | Implicit Reward Margin (Win - Lose): 11.8259
+  def rewards(self, states):    # shape (n, T): one for each new state
+    s = states[:, 1:]
+    r = self.net(tf.reshape(s, (-1, s.shape[-1])))
+    return tf.reshape(r, tf.shape(s)[:2])
 
-Evaluating Active Policy (After DPO)...
-Average Survival Steps (Post-Training): 500.0 steps
-    \end{verbatim}
-  \end{scriptsize}
-  \end{framed}
-  \caption{Main function to run the training and evaluation loop}
-    \label{lst:cp_dpo_main}
-\end{listing}     
+  def fit(self, winners, losers, n_updates=2000, batch=32, lr=1e-3,
+          seed=0):
+    optimizer = keras.optimizers.Adam(lr)
+    weights = self.net.trainable_variables
 
-\begin{figure}[!t]
+    @tf.function(jit_compile=True)
+    def update(winners, losers):
+      with tf.GradientTape() as tape:
+        difference = tf.reduce_sum(self.rewards(winners)
+                                   - self.rewards(losers), axis=1)
+        loss = preference_loss(difference)
+      optimizer.apply(tape.gradient(loss, weights), weights)
+      return loss
+    rng = np.random.default_rng(seed)
+    batches = minibatches(rng, len(winners), batch, n_updates)
+    return np.array([update(winners[i], losers[i]) for i in batches])
+\end{pygments}
+  \caption{The reward model and its loss (\texttt{chap12/rlhf.py}).}
+  \label{lst:rlhf_rm}
+\end{listing}
+
+\subsection{Stage 3: PPO with a KL Penalty}
+Listing~\ref{lst:rlhf_ppo} is PPO as in Chapter~\ref{chap:pgm}, with three changes. The reward comes from the reward model. The penalty \eqref{eq:rlhf_step} is subtracted from it.
+And since only differences of the learned reward mean anything, we subtract its mean and scale it, so that the critic learns numbers of a moderate size.
+The sum \eqref{eq:rm_sum} has no discount, but PPO still uses $\gamma=0.99$ as in Chapter~\ref{chap:pgm}. Our critic does not know the time either, so step 200 is treated like any other step. Section~\ref{sec:rlhf_gamma} shows that the discount
+matters more than one might think.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def ppo(policy, reference, reward, beta, n_iterations=100,
+        n_episodes=32, epochs=5, batch=512, lr=3e-4, critic_lr=3e-3,
+        epsilon=0.2, gamma=0.99, seed=0, log=None):
+  """Stage 3: PPO with the reward r - beta log(pi / pi_ref)."""
+  rng = np.random.default_rng(seed)
+  critic = dense_network(4, 1, (64, 64), "tanh")
+  value = tf.function(critic, jit_compile=True)
+  logp = tf.function(log_probs, jit_compile=True)
+  n_updates = n_iterations * epochs * (n_episodes * T // batch)
+  update = ppo_update(policy.net, critic, lr, critic_lr, epsilon,
+                      n_updates)
+  for iteration in range(n_iterations):
+    states, actions, up = rollout(
+        policy.act, rng.integers(10**6, 2 * 10**6, n_episodes))
+    old = logp(policy.net, states[:, :-1], actions).numpy()
+    ref = logp(reference.net, states[:, :-1], actions).numpy()
+    log_ratio = up * (old - ref)
+    r = np.array(reward(states))
+    if log:
+      log(states, r, log_ratio)
+    if iteration == 0:
+      mean, scale = r.mean(), (1 - gamma) / r.std()
+    # with this mean and scale, the values are not far from 0 and 1
+    r = scale * (r - mean - beta * log_ratio)
+    v = value(states.reshape(-1, 4)).numpy().reshape(n_episodes, -1)
+    adv = advantages(r, v, gamma)
+    targets = adv + v[:, :-1]
+    adv = (adv - adv.mean()) / (adv.std() + 1e-8)
+    data = [states[:, :-1].reshape(-1, 4)] + [
+        x.reshape(-1) for x in (actions, old, adv, targets, up)]
+    for _ in range(epochs):
+      order = rng.permutation(len(data[1]))
+      for i in range(0, len(order) - batch + 1, batch):
+        update(*[x[order[i:i + batch]] for x in data])
+  return policy
+\end{pygments}
+  \caption{PPO with the learned reward and the KL penalty. The function \texttt{advantages} computes the generalised advantage estimate, and \texttt{ppo\_update} makes one step with the clipped
+    objective (\texttt{chap12/rlhf.py}).}
+  \label{lst:rlhf_ppo}
+\end{listing}
+
+\subsection{Or DPO}
+In a control task, the answer $y$ is an episode, and its probability also contains the environment:
+\begin{equation}
+  \pi_\theta(y|x) = \prod_{t=0}^{T-1}\pi_\theta(a_t|s_t)\,P(s_{t+1}|s_t,a_t)
+  \label{eq:traj_prob}
+\end{equation}
+We do not know $P$, but it is the same for $\pi_\theta$ and $\pi_{\text{ref}}$ and cancels in the ratio. So the logarithm of the ratio is simply the sum of $\log\pi_\theta(a_t|s_t)-\log\pi_{\text{ref}}(a_t|s_t)$ over the steps before
+a fall (Listing~\ref{lst:rlhf_dpo}).
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+def dpo_loss(net, ref_net, winners, losers, beta):
+  """winners and losers: states, actions and up of the episodes."""
+  def log_ratio(states, actions, up):
+    s = states[:, :-1]          # there is no action in the last state
+    d = log_probs(net, s, actions) - log_probs(ref_net, s, actions)
+    return tf.reduce_sum(up * d, axis=1)
+  return preference_loss(beta * (log_ratio(*winners)
+                                 - log_ratio(*losers)))
+
+
+def dpo(policy, reference, winners, losers, beta, n_updates=2000,
+        batch=32, lr=3e-4, seed=0):
+  """Improves the policy with the preferences, without a reward."""
+  optimizer = keras.optimizers.Adam(lr)
+  weights = policy.net.trainable_variables
+
+  @tf.function(jit_compile=True)
+  def update(winners, losers):
+    with tf.GradientTape() as tape:
+      loss = dpo_loss(policy.net, reference.net, winners, losers,
+                      beta)
+    optimizer.apply(tape.gradient(loss, weights), weights)
+    return loss
+  rng = np.random.default_rng(seed)
+  batches = minibatches(rng, len(winners[0]), batch, n_updates)
+  return np.array([update([x[i] for x in winners],
+                          [x[i] for x in losers]) for i in batches])
+\end{pygments}
+  \caption{DPO for episodes (\texttt{chap12/rlhf.py}).}
+  \label{lst:rlhf_dpo}
+\end{listing}
+
+\subsection{The Whole Program}
+Listing~\ref{lst:cartpole_rlhf} puts everything together.
+
+\begin{listing}
+\begin{pygments}[frame=single,indent=L]{python}
+import numpy as np
+from balance import Human, ask, demonstrations, rollout, true_return
+from pg_utils import seed_everything
+from rlhf import Policy, RewardModel, clone, dpo, ppo
+
+seed_everything(0)
+start = Policy()                                   # stage 1
+clone(start, *demonstrations(100))
+seeds = 3_000_000 + np.arange(500)                 # stage 2
+winners, losers = ask(Human(), rollout(start.act, seeds),
+                      rollout(start.act, seeds))
+model = RewardModel()
+model.fit(winners[0], losers[0])
+
+policies = {"start": start}
+for beta in [0.0, 0.1]:                           # stage 3
+  policies[f"PPO, beta = {beta}"] = ppo(
+      start.copy(), start, model.score, beta)
+policies["DPO, beta = 0.1"] = start.copy()   # instead of 2 and 3
+dpo(policies["DPO, beta = 0.1"], start, winners, losers, 0.1)
+
+for name, policy in policies.items():
+  states, _, up = rollout(policy.act, 30_000 + np.arange(100))
+  learned = np.mean(model.score(states))
+  print(f"{name:15s} learned reward {learned:.3f}"
+        f"  true reward {true_return(states).mean():.2f}"
+        f"  still up {up[:, -1].mean():.0%}")
+\end{pygments}
+\begin{framed}
+\noindent Program output:
+\VerbatimInput{outputs/chap12_cartpole.out}
+\end{framed}
+  \caption{RLHF and DPO on CartPole (\texttt{chap12/cartpole\_rlhf.py}). The learned reward is the mean per step.}
+  \label{lst:cartpole_rlhf}
+\end{listing}
+
+Without a penalty, PPO gets the highest learned reward of all policies. But all poles are down at the end, and the human likes this policy less than the one with a penalty, which has a lower learned reward. This is reward hacking. But it is only one training run, and we need more of them.
+
+\section{Results}\label{sec:rlhf_results}
+We train everything again with five training seeds. Each seed has its own demonstrations, start policy, comparisons and networks, and all methods with the same seed start from the same policy and see
+the same comparisons. Each final policy is tested on 100 new episodes. Table~\ref{tab:rlhf_methods} shows the results. The true return and the share of poles that still
+stand are hidden from the algorithms. The learned reward is what PPO sees, summed over an episode and compared with the start policy.
+
+\begin{table}[htbp]
   \centering
-  \begin{tabular}{cc}
-    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_train_loss.png} & 
-    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_train_reward_margin.png} \\ 
-    {\scriptsize (a)} & {\scriptsize (b)} \\
-    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_eval_pre_train_reward.png} & 
-    \includegraphics[scale=0.06]{./figures/chap12/cp_dpo_eval_post_train_reward.png} \\
- {\scriptsize (c)} & {\scriptsize (d)} 
-\end{tabular}
-\caption{Performance of DPO algorithm in solving \texttt{CartPole-v1} Problem}
-  \label{fig:cp_dpo_perf}
+  \caption{All methods with 500 comparisons: mean over five training seeds and, in brackets, the lowest and the highest seed. ``Pole still up'' is the share of episodes without a fall or an exit from the track.
+    The KL divergence is measured from the start policy and summed over an episode.}
+  \label{tab:rlhf_methods}
+  \scriptsize
+  \input{tables/chap12_methods.tex}
+\end{table}
+
+\subsection{Reward Hacking}
+RLHF works: PPO improves the true return from 0.39 to between 0.56 and 0.61 on average, depending on $\beta$. But the averages hide a failure. With every $\beta$ from 0 to 0.3, one of the five seeds (always seed 2) ends at about 0.3, below its start policy, and
+not one pole is up at the end. In the learned reward, the same seed is the \emph{best} of all, with a gain of about 40. Whoever only sees the learned reward would choose exactly this policy.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{./figures/chap12/reward.png}
+  \caption{\emph{Left:} the learned reward of a step for each of the five seeds, for a cart at rest with an upright pole, and the true reward on the same scale. The grey area contains 98\% of the
+    places in the compared episodes (mean over the seeds). \emph{Right:} the place of the cart in four episodes of every seed. The dashed line is the place that the human likes, and the solid line at 2.4 is the end of the track.}
+  \label{fig:rlhf_reward}
 \end{figure}
 
-\section{Summary}
+Figure~\ref{fig:rlhf_reward} shows the reason. In the episodes that the human compared, the cart mostly stays within about 0.8 of the middle. Only 3 of the 5000 episodes went further to the right than 1.5, and none left the track. So the reward model knows hardly anything about these
+places. There, the network continues the line in its own way, differently for each seed. PPO makes use of this. Without a penalty, the cart runs past the place that the human likes with \emph{all} seeds, and usually ends near 2. In four seeds, this costs a part of the
+return. In the fifth, the cart races off the track. The left plot is only one cut through a reward that also depends on the two velocities and on the angle, so it does not explain every seed.
 
+On new pairs from the start policy, the reward models are right in 94\% of the cases. This test does not reveal the problem, because it only asks about familiar episodes.
+
+\subsection{How Far May the Policy Go?}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{./figures/chap12/tradeoff.png}
+  \caption{The learned reward (left) and the true return (right) against the distance from the start policy. Each large point is the mean of five seeds for one $\beta$, and the small points are the seeds. For both methods, a smaller
+    $\beta$ leads further to the right.}
+  \label{fig:rlhf_tradeoff}
+\end{figure}
+
+The penalty decides how far the policy moves away (Figure~\ref{fig:rlhf_tradeoff}). The learned reward keeps rising with the distance, from 7 with $\beta=1$ to 26 without a penalty. The true return does not follow: its mean stays between 0.56 and 0.61, and these differences are small compared with those
+between the seeds. What the penalty changes is the risk. With $\beta=1$, the worst seed reaches 0.58, and the seed that failed above reaches 0.60. The price is that the best seeds are worse, too: 0.63 instead of up to 0.74.
+
+Gao et al.\ \cite{gao2023scaling} studied this for language models, with a large reward model in the role of the human. There, the true reward first rises with the distance and then falls. In our averages, such a fall is hardly visible, but it is in single seeds and in time:
+Figure~\ref{fig:rlhf_history} shows that without a penalty, the mean true return reaches 0.66 after only five iterations, and drops to about 0.5 while the learned reward still increases. Later, it recovers to 0.57. Somebody who only looks at the left plot sees a successful training.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{./figures/chap12/history.png}
+  \caption{The learned reward and the true return during the training with PPO (mean, lowest and highest of five seeds).}
+  \label{fig:rlhf_history}
+\end{figure}
+
+\subsection{The Discount Factor}\label{sec:rlhf_gamma}
+In the first version of these experiments, PPO used $\gamma=0.97$, so it hardly looked further than some 30 steps ahead. Table~\ref{tab:rlhf_gamma} compares both values. With the true reward, there is hardly any difference. With the learned reward, it is large: for $\gamma=0.97$ and no
+penalty, the mean true return is only 0.41, and only 27\% of the poles are up. With this value alone, we would have concluded that PPO without a penalty is useless, and that $\beta=0.1$ is best. Neither is true for $\gamma=0.99$.
+
+\begin{table}[htbp]
+  \centering
+  \caption{PPO with two discount factors and 500 comparisons (mean, lowest and highest of five seeds).}
+  \label{tab:rlhf_gamma}
+  \small
+  \input{tables/chap12_gamma.tex}
+\end{table}
+
+Two lessons remain for both values. The learned reward does not tell us whether the human is satisfied, and only a sufficiently large $\beta$ protects all seeds. But how large it must be depends on the other settings: 0.3 is enough for $\gamma=0.97$, but not for 0.99.
+
+\subsection{DPO}
+DPO reaches a true return of 0.54 to 0.56 for every $\beta$ from 0.003 to 0.3, and all or nearly all poles stay up. No seed of DPO is worse than its start policy. It does not reach the good seeds of PPO, but it never fails, needs only
+one network besides the reference policy, and makes no new episodes.
+
+Why does a tiny $\beta$ do no harm here? One might think that we stop too early, after 2000 updates. But with ten times more updates, the true return is 0.58 for $\beta=0.003$ and 0.57 for $\beta=0.1$, and hardly any pole falls. The likely reason is that DPO only learns from
+episodes of the start policy and never follows its own ideas to new places. Its KL divergence stays below 12 in all these runs, whereas PPO without a penalty reaches 105. DPO is not immune, however. Rafailov et al.\ \cite{rafailov2024scaling} report that for language models,
+DPO and similar methods also become worse if they move too far away from the start.
+
+It would be wrong to conclude from one small task that DPO is better than PPO, or the other way round. For language models, Xu et al.\ \cite{xu2024dpo} found that well-tuned PPO surpassed DPO in all their comparisons.
+
+There is an even simpler method: clone only the preferred episodes. This reaches 0.43, not much more than the start policy with 0.39. Preferred episodes still contain many mediocre actions, and cloning copies them all. DPO also learns from what is \emph{different} in
+the other episode.
+
+\subsection{How Many Comparisons?}
+\begin{table}[htbp]
+  \centering
+  \caption{The true return for different numbers of comparisons (mean, lowest and highest of five seeds).}
+  \label{tab:rlhf_pairs}
+  \small
+  \input{tables/chap12_pairs.tex}
+\end{table}
+
+More comparisons from the \emph{same} start policy are no cure (Table~\ref{tab:rlhf_pairs}). Without a penalty, PPO is even worse with 2000 comparisons than with 500: in all five seeds, the cart leaves the track in every episode. In four seeds, the learned reward now clearly rises all the way to the end of the track (measured as in the left part of Figure~\ref{fig:rlhf_reward}).
+The human has still seen no cart that went there. With $\beta=0.3$, the additional comparisons do help, and the worst seed reaches 0.61. DPO is almost as good with 100 as with 2000 comparisons.
+
+\subsection{Ask Again}
+The reward model knows too little about the places where PPO goes. So let us ask about these places. After the first training, the human compares 500 new pairs, each with one episode of the \emph{improved} policy and one of the
+start policy. A new reward model learns from all comparisons so far, and PPO continues from the present policy. Then we repeat this once more.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Three rounds of training, with new comparisons before each round or with the reward model of the first round (mean, lowest and highest of five seeds). Round 1 is the same for both.}
+  \label{tab:rlhf_rounds}
+  \small
+  \input{tables/chap12_rounds.tex}
+\end{table}
+
+This helps more than anything else (Table~\ref{tab:rlhf_rounds}). The true return rises to 0.74 without a penalty and to 0.73 with $\beta=0.1$, and no seed ends below 0.70, not even the one that failed before. It is not enough to train longer: with the old reward model, two more rounds change nothing.
+The new pairs contain the places where PPO found its high rewards, and the human says what they are really worth.
+
+With $\beta=0.1$, one new round repairs the failed seed. Without a penalty, all its poles are still down after the second round, and it needs the third.
+
+Christiano et al.\ \cite{christiano2017deep} saw something similar: with comparisons only from the beginning of the training, some of their agents behaved strangely, and they conclude that human feedback should accompany the whole training.
+
+\subsection{What Is Still Missing}
+If PPO receives the true reward, it reaches 0.85, clearly more than any method that learns from comparisons. So the task can be solved, and PPO can solve it. What is missing is information about the place that the human likes.
+
+Our experiment is kinder than reality. The simulated human never gets tired, never changes their mind and always follows the Bradley-Terry model. We also looked at the true return in trial runs with other seeds, and changed the task, the demonstrations, the settings of PPO and the rounds of questions until the experiment worked and showed what we wanted to explain. For example, in an early version, the start policy hardly ever fell, and the reward model learned nothing about falls. Nobody can look at the true return with real people. And five seeds are few: a failure in one of five may be much rarer or more frequent in truth.
+
+\section{From the Cart to Language Models}\label{sec:rlhf_llm}
+Table~\ref{tab:rlhf_llm} translates the terms of this chapter. The equations stay the same, but some practical points are different:
 \begin{itemize}
-  \item Reward Specification Bottleneck: Handcrafting scalar reward functions for complex,
-    open-ended tasks often fails due to reward hacking and specification ambiguity.
-
-  \item Bradley-Terry Model: RLHF formats human judgment into binary preference comparisons between
-    trajectories $(y_{w} \succ y_{l})$, modeling preference probabilities via logistic sigmoid
-    differences of latent rewards.
-
-  \item Classical Three-Stage Pipeline: Consists of (1) Supervised Fine-Tuning (SFT), (2) Training a neural
-    Reward Model $r_{\psi}$ on human preferences, and (3) Optimizing the policy using PPO with a
-    explicit KL divergence penalty to prevent distribution drift.
-
-  \item Direct Preference Optimization (DPO): Mechanically reparameterizes the reward function as the
-    log-ratio between the active policy $\pi_{\theta}$ and reference policy $\pi_{\text{ref}}$. This
-    derives an exact, closed-form preference loss that eliminates the need for a separate reward model
-    or online PPO actor-critic sampling.
+\item The answer is a sequence of words (tokens), and the ``environment'' does nothing but append each word to the text. The product \eqref{eq:traj_prob} has no $P$ at all.
+\item The reward model usually gives one number for the whole answer instead of one per step. It is a language model itself, with a single output in the place of the next word.
+\item InstructGPT used $\beta=0.02$ \cite{ouyang2022training}, and Rafailov et al.\ used $\beta=0.1$ for DPO by default \cite{rafailov2023direct}. The right value depends on the scale of the reward, so such numbers cannot be carried over to other tasks.
 \end{itemize}
 
-  \section{Exercises}
+\begin{table}[htbp]
+  \centering
+  \caption{The same method for two tasks.}
+  \label{tab:rlhf_llm}
+  \small
+  \begin{tabular}{lll}
+    \hline
+     & CartPole & Language model \\
+    \hline
+    $x$ & start state & prompt \\
+    $y$ & episode & answer \\
+    Stage 1 & clone a controller & clone answers written by people \\
+    Stage 2 & one reward per step & one reward per answer \\
+    $\pi_{\text{ref}}$ & cloned policy & fine-tuned model (SFT) \\
+    \hline
+  \end{tabular}
+\end{table}
 
-  \begin{enumerate}
-    \item Bradley-Terry Symmetry: Prove that under the Bradley-Terry preference formulation $P(y_{1}
-      \succ y_{2}) = \sigma(r(x, y_{1}) - r(x, y_{2}))$, the preference probabilities satisfy
-      anti-symmetry: $P(y_{1} \succ y_{2}) + P(y_{2} \succ y_{1}) = 1$.
+Table~\ref{tab:rl_comp} compares the approaches of this chapter with ordinary reinforcement learning.
 
-    \item Gradient Analysis of DPO: Calculate the analytical gradient $\nabla_{\theta}
-      \mathcal{L}_{\text{DPO}}(\theta)$ of the DPO loss function with respect to the policy
-      parameters $\theta$. Show how the gradient weight dynamically scales based on how incorrectly
-      the current policy ranks the winning and losing completions.
+\begin{table}[htbp]
+  \centering
+  \caption{Three ways to improve a policy.}
+  \label{tab:rl_comp}
+  \small
+  \begin{tabular}{p{0.16\textwidth}p{0.23\textwidth}p{0.23\textwidth}p{0.23\textwidth}}
+    \hline
+     & RL with a given reward & RLHF with PPO & DPO \\
+    \hline
+    Reward & written by hand & learned from comparisons & contained in the policy \\
+    Networks & PPO: 2, SAC (Chapter~\ref{chap:sac_intro}): 5 & 4: policy, critic, reference, reward model & 2: policy, reference \\
+    New samples & all the time & all the time & none \\
+    Typical failure & the written reward is wrong & the policy exploits the reward model & learns nothing about behaviour outside the comparisons \\
+    \hline
+  \end{tabular}
+\end{table}
 
-    \item KL Divergence Multiplier Sensitivity: In Stage 3 of classic RLHF, analyze what occurs when
-      the KL divergence penalty parameter $\beta$ is set to $\beta \rightarrow 0$ versus when $\beta
-      \rightarrow \infty$. Relate your answer to policy collapse and mode preservation.
+\section{Summary}
+\begin{itemize}
+\item If a reward is hard to write down, it can be learned from comparisons. The Bradley-Terry model turns the difference of two rewards into the probability of an answer.
+\item RLHF has three stages: clone demonstrations, learn a reward model from comparisons, and improve the policy with PPO.
+\item The reward model is only reliable near the data it was trained on. In our experiment, the policy with the highest learned reward was one of the worst for the human.
+\item The coefficient $\beta$ controls how far the policy moves from the reference. If it is too large, little improves, and if it is too small, the policy can exploit the errors of the reward model. The right value depends on the other settings.
+\item DPO inserts the formula of the best policy into the loss of the reward model and trains the policy directly on the comparisons. In our experiment, it improved the policy with every seed, but did not reach the good seeds of PPO.
+\item A good result on the learned reward is not enough. In our experiment, new questions about the \emph{improved} policy helped more than a penalty, longer training or more questions about the start policy.
+\end{itemize}
 
-    \item Offline Preference Shift: Suppose a preference dataset $\mathcal{D}$ for DPO was gathered
-      using responses generated by an old baseline policy $\pi_{\text{old}}$ rather than the
-      reference policy $\pi_{\text{ref}}$. Explain the potential distribution shift issues that
-      arise during optimization and suggest a mathematical modification.
-  \end{enumerate}
+\section{Exercises}
+\begin{enumerate}
+\item Show that $P(y_1\succ y_2)+P(y_2\succ y_1)=1$ in the Bradley-Terry model, and that the probabilities stay the same if the same number is added to all rewards.
 
+\item Compute the gradient of the DPO loss \eqref{eq:dpo_loss} for one pair. Which factor makes the update small when the difference of the two log-ratios already agrees with the comparison?
+
+\item What does the best policy \eqref{eq:dpo_best} become for $\beta\to 0$ and for $\beta\to\infty$? What happens to an answer with $\pi_{\text{ref}}(y)=0$?
+
+\item Change the human in Listing~\ref{lst:rlhf_human} so that the sharpness is 5 instead of 20, and repeat the experiment with 100 and 500 comparisons. Which method suffers more?
+
+\item In Listing~\ref{lst:dpo_exact}, let the comparisons only contain the first three answers. What does DPO do with the fourth one?
+
+\item Train five reward models with different seeds on the same comparisons, and give PPO the lowest of their five rewards at each step. Does this reduce reward hacking without a KL penalty?
+
+\item Suppose the comparisons for DPO come from an older policy and not from $\pi_{\text{ref}}$. Which step of the derivation is still valid, and what may go wrong with a neural network? Test it: clone a second policy from other demonstrations, let it produce the pairs, and train the first one.
+\end{enumerate}

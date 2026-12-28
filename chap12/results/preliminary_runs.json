@@ -1,0 +1,64 @@
+{
+ "note": "Trial runs used to choose the settings of Chapter 12, made before the code was committed; not part of the book's results. Training seeds 100 to 103, 100 evaluation episodes with seeds from 20000. The true return was looked at when the settings were chosen. The environment seeds of the compared episodes of trial seed 100 + k in one round of questions are those of training seed k of the book in the next round ('PPO, rounds'); all other episodes of the book use other environment seeds. All trial runs with PPO used the discount factor 0.97; after an independent review, the book uses 0.99 as in Chapter 6 and keeps 0.97 as a comparison. This was decided before the final runs. Earlier versions of the task are not listed, and their results were not kept: a first version in which a fallen cart kept its velocity, one whose demonstrations had no mistakes (the start policy hardly ever fell, and the reward model learned nothing about falls), and a PPO with a smaller learning rate of the critic and rewards that were not centred and scaled.",
+ "first": {
+  "note": "constant learning rate of the policy; 'PPO, rounds' starts every round again from the start policy",
+  "runs": [
+   "start pairs 500 beta None seed 100: true 0.44 up 0.61 preferred 0.54 kl 0.00 learned 120.55 learned_start 119.83 (53 s)",
+   "start pairs 500 beta None seed 101: true 0.45 up 0.74 preferred 0.54 kl 0.00 learned 127.18 learned_start 126.87 (54 s)",
+   "clone winners pairs 500 beta None seed 100: true 0.48 up 0.79 preferred 0.60 kl 0.21 learned 121.45 learned_start 119.83 (60 s)",
+   "true reward pairs 0 beta 0.0 seed 100: true 0.83 up 0.95 preferred 0.95 kl 46.91 (74 s)",
+   "DPO pairs 500 beta 0.01 seed 100: true 0.56 up 1.00 preferred 0.78 kl 7.18 learned 122.47 learned_start 119.83 (105 s)",
+   "DPO pairs 500 beta 0.03 seed 100: true 0.58 up 1.00 preferred 0.80 kl 5.42 learned 122.76 learned_start 119.83 (106 s)",
+   "DPO pairs 500 beta 0.1 seed 100: true 0.61 up 1.00 preferred 0.84 kl 3.54 learned 123.23 learned_start 119.83 (106 s)",
+   "PPO pairs 500 beta 0.01 seed 100: true 0.32 up 0.00 preferred 0.34 kl 54.56 learned 133.72 learned_start 119.83 (108 s)",
+   "PPO pairs 500 beta 0.03 seed 100: true 0.31 up 0.00 preferred 0.31 kl 37.59 learned 133.42 learned_start 119.83 (108 s)",
+   "PPO pairs 500 beta 0.0 seed 100: true 0.32 up 0.00 preferred 0.33 kl 62.63 learned 132.75 learned_start 119.83 (108 s)",
+   "PPO pairs 500 beta 0.1 seed 100: true 0.44 up 0.02 preferred 0.57 kl 19.47 learned 128.37 learned_start 119.83 (114 s)",
+   "PPO pairs 500 beta 0.0 seed 101: true 0.44 up 0.00 preferred 0.50 kl 60.17 learned 138.92 learned_start 126.87 (106 s)",
+   "PPO pairs 500 beta 0.01 seed 101: true 0.47 up 0.00 preferred 0.55 kl 48.41 learned 139.23 learned_start 126.87 (107 s)",
+   "clone winners pairs 500 beta None seed 101: true 0.48 up 0.78 preferred 0.59 kl 0.36 learned 127.73 learned_start 126.87 (53 s)",
+   "PPO pairs 500 beta 0.03 seed 101: true 0.53 up 0.01 preferred 0.69 kl 30.99 learned 140.11 learned_start 126.87 (108 s)",
+   "true reward pairs 0 beta 0.0 seed 101: true 0.86 up 1.00 preferred 1.00 kl 57.85 (65 s)",
+   "PPO pairs 500 beta 0.1 seed 101: true 0.61 up 0.95 preferred 0.81 kl 3.09 learned 130.87 learned_start 126.87 (106 s)",
+   "DPO pairs 500 beta 0.03 seed 101: true 0.61 up 1.00 preferred 0.85 kl 5.74 learned 130.10 learned_start 126.87 (91 s)",
+   "DPO pairs 500 beta 0.1 seed 101: true 0.59 up 1.00 preferred 0.83 kl 2.70 learned 129.88 learned_start 126.87 (91 s)",
+   "DPO pairs 500 beta 0.01 seed 101: true 0.61 up 1.00 preferred 0.86 kl 7.24 learned 130.12 learned_start 126.87 (93 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 100: true 0.33 up 0.00 preferred 0.35 kl 68.11 learned 60.02 learned_start 60.93 (255 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 101: true 0.60 up 0.08 preferred 0.83 kl 93.59 learned 70.80 learned_start 65.56 (204 s)"
+  ]
+ },
+ "second": {
+  "note": "'PPO, rounds' continues with the policy of the last round",
+  "runs": [
+   "PPO pairs 500 beta 0.3 seed 100: true 0.58 up 0.67 preferred 0.79 kl 5.84 learned 123.81 learned_start 119.83 (97 s)",
+   "PPO pairs 500 beta 1.0 seed 101: true 0.36 up 0.38 preferred 0.40 kl 2.03 learned 125.44 learned_start 126.87 (97 s)",
+   "PPO pairs 500 beta 0.3 seed 101: true 0.52 up 0.87 preferred 0.67 kl 0.76 learned 128.68 learned_start 126.87 (97 s)",
+   "PPO pairs 500 beta 1.0 seed 100: true 0.53 up 0.95 preferred 0.70 kl 1.05 learned 122.16 learned_start 119.83 (97 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 103: true 0.14 up 0.00 preferred 0.12 kl 72.14 learned 39.65 learned_start 42.86 (262 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 100: true 0.44 up 0.00 preferred 0.55 kl 85.54 learned 62.62 learned_start 61.63 (272 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 102: true 0.49 up 0.94 preferred 0.61 kl 108.14 learned 25.08 learned_start 18.32 (276 s)",
+   "PPO, rounds pairs 500 beta 0.0 seed 101: true 0.69 up 0.88 preferred 0.94 kl 110.26 learned 47.67 learned_start 40.98 (281 s)",
+   "PPO, rounds pairs 500 beta 0.1 seed 103: true 0.66 up 0.94 preferred 0.94 kl 15.36 learned 138.66 learned_start 129.62 (286 s)",
+   "PPO, rounds pairs 500 beta 0.1 seed 100: true 0.73 up 0.98 preferred 0.95 kl 15.30 learned 71.77 learned_start 65.11 (286 s)",
+   "PPO, rounds pairs 500 beta 0.1 seed 102: true 0.49 up 0.91 preferred 0.62 kl 6.40 learned 55.45 learned_start 53.43 (288 s)",
+   "PPO, rounds pairs 500 beta 0.1 seed 101: true 0.68 up 0.79 preferred 0.89 kl 11.32 learned 114.11 learned_start 107.55 (290 s)"
+  ]
+ },
+ "final": {
+  "note": "learning rate of the policy falls to zero, as in the book; discount factor 0.97",
+  "runs": [
+   "PPO pairs 500 beta 0.0 seed 100: true 0.33 up 0.00 preferred 0.35 kl 55.09 learned 132.89 learned_start 119.83 (112 s)",
+   "PPO pairs 500 beta 0.0 seed 101: true 0.46 up 0.00 preferred 0.55 kl 51.24 learned 139.39 learned_start 126.87 (116 s)",
+   "PPO pairs 500 beta 0.0 seed 102: true 0.35 up 0.00 preferred 0.32 kl 71.85 learned 53.17 learned_start 29.01 (112 s)",
+   "PPO pairs 500 beta 0.1 seed 100: true 0.61 up 0.39 preferred 0.83 kl 21.59 learned 128.46 learned_start 119.83 (116 s)",
+   "PPO pairs 500 beta 0.1 seed 101: true 0.62 up 0.98 preferred 0.83 kl 3.30 learned 130.97 learned_start 126.87 (117 s)",
+   "PPO pairs 500 beta 0.1 seed 102: true 0.70 up 0.92 preferred 0.94 kl 15.90 learned 42.78 learned_start 29.01 (116 s)",
+   "PPO pairs 500 beta 0.3 seed 100: true 0.56 up 0.93 preferred 0.74 kl 1.28 learned 122.89 learned_start 119.83 (116 s)",
+   "PPO pairs 500 beta 0.3 seed 101: true 0.52 up 0.93 preferred 0.68 kl 0.43 learned 128.70 learned_start 126.87 (116 s)",
+   "PPO pairs 500 beta 0.3 seed 102: true 0.62 up 0.97 preferred 0.80 kl 2.07 learned 34.99 learned_start 29.01 (117 s)",
+   "PPO pairs 500 beta 1.0 seed 100: true 0.50 up 0.86 preferred 0.65 kl 0.28 learned 121.77 learned_start 119.83 (116 s)",
+   "PPO pairs 500 beta 1.0 seed 101: true 0.49 up 0.87 preferred 0.61 kl 0.06 learned 127.99 learned_start 126.87 (115 s)",
+   "PPO pairs 500 beta 1.0 seed 102: true 0.49 up 0.81 preferred 0.59 kl 0.20 learned 30.77 learned_start 29.01 (116 s)"
+  ]
+ }
+}

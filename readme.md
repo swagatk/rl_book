@@ -1,6 +1,6 @@
 # Deep Reinforcement Learning with TensorFlow 2: A Practical Handbook (Free Edition)
 
-> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 11 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
+> **Status of this edition.** This free edition is being revised one chapter at a time. Chapters 1 to 12 have been revised. Until a chapter is marked as revised, its code listings may contain errors or use older Gymnasium/Keras APIs, and some of its reported results have not been reproduced. Known issues are listed in [`KNOWN_ISSUES.md`](KNOWN_ISSUES.md).
 
 ## Licence
 The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the code under the MIT licence; see [`LICENSE`](LICENSE). Pixel art in the rendered Gymnasium figures belongs to its authors, credited in the captions.
@@ -8,7 +8,7 @@ The text and figures are licensed under [CC BY-NC-SA 4.0](https://creativecommon
 ## Leanpub edition
 The free edition is released on Leanpub one revised chapter at a time. To build its PDF (needs the same LaTeX tools as `latex/compile.sh`):
 
-    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 10 11 --appendices 1 2 --out rl_book_free.pdf
+    cd latex && python build_leanpub.py --chapters 1 2 3 4 5 6 7 8 9 10 11 12 --appendices 1 2 3 --out rl_book_free.pdf
 
 ## Dependencies
 - Tensorflow 2.x
@@ -143,3 +143,15 @@ Needs the same packages as Chapter 8; no GPU. The scripts use the transformer la
 * Refresh the book's listings from the scripts: `python update_listings.py`
 * Colab notebook: `chap11_colab.ipynb` (regenerate with `python make_colab.py`)
 * Tests (from the repository root): `python -m pytest chap11` (add `-m "not slow"` to skip the slow tests)
+
+## Chapter 12: Reinforcement Learning from Human Feedback (revised)
+Needs the same packages as Chapter 6; no GPU. Run the scripts from the `chap12` folder:
+
+* The task, the simulated human and the demonstrations: `balance.py`
+* Cloning, reward model, PPO with KL penalty and DPO: `rlhf.py`
+* Programs shown in the book: `dpo_exact.py` and `cartpole_rlhf.py`
+* Settings of the experiments: `settings.py`
+* Results: `python run_experiments.py && python make_table.py && python make_figures.py`
+* Refresh the book's listings from the scripts: `python update_listings.py`
+* Colab notebook: `chap12_colab.ipynb` (regenerate with `python make_colab.py`)
+* Tests (from the repository root): `python -m pytest chap12` (add `-m "not slow"` to skip the slow tests)
