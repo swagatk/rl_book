@@ -23,7 +23,9 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 JOB = "leanpub"
-STATUS_OLD = re.compile(r"\\addchap\{Status of this Edition\}.*?\n\n", re.S)
+ALL_CHAPTERS = set(range(1, 13))
+ALL_APPENDICES = {1, 2, 3}
+ABOUT = re.compile(r"\\addchap\{About this Edition\}.*?(?=%% Table of Contents)", re.S)
 REF = re.compile(r"\\(?:ref|eqref|cref|Cref|autoref|pageref)\{([^}]*)\}")
 LABEL = re.compile(r"\\label\{([^}]*)\}")
 
@@ -86,8 +88,10 @@ def make_wrapper(main, chapters, appendices, external):
   apps = "".join(f"\\setcounter{{chapter}}{{{n - 1}}}\n\\input{{app{n:02d}}}\n\n"
                  for n in appendices)
   text = (main[:start] + body + "%%%% Appendices\n\\appendix\n\n" + apps + main[bib:])
-  text, n = STATUS_OLD.subn(lambda m: status_text(chapters, appendices), text, count=1)
-  assert n == 1, "status chapter not found in main.tex"
+  assert ABOUT.search(text), "chapter 'About this Edition' not found in main.tex"
+  # main.tex describes the complete book; a selection of chapters needs another text
+  if set(chapters) != ALL_CHAPTERS or set(appendices) != ALL_APPENDICES:
+    text = ABOUT.sub(lambda m: status_text(chapters, appendices), text, count=1)
   labels = "\\makeatletter\n" + "\n".join(external) + "\n\\makeatother\n"
   # \newlabel may only be used in the preamble
   return text.replace("\\begin{document}\n", labels + "\\begin{document}\n", 1)

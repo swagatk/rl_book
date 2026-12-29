@@ -1,6 +1,6 @@
 # Known issues in `rl_book` (free edition)
 
-This free edition is being revised one chapter at a time. This file lists the problems found in a review on 2026-12-07 of commit `3b0fda7`, so that readers know which listings and results to treat with caution. Items marked **(fixed)** have been corrected; everything else is still present. When a whole chapter has been revised, its section here says so.
+All twelve chapters of this free edition have been revised (Chapter 12, the last one, on 2026-12-27). This file lists the problems found in a review on 2026-12-07 of commit `3b0fda7`, so that readers know which listings and results to treat with caution. The sections about the chapters say when each chapter was revised; all their items are fixed. In the general sections, items marked **(fixed)** have been corrected. The other items there describe the first version and were not all checked again; in particular, the notation still differs between some chapters (Section 2).
 
 ## How the review was done
 
@@ -283,7 +283,7 @@ Book title in `main.tex`: *Deep Reinforcement Learning — A Practical Programmi
 - **(fixed)** [Results] Found during the revision: the old demo could not show the main risk of RLHF, because nothing was measured except the return of CartPole itself. The new experiments have a simulated human with a hidden return, so the learned reward and the true one can be compared, with five training seeds. An independent review then found that the first version of the new results depended on the discount factor of PPO; both values are now shown.
 
 **Appendices**
-- A: "Bayesian Theorem of Conditional Probability" labels the product rule. $\rho_\pi(s,a)$ as defined sums to $1/(1-\gamma)$, so it is not a probability distribution unless multiplied by $(1-\gamma)$.
+- A: "Bayesian Theorem of Conditional Probability" labels the product rule (**fixed**). $\rho_\pi(s,a)$ as defined sums to $1/(1-\gamma)$, so it is not a probability distribution unless multiplied by $(1-\gamma)$ (**fixed**: the text now says so).
 - B: correct. Section title "Parameterized Mean **Updated**" (**fixed**). Squares of vectors are written as $(\mathbf{A})^2$ rather than as norms or inner products (**fixed**). Step 1 of §B.2 repeats §B.1.
 - C: the KL direction in "Common Applications" (PPO/TRPO) differed from ch. 6 (**fixed**).
 
